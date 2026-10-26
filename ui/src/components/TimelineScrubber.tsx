@@ -61,7 +61,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
   // Two-click range selection anchor
   const [rangeAnchor, setRangeAnchor] = useState<string | null>(null);
-  const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
+
+  // Single unified hover bubble tracking
+  const [hoverMonthKey, setHoverMonthKey] = useState<string | null>(null);
+  const [hoverX, setHoverX] = useState<number>(0);
+  const [isHoverVisible, setIsHoverVisible] = useState(false);
+  const hoverLeaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverEnterTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Maximum density for scaling bar heights
   const maxDensity = useMemo(() => {
@@ -101,13 +107,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   // Compute the actively highlighted range
   const activeRange: [string, string] | null = useMemo(() => {
     if (dragRange) return dragRange;
-    if (rangeAnchor && hoveredMonth) {
+    if (rangeAnchor && hoverMonthKey) {
       const a = monthKeyToIndex(rangeAnchor);
-      const b = monthKeyToIndex(hoveredMonth);
+      const b = monthKeyToIndex(hoverMonthKey);
       return [indexToMonthKey(Math.min(a, b)), indexToMonthKey(Math.max(a, b))];
     }
     return selectedDateRange;
-  }, [dragRange, rangeAnchor, hoveredMonth, selectedDateRange]);
+  }, [dragRange, rangeAnchor, hoverMonthKey, selectedDateRange]);
 
   // Handle month click (two-click range or single month selection)
   const handleMonthClick = (clickedKey: string) => {
@@ -152,6 +158,51 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }
   };
 
+  // Unified pointer move on histogram container for smooth surfing
+  const handleHistogramPointerMove = (e: React.PointerEvent) => {
+    if (isDragging) return;
+
+    if (hoverLeaveTimeoutRef.current) {
+      clearTimeout(hoverLeaveTimeoutRef.current);
+      hoverLeaveTimeoutRef.current = null;
+    }
+
+    const currentIdx = getMonthIndexFromClientX(e.clientX);
+    const monthKey = indexToMonthKey(currentIdx);
+
+    const el = histogramRef.current?.querySelector<HTMLElement>(`[data-month="${monthKey}"]`);
+    if (el && histogramRef.current) {
+      const hostRect = histogramRef.current.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const x = elRect.left - hostRect.left + elRect.width / 2;
+
+      setHoverX(x);
+      setHoverMonthKey(monthKey);
+
+      if (!isHoverVisible && !hoverEnterTimeoutRef.current) {
+        hoverEnterTimeoutRef.current = setTimeout(() => {
+          setIsHoverVisible(true);
+          hoverEnterTimeoutRef.current = null;
+        }, 40);
+      }
+    }
+  };
+
+  const handleHistogramPointerLeave = () => {
+    if (isDragging) return;
+
+    if (hoverEnterTimeoutRef.current) {
+      clearTimeout(hoverEnterTimeoutRef.current);
+      hoverEnterTimeoutRef.current = null;
+    }
+
+    // Graceful delayed exit to prevent flickering when moving between elements
+    hoverLeaveTimeoutRef.current = setTimeout(() => {
+      setIsHoverVisible(false);
+      hoverLeaveTimeoutRef.current = null;
+    }, 180);
+  };
+
   // Pointer event handlers for drag-to-select range
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -170,6 +221,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         if (!hasDraggedRef.current) {
           hasDraggedRef.current = true;
           setIsDragging(true);
+          setIsHoverVisible(false);
         }
         const currentIdx = getMonthIndexFromClientX(e.clientX);
         const minIdx = Math.min(startMonthIdxRef.current, currentIdx);
@@ -276,41 +328,52 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   return (
     <div className="glass-panel rounded-2xl p-6 mb-8 border border-white/80 shadow-sm relative select-none">
       {/* Top Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-5 gap-3">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-5 gap-3 min-h-[32px]">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-semibold text-slate-800 text-sm tracking-tight">
+          <span className="font-semibold text-slate-800 text-sm tracking-tight shrink-0">
             CHRONOLOGICAL EVENT DENSITY
           </span>
 
-          {activeRange ? (
-            <div className="flex items-center gap-1.5 animate-fadeIn">
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5">
-                <span>Showing {displayLabel}</span>
-                <span className="text-slate-400 font-normal">
-                  ({selectedExhibitsCount} {selectedExhibitsCount === 1 ? 'exhibit' : 'exhibits'})
+          {/* Smoothly Transitioning Range Badge (Flicker-free) */}
+          <div
+            className={`flex items-center gap-1.5 transition-all duration-200 ease-out ${
+              activeRange
+                ? 'opacity-100 translate-y-0 pointer-events-auto'
+                : 'opacity-0 -translate-y-1 pointer-events-none'
+            }`}
+          >
+            {activeRange && (
+              <>
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums transition-all duration-150">
+                  <span>Showing {displayLabel}</span>
+                  <span className="text-slate-400 font-normal">
+                    ({selectedExhibitsCount} {selectedExhibitsCount === 1 ? 'exhibit' : 'exhibits'})
+                  </span>
+                  {rangeAnchor && (
+                    <span className="text-amber-300 text-[10px] ml-0.5">• click end month</span>
+                  )}
                 </span>
-                {rangeAnchor && (
-                  <span className="text-amber-300 text-[10px] ml-0.5">• click end month</span>
-                )}
-              </span>
-              <button
-                onClick={clearSelection}
-                className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
-                title="Reset date filter"
-              >
-                <span>Reset</span>
-                <X className="w-3 h-3 text-slate-500" />
-              </button>
-            </div>
-          ) : (
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block">
+                <button
+                  onClick={clearSelection}
+                  className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+                  title="Reset date filter"
+                >
+                  <span>Reset</span>
+                  <X className="w-3 h-3 text-slate-500" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {!activeRange && (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block transition-opacity duration-200">
               Drag across or click two months to select range
             </span>
           )}
         </div>
 
         {/* Read-only Track Legend (All 3 columns always active) */}
-        <div className="flex items-center gap-4 text-xs mono text-slate-600">
+        <div className="flex items-center gap-4 text-xs mono text-slate-600 shrink-0">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)]"></span>
             <span>Public Vision</span>
@@ -328,9 +391,37 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
       {/* Main Larger Scrubber Graphic & Month Pieces */}
       <div className="relative pt-6">
+        {/* Single Persistent Smooth Gliding Hover Bubble */}
+        <div
+          style={{
+            transform: `translate3d(${hoverX}px, 0, 0) translate(-50%, 0)`,
+            pointerEvents: 'none',
+          }}
+          className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-120 ease-out ${
+            isHoverVisible && hoverMonthKey && !isDragging
+              ? 'opacity-100 scale-100'
+              : 'opacity-0 scale-95 pointer-events-none'
+          }`}
+        >
+          <span>{hoverMonthKey ? formatMonth(hoverMonthKey) : ''}</span>
+          <span className="text-slate-400">•</span>
+          <span
+            className={
+              (hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) > 0
+                ? 'text-amber-300 font-semibold'
+                : 'text-slate-300'
+            }
+          >
+            {hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0}{' '}
+            {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1 ? 'exhibit' : 'exhibits'}
+          </span>
+        </div>
+
         <div
           ref={histogramRef}
           onPointerDown={handlePointerDown}
+          onPointerMove={handleHistogramPointerMove}
+          onPointerLeave={handleHistogramPointerLeave}
           className="relative h-32 flex items-end gap-3 sm:gap-4 md:gap-5 px-1 cursor-crosshair touch-none"
         >
           {YEARS.map((yr) => {
@@ -367,7 +458,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     // Peak check (top density months, e.g. 5+ exhibits)
                     const isPeak = count >= 5 || (count > 0 && count === maxDensity);
 
-                    // Month Bar Color
+                    // Month Bar Color with smooth transitions
                     let barColorClass = '';
                     if (isAnySelected) {
                       if (inSelection) {
@@ -397,27 +488,12 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       <div
                         key={monthKey}
                         data-month={monthKey}
-                        onMouseEnter={() => setHoveredMonth(monthKey)}
-                        onMouseLeave={() => setHoveredMonth(null)}
-                        className="flex-1 flex flex-col justify-end h-full relative group cursor-pointer"
+                        className="flex-1 flex flex-col justify-end h-full relative cursor-pointer"
                       >
-                        {/* Small Hover Bubble: month year + exhibit count */}
-                        <div
-                          className={`absolute -top-7 left-1/2 -translate-x-1/2 ${
-                            isDragging ? 'hidden' : 'opacity-0 group-hover:opacity-100'
-                          } transition-opacity duration-150 pointer-events-none z-30 whitespace-nowrap px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5`}
-                        >
-                          <span>{formatMonth(monthKey)}</span>
-                          <span className="text-slate-400">•</span>
-                          <span className={count > 0 ? 'text-amber-300 font-semibold' : 'text-slate-300'}>
-                            {count} {count === 1 ? 'exhibit' : 'exhibits'}
-                          </span>
-                        </div>
-
                         {/* Month Bar Piece */}
                         <div
                           style={{ height: `${heightPercent}%` }}
-                          className={`w-full rounded-t-sm transition-all duration-150 ${barColorClass}`}
+                          className={`w-full rounded-t-sm transition-all duration-150 ease-out ${barColorClass}`}
                         />
                       </div>
                     );
