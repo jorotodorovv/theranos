@@ -159,7 +159,12 @@ export function groupTimelineEvents(
         sessionItems.length > 1
           ? `${first.display_time} – ${last.display_time.split('•')[1] || last.display_time}`
           : first.display_time,
-      title: sessionItems.length > 1 ? `${first.actors.from} & ${last.actors.from}: Text Exchange` : first.title,
+      title:
+        sessionItems.length > 1
+          ? participants.length >= 2
+            ? `${participants[0]} & ${participants[1]}: Text Exchange`
+            : `${participants[0] || first.actors.from}: Text Messages`
+          : first.title,
       anchor_quote: anchorItem.quote,
       anchor_actor: anchorItem.actors.from,
       participants,

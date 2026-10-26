@@ -44,16 +44,20 @@ def test_conversational_noise_filtering():
     assert is_conversational_noise("   ")
     assert is_conversational_noise("???")
     assert is_conversational_noise("Loved an image")
+    assert is_conversational_noise("heading home to receive my mom")
+    assert is_conversational_noise("leving you")
+    assert is_conversational_noise("loving you")
 
     # Important messages should NOT be considered noise
     assert not is_conversational_noise("We need to pray")
     assert not is_conversational_noise("The lab results are failing quality control")
     assert not is_conversational_noise("Diluting the samples 1:4 will corrupt the potassium assays")
+    assert not is_conversational_noise("About to leave congress, Unanimous vote in favor")
 
 
 def test_cellebrite_table_parsing():
     pipeline = EvidencePipeline()
-    sample_table = [
+    sample_table = [\
         ["Date/Time", "Type", "From", "To", "Text"],
         ["9/23/2014 3:42:15 PM", "iMessage", "Sunny Balwani", "Elizabeth Holmes", "ok"],
         [
@@ -78,6 +82,57 @@ def test_cellebrite_table_parsing():
     assert "Walgreens" in item.quote or "ready" in item.quote
     assert item.provenance.exhibit == "Trial Exh. 5387A"
     assert item.provenance.page == 1
+
+
+def test_cellebrite_forensic_noise_and_record_ids():
+    raw_forensic = """
+    MMS-SMS 027419
+    Hoimes_iPhone_iMessage- iMessage |3/2/2015 5:47:54 PM Ok Sunny Balwani (+ Elizabeth Holmes 4
+    el il Kl A i i N R
+    E——
+    MME-5MS 027424
+    Holmes_iPhone_iMessage- iMessage 13/2/2015 8:39:11 PM Sunny Balwani (+ Elizabeth Holmes 4
+    el el et i e il N
+    MMS-5MS_027433
+    Hoimes_iPhone_iMessage- iMessage |3/2/2015 9:22:21 PM Can you talk? Elizabeth Holmes Sunny Balwani {+
+    MMS-SMS_027436
+    Holmes_iPhone_iMessage- iMessage |3/2/2015 $:22:28 PM Wasn't sure what you're asking for Elizabeth Holmes sunny Balwani {+
+    i | [RRSAm | enedmereaiy  pweeens et ) ]
+    A
+    MMS-SMS_D27440
+    Holmes_iPhone_iMessage- iMessage |3/4/201511:37:32 PM About to leave congress, Unanimous vote in favor, Elizabeth Holmes sunny Balwani{+
+    Trial Exh. 5387 Page 29
+    """
+    parser = CellebriteParser()
+    items = parser._parse_forensic_ocr_lines(raw_forensic, {"exhibit": "Trial Exh. 5387D", "page": 29})
+
+    # "Ok" and "Can you talk?" must be filtered out, empty rows discarded, and valid substantive rows retained cleanly
+    quotes = [it.quote for it in items]
+    assert any("Wasn't sure what you're asking for" in q for q in quotes)
+    assert any("About to leave congress" in q for q in quotes)
+    # Ensure no record IDs or table artifacts leaked into quotes
+    for q in quotes:
+        assert "MMS" not in q
+        assert "MME" not in q
+        assert "0274" not in q
+        assert "|" not in q
+
+
+def test_email_truncated_header_exclusion():
+    raw_truncated_page = """
+    >> -----Original Message-----
+    >> From: arun.mantena@aranca.com [mailto:arun.mantena@aranca.com]
+    >> Sent: Saturday, April 04, 2015 11:33 AM
+    >> To: Danise Yam
+    >> Cc: manish.goyal@aranca.com; 'Bharat Ramnani'
+    >> (bharat.ramnani@aranca.com)
+    >> Subject: RE: Theranos: 409A additional informE#bRpetgpldtage 0003
+    FOIA Confidential Treatment Requested by Theranos TS-1078551
+    """
+    parser = EmailParser()
+    items = parser.parse(raw_truncated_page, [], {"exhibit": "Trial Exh. 5206", "page": 3})
+    # Since this page segment ends at the subject line with no email body, no ghost item should be produced
+    assert len(items) == 0
 
 
 def test_cellebrite_fallback_text_parsing():
@@ -161,6 +216,8 @@ if __name__ == "__main__":
     test_timestamp_with_explicit_utc_offset()
     test_conversational_noise_filtering()
     test_cellebrite_table_parsing()
+    test_cellebrite_forensic_noise_and_record_ids()
+    test_email_truncated_header_exclusion()
     test_cellebrite_fallback_text_parsing()
     test_email_parsing()
     test_output_json_schema()

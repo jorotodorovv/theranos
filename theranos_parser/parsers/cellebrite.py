@@ -1,4 +1,4 @@
-"""Parser for Cellebrite forensic text message tables (iMessage / SMS / Skype)."""
+"""Parser for Cellebrite mobile forensics extracts and chat logs."""
 
 from __future__ import annotations
 
@@ -31,16 +31,16 @@ class CellebriteParser(BaseParser):
     Handles iPhone iMessage forensic table logs (e.g. Holmes iPhone iMessage logs).
     """
 
-    # Require actual MM/DD/YYYY or MM/DD/YY date before time
+    # Require actual MM/DD/YYYY or MM/DD/YY date before time, allowing OCR artifacts like $ for 9 or collapsed whitespace
     TIMESTAMP_PATTERN = re.compile(
-        r"(\d{1,2}[/\s]\d{1,2}[/7](?:201\d|200\d|\d{2})\d?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?(?:\(UTC[-+]?\d+\))?|"
-        r"\d{2}\d{2}[7/](?:201\d|200\d)\d?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?)",
+        r"(\d{1,2}[/\s]\d{1,2}[/7](?:201\d|200\d|\d{2})\d?\s*[$0-9]{1,2}[:.][$0-9]{2}(?:[:.][$0-9]{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?(?:\(UTC[-+]?\d+\))?|"
+        r"\d{2}\d{2}[7/](?:201\d|200\d)\d?\s*[$0-9]{1,2}[:.][$0-9]{2}(?:[:.][$0-9]{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?)",
         re.IGNORECASE,
     )
 
     LINE_MSG_PATTERN = re.compile(
         r"^(?:\[?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV|PN)?(?:\(UTC[-+]?\d+\))?)\]?)\s*"
-        r"(?:[-–]\s*)?"
+        r"(?:[–—]\s*)?"
         r"(?:([A-Za-z0-9\s._'-]+?):\s*)?"
         r"(.+)$",
         re.IGNORECASE,
@@ -54,6 +54,66 @@ class CellebriteParser(BaseParser):
         r"\b(?:S[a-z]+\s+[EB]al[a-z|!\\]+|sunnybal[a-z|!]+|sunnybai[a-z|!]+|isunnybal[a-z|!]+)\b",
         re.IGNORECASE,
     )
+
+    @staticmethod
+    def _clean_cellebrite_text(text: str) -> str:
+        """Strips record IDs, table borders, OCR noise words, and exhibit stamps."""
+        # Strip forensic record IDs (e.g. MMS-SMS_027412, MME-5MS 027424, MMSE-5MS_027435, etc.)
+        t = re.sub(
+            r"\b(?:MMS|MME|MMSE|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*[A-Z0-9]*[-_ \t]*\d+\b",
+            "",
+            text,
+            flags=re.I,
+        )
+        # Strip exhibit stamps / Bates numbers / page numbers
+        t = re.sub(
+            r"\b(?:T[rn]ial\s+Exh\.|T[rn]al\s+Exh\.|DX|TX|Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+|Fed\.\s*R\.).*$",
+            "",
+            t,
+            flags=re.I,
+        )
+        # Strip table bracket noise
+        t = re.sub(r"\[[A-Za-z\s|~_]+\]", "", t)
+        # Strip table cell noise words
+        t = re.sub(
+            r"\b(?:el|il|Kl|Ml|Al|SR|PR|FROSAR|FROSTARI|RRSAm|enedmereaiy|pweeens|patmeemieveeny)\b",
+            "",
+            t,
+            flags=re.I,
+        )
+        # Clean extra whitespace and surrounding punctuation/table marks
+        t = re.sub(r"\s+", " ", t).strip(" |[](){}-_~+=#.,;:")
+        return t
+
+    @staticmethod
+    def _is_valid_continuation(line_str: str) -> bool:
+        """Determines if an OCR line is a valid continuation of an SMS/iMessage body."""
+        s = line_str.strip()
+        if not s or len(s) < 4:
+            return False
+        # Cannot contain record IDs
+        if re.search(r"\b(?:MMS|MME|MMSE|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*\d+", s, re.I):
+            return False
+        # Cannot be a row start / actor header
+        if re.search(r"(?:Holmes|Hoimes|Haoimes|Sunny|Balwani|iMessage|MacBookPro)", s, re.I):
+            return False
+        # Cannot contain date
+        if re.search(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}", s):
+            return False
+        # Cannot be table borders
+        if re.search(r"[|\[\]{}]", s):
+            return False
+        # Must have at least 3 legitimate words
+        words = re.findall(r"\b[A-Za-z]{2,}\b", s)
+        if len(words) < 3:
+            return False
+        noise_words = {
+            "el", "il", "kl", "ml", "al", "sr", "pr", "frosar", "frostari",
+            "rrsam", "enedmereaiy", "pweeens", "patmeemieveeny"
+        }
+        if any(w.lower() in noise_words for w in words):
+            return False
+        return True
 
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
         """Check for Cellebrite table headers or forensic text characteristics."""
@@ -161,8 +221,8 @@ class CellebriteParser(BaseParser):
             ts_match = self.TIMESTAMP_PATTERN.search(line_str)
             if ts_match and ts_match.start() < 55:
                 if pending_record:
-                    full_msg = " ".join(pending_record["msg_parts"]).strip()
-                    if not is_conversational_noise(full_msg):
+                    full_msg = self._clean_cellebrite_text(" ".join(pending_record["msg_parts"]))
+                    if full_msg and not is_conversational_noise(full_msg):
                         it = self._build_item(
                             raw_time=pending_record["raw_time"],
                             text=full_msg,
@@ -177,6 +237,9 @@ class CellebriteParser(BaseParser):
                     pending_record = None
 
                 raw_time = ts_match.group(1).strip()
+                raw_time = raw_time.replace("$", "9")
+                raw_time = re.sub(r"(\d{4})(\d{1,2}:)", r"\1 \2", raw_time)
+
                 rest = line_str[ts_match.end() :].strip()
 
                 hm = list(self.HOLMES_RE.finditer(rest))
@@ -201,31 +264,22 @@ class CellebriteParser(BaseParser):
                     sender = "Elizabeth Holmes"
                     recipient = "Sunny Balwani"
 
+                clean_part = self._clean_cellebrite_text(msg_part)
                 pending_record = {
                     "raw_time": raw_time,
                     "sender": sender,
                     "recipient": recipient,
-                    "msg_parts": [msg_part] if msg_part else [],
+                    "msg_parts": [clean_part] if clean_part else [],
                 }
             elif pending_record is not None:
-                cont = re.sub(
-                    r"^(?:MMS[-_\s]*S[MI1V]*S[-_\s]*\d+|\d{5}\s+[0-9a-f]{8,})\s*",
-                    "",
-                    line_str,
-                    flags=re.I,
-                ).strip()
-                if (
-                    cont
-                    and len(cont) > 3
-                    and not re.fullmatch(r"[elilIRsANoM\s\[\]\(\)\|_\-]+", cont)
-                    and not self.HOLMES_RE.search(cont)
-                    and not self.SUNNY_RE.search(cont)
-                ):
-                    pending_record["msg_parts"].append(cont.strip(" |[](){}-_"))
+                if self._is_valid_continuation(line_str):
+                    clean_cont = self._clean_cellebrite_text(line_str)
+                    if clean_cont:
+                        pending_record["msg_parts"].append(clean_cont)
 
         if pending_record:
-            full_msg = " ".join(pending_record["msg_parts"]).strip()
-            if not is_conversational_noise(full_msg):
+            full_msg = self._clean_cellebrite_text(" ".join(pending_record["msg_parts"]))
+            if full_msg and not is_conversational_noise(full_msg):
                 it = self._build_item(
                     raw_time=pending_record["raw_time"],
                     text=full_msg,
@@ -276,12 +330,13 @@ class CellebriteParser(BaseParser):
                 if not date_val or not text_val:
                     continue
 
-                if is_conversational_noise(text_val):
+                clean_text = self._clean_cellebrite_text(text_val)
+                if not clean_text or is_conversational_noise(clean_text):
                     continue
 
                 item = self._build_item(
                     raw_time=date_val,
-                    text=text_val,
+                    text=clean_text,
                     sender=sender_val,
                     recipient=recip_val,
                     msg_type=type_val,
@@ -316,8 +371,8 @@ class CellebriteParser(BaseParser):
             match = self.LINE_MSG_PATTERN.match(line_str)
             if match:
                 if current_time and current_text_lines:
-                    full_text = " ".join(current_text_lines).strip()
-                    if not is_conversational_noise(full_text):
+                    full_text = self._clean_cellebrite_text(" ".join(current_text_lines))
+                    if full_text and not is_conversational_noise(full_text):
                         item = self._build_item(
                             raw_time=current_time,
                             text=full_text,
@@ -342,13 +397,15 @@ class CellebriteParser(BaseParser):
                         else "Elizabeth Holmes"
                     )
 
-                current_text_lines.append(match.group(3).strip())
+                clean_text = self._clean_cellebrite_text(match.group(3))
+                if clean_text:
+                    current_text_lines.append(clean_text)
             else:
                 ts_match = self.TIMESTAMP_PATTERN.match(line_str)
                 if ts_match:
                     if current_time and current_text_lines:
-                        full_text = " ".join(current_text_lines).strip()
-                        if not is_conversational_noise(full_text):
+                        full_text = self._clean_cellebrite_text(" ".join(current_text_lines))
+                        if full_text and not is_conversational_noise(full_text):
                             item = self._build_item(
                                 raw_time=current_time,
                                 text=full_text,
@@ -363,14 +420,18 @@ class CellebriteParser(BaseParser):
                         current_text_lines = []
                     current_time = ts_match.group(1).strip()
                     remainder = line_str[ts_match.end() :].strip()
-                    if remainder:
-                        current_text_lines.append(remainder)
+                    clean_rem = self._clean_cellebrite_text(remainder)
+                    if clean_rem:
+                        current_text_lines.append(clean_rem)
                 elif current_time:
-                    current_text_lines.append(line_str)
+                    if self._is_valid_continuation(line_str):
+                        clean_line = self._clean_cellebrite_text(line_str)
+                        if clean_line:
+                            current_text_lines.append(clean_line)
 
         if current_time and current_text_lines:
-            full_text = " ".join(current_text_lines).strip()
-            if not is_conversational_noise(full_text):
+            full_text = self._clean_cellebrite_text(" ".join(current_text_lines))
+            if full_text and not is_conversational_noise(full_text):
                 item = self._build_item(
                     raw_time=current_time,
                     text=full_text,
@@ -422,6 +483,10 @@ class CellebriteParser(BaseParser):
         exhibit: str,
         page: int,
     ) -> Optional[TrialEvidenceItem]:
+        clean_text = self._clean_cellebrite_text(text)
+        if not clean_text or is_conversational_noise(clean_text):
+            return None
+
         try:
             timestamp_utc, display_time, _ = parse_and_normalize_timestamp(raw_time)
         except Exception:
@@ -438,10 +503,10 @@ class CellebriteParser(BaseParser):
             ]
 
         channel = ChannelType.IMESSAGE
-        track = classify_track(text, channel)
-        quote = extract_key_quote(text)
-        title = generate_title(norm_sender, norm_recipients, text, channel)
-        tags = extract_tags(text)
+        track = classify_track(clean_text, channel)
+        quote = extract_key_quote(clean_text)
+        title = generate_title(norm_sender, norm_recipients, clean_text, channel)
+        tags = extract_tags(clean_text)
         if "imessage" not in tags:
             tags.append("imessage")
 

@@ -17,7 +17,9 @@ EXACT_NOISE_PHRASES: Set[str] = {
     "on my way",
     "omw",
     "heading over",
+    "heading home",
     "leaving now",
+    "leaving you",
     "in the car",
     "arrived",
     "outside",
@@ -61,9 +63,19 @@ EXACT_NOISE_PHRASES: Set[str] = {
     "perfect:",
     "did you see it?",
     "how did people react?",
+    "love you",
+    "love u",
+    "love u too",
+    "love you too",
+    "loving you",
+    "leving you",
+    "me more",
+    "miss you",
+    "miss u",
+    "taking off",
 }
 
-# Regex patterns for system indicators or automated reactions
+# Regex patterns for system indicators, automated reactions, or short logistics
 SYSTEM_REACTION_PATTERNS = [
     re.compile(r"^loved\s+(an\s+)?(image|attachment|message)", re.IGNORECASE),
     re.compile(r"^liked\s+(an\s+)?(image|attachment|message)", re.IGNORECASE),
@@ -72,6 +84,12 @@ SYSTEM_REACTION_PATTERNS = [
     re.compile(r"^questioned\s+(an\s+)?(image|attachment|message)", re.IGNORECASE),
     re.compile(r"^read\s+\d{1,2}:\d{2}\s*(am|pm)?", re.IGNORECASE),
     re.compile(r"^delivered", re.IGNORECASE),
+    re.compile(
+        r"^(?:heading|going|leaving|taking off|driving|walking)\s+(?:home|now|to|back|horne)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"^(?:ok,?\s*)?will\s+see\s+u\s+(?:home|horne|soon|there|now)\b", re.IGNORECASE),
+    re.compile(r"^\d{1,2}\s*(?:am|pm)\s*[a-z]?$", re.IGNORECASE),
 ]
 
 
@@ -99,7 +117,7 @@ def is_conversational_noise(text: str | None) -> bool:
     if lower_text in EXACT_NOISE_PHRASES or clean_words in EXACT_NOISE_PHRASES:
         return True
 
-    # Check for system/tapback reaction patterns
+    # Check for system/tapback reaction patterns or logistics updates
     for pat in SYSTEM_REACTION_PATTERNS:
         if pat.search(cleaned):
             return True

@@ -30,7 +30,7 @@ class EmailParser(BaseParser):
     Handles standard Outlook headers, Exchange LDAP headers, wrapped column headers, and To-first trial printouts.
     """
 
-    PREFIX = r"^[\s>\|•·.*'‘’\"-]*?(?:\w\s+)?"
+    PREFIX = r"^[\s>\|•·.*'\u2018\u2019\"-]*?(?:\w\s+)?"
     FROM_PATTERN = re.compile(
         PREFIX + r"From\s*[:;]\s*(.*)$", re.IGNORECASE | re.MULTILINE
     )
@@ -54,13 +54,13 @@ class EmailParser(BaseParser):
     )
 
     DIVIDER_PATTERN = re.compile(
-        r"[-—–_0-]{2,}\s*Original Message\s*[-—–_0-]{2,}", re.IGNORECASE
+        r"[-\u2014\u2013_0-]{2,}\s*Original Message\s*[-\u2014\u2013_0-]{2,}", re.IGNORECASE
     )
 
     FOOTER_PATTERNS = [
         re.compile(r'["\']?Email Firewall["\']? made the following annotations.*', re.IGNORECASE | re.DOTALL),
         re.compile(r'PRIVILEGED AND CONFIDENTIAL COMMUNICATION.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'IME?ORTANT\s*[-—–]\s*This electronic transmission.*', re.IGNORECASE | re.DOTALL),
+        re.compile(r'IME?ORTANT\s*[-\u2014\u2013]\s*This electronic transmission.*', re.IGNORECASE | re.DOTALL),
         re.compile(r'CONFIDENTIAL\s+[A-Z0-9_]+.*', re.IGNORECASE | re.DOTALL),
         re.compile(r'Confidential\s+THPFM[0-9]+.*', re.IGNORECASE | re.DOTALL),
         re.compile(r'FOIA Confidential Treatment Requested.*', re.IGNORECASE | re.DOTALL),
@@ -263,8 +263,26 @@ class EmailParser(BaseParser):
         for foot_pat in self.FOOTER_PATTERNS:
             body = foot_pat.sub("", body).strip()
 
-        if not body or is_conversational_noise(body):
+        # Pure text check: strip quote characters ('>', '|', etc.) and stamps
+        pure_body = re.sub(r"^[\s>\|•·.*'\u2018\u2019\"-]+", "", body, flags=re.M).strip()
+        pure_body = re.sub(
+            r"\b(?:Trial\s+Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+|E#b?[Rr]?pet).*$",
+            "",
+            pure_body,
+            flags=re.I,
+        ).strip()
+
+        if not pure_body or len(pure_body) < 15 or is_conversational_noise(pure_body):
             return None
+
+        # Sanitize subject line from stamped exhibit labels and Bates stamps
+        raw_subj = re.sub(
+            r"(?:inform)?E#b?[Rr]?pet[a-z0-9\s]*\d+|\b(?:Trial\s+Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+)\b.*",
+            "",
+            raw_subj,
+            flags=re.I,
+        ).strip(" -_,;:")
+        raw_subj = re.sub(r"\s+", " ", raw_subj).strip()
 
         # If To: was missing in OCR, infer from salutation ('Hi Arun,' / 'Dear Mr. Blickman:') or Cc:
         if raw_to == "Unknown":
@@ -306,25 +324,43 @@ class EmailParser(BaseParser):
         lines = email_text.splitlines()
         body_lines: List[str] = []
         in_header = True
+        seen_header_key = False
 
         for line in lines:
             sline = line.strip()
-            slower = sline.lower()
+            unquoted = re.sub(r"^[\s>\|•·.*'\u2018\u2019\"-]+", "", sline).strip()
+            slower = unquoted.lower()
+
             if in_header:
-                if not sline:
+                if not unquoted:
                     continue
-                if self.HEADER_KEY_LINE.match(sline) or slower.startswith("message"):
+                if self.HEADER_KEY_LINE.match(sline):
+                    seen_header_key = True
                     continue
                 if (
-                    "@theranos.com" in slower
-                    or "/o=theranos" in slower
-                    or "cn=recipients" in slower
-                    or slower.startswith("dx ")
-                    or re.fullmatch(r"\d{4,5}", sline)
+                    slower.startswith("-----original")
+                    or slower.startswith("-----original appointment")
+                    or slower.startswith("----- forwarded")
+                    or slower.startswith("message")
                 ):
                     continue
-                in_header = False
-                body_lines.append(line)
+                # Continuation of header lines (email addresses, ldap, brackets)
+                if (
+                    "@" in slower
+                    or "/o=" in slower
+                    or "cn=" in slower
+                    or slower.startswith("dx ")
+                    or slower.startswith("ts-")
+                    or re.fullmatch(r"\d{4,5}", unquoted)
+                    or (slower.startswith("(") and slower.endswith(")"))
+                    or (slower.startswith("<") and slower.endswith(">"))
+                    or (slower.startswith("'") and slower.endswith("'"))
+                ):
+                    continue
+                # If we have seen at least one header key, anything else marks the body start
+                if seen_header_key:
+                    in_header = False
+                    body_lines.append(line)
             else:
                 body_lines.append(line)
 
