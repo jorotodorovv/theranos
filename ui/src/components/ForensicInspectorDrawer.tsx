@@ -115,7 +115,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
         className="absolute inset-0 bg-slate-900/25 backdrop-blur-xs transition-opacity"
       />
 
-      <aside className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-6 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-200">
+      <aside data-lenis-prevent className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-6 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-200">
         <div>
           {/* Top Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
@@ -305,7 +305,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     </span>
                     <span className="text-[10px] text-slate-400 font-normal">Official Court Record</span>
                   </div>
-                  <div className="max-h-64 overflow-y-auto p-4 rounded-2xl bg-white border border-slate-200/80 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap font-sans shadow-inner">
+                  <div data-lenis-prevent className="max-h-64 overflow-y-auto p-4 rounded-2xl bg-white border border-slate-200/80 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap font-sans shadow-inner">
                     {data.transcript}
                   </div>
                 </div>

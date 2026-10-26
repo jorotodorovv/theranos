@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSmoothScroll } from './hooks/useSmoothScroll';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
@@ -16,6 +17,13 @@ export default function App() {
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
 
+  // Initialize luxurious smooth scrolling with physical inertia damping and drag
+  const lenisRef = useSmoothScroll({
+    lerp: 0.075, // Silky deceleration with weighted viscous drag
+    wheelMultiplier: 0.9, // Refined drag resistance on wheel notches
+    touchMultiplier: 1.5,
+  });
+
   const {
     cards,
     loading,
@@ -31,6 +39,16 @@ export default function App() {
     selectedActors,
     selectedTrack: 'all',
   });
+
+  // Keep smooth scroll boundaries updated when cards load or filter sets change
+  useEffect(() => {
+    if (!loading && lenisRef.current) {
+      const timer = setTimeout(() => {
+        lenisRef.current?.resize();
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [cards, loading, lenisRef]);
 
   const handleToggleActor = (actor: string) => {
     setSelectedActors((prev) =>

@@ -180,7 +180,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
           </div>
 
           {/* Account Options List (Opaque White, Crisp Contrast) */}
-          <div className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white">
+          <div data-lenis-prevent className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white">
             {/* "All People" Option */}
             {!search && (
               <button
