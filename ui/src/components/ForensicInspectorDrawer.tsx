@@ -40,7 +40,7 @@ interface ForensicInspectorDrawerProps {
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
-  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || 'https://blob.yourdomain.com/exhibits/',
+  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || 'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/',
 }) => {
   if (!data) return null;
 
