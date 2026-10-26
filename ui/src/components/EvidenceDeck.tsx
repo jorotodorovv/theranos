@@ -123,16 +123,84 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     return getEraForYear(firstParsed.year);
   }, [sortedCards, parsedById]);
 
+  // Helper to render segmented vertical timeline tracks for a column
+  const renderColumnLineSegments = (
+    colCards: TimelineCard[],
+    track: TimelineCard['track']
+  ) => {
+    if (colCards.length === 0) return null;
+
+    // Group cards by year/era so the vertical line connects cards within an era,
+    // cleanly respecting era divider boundaries without crosshairs or clashes
+    const groups: Record<number, TimelineCard[]> = {};
+    for (const card of colCards) {
+      const yr = parsedById[card.id]?.year ?? 2008;
+      if (!groups[yr]) groups[yr] = [];
+      groups[yr].push(card);
+    }
+
+    const trackColorClasses = {
+      public_representation: 'via-teal-400/50',
+      regulatory: 'via-amber-400/50',
+      private_reality: 'via-rose-400/50',
+    }[track];
+
+    return Object.entries(groups).map(([yrStr, yrCards]) => {
+      const sorted = [...yrCards].sort(
+        (a, b) => (positions[a.id] ?? 0) - (positions[b.id] ?? 0)
+      );
+      const firstY = (positions[sorted[0].id] ?? 0) + 24;
+      const lastY = (positions[sorted[sorted.length - 1].id] ?? 0) + 24;
+
+      if (sorted.length === 1) {
+        // Single card in this era: render a subtle anchor stem around the dot
+        return (
+          <div
+            key={`line-seg-${track}-${yrStr}`}
+            style={{
+              position: 'absolute',
+              top: `${firstY - 14}px`,
+              height: '28px',
+              left: '12px',
+              zIndex: 1,
+            }}
+            className={`w-[1.5px] bg-gradient-to-b from-transparent ${trackColorClasses} to-transparent pointer-events-none rounded-full`}
+          />
+        );
+      }
+
+      // Multiple cards in this era: connect them with a sleek vertical track
+      return (
+        <div
+          key={`line-seg-${track}-${yrStr}`}
+          style={{
+            position: 'absolute',
+            top: `${firstY - 10}px`,
+            height: `${lastY - firstY + 20}px`,
+            left: '12px',
+            zIndex: 1,
+          }}
+          className={`w-[1.5px] bg-gradient-to-b from-transparent ${trackColorClasses} to-transparent pointer-events-none rounded-full`}
+        />
+      );
+    });
+  };
+
   return (
     <div>
       {/* Dynamic Active Era Pinpoint Bar with Visible Obvious Dot */}
       {currentEra && (
         <div className="mb-5 px-4 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* Visible Obvious Dot */}
-            <span className="relative flex h-3.5 w-3.5 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
-              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.9)] ring-2 ring-amber-200" />
+            {/* Steady Glow Dot */}
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span
+                className="relative inline-flex rounded-full h-2.5 w-2.5"
+                style={{
+                  backgroundColor: currentEra.color || '#f59e0b',
+                  boxShadow: `0 0 8px ${currentEra.color || '#f59e0b'}`,
+                }}
+              />
             </span>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold mono text-slate-800 tracking-wide">
@@ -208,19 +276,24 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               right: 0,
               zIndex: 20,
             }}
-            className="flex items-center justify-center pointer-events-none py-1"
+            className="flex items-center justify-center pointer-events-none px-4 select-none"
           >
-            {/* Horizontal Lineage Spine Guide Line */}
-            <div className="absolute left-0 right-0 h-[1.5px] bg-gradient-to-r from-teal-300/60 via-amber-400/80 to-rose-300/60" />
+            {/* Left Horizontal Era Guide Line */}
+            <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300/70 to-slate-300/90" />
 
-            {/* Era Milestone Badge with VISIBLE OBVIOUS DOT */}
-            <div className="relative pointer-events-auto flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-lg border border-slate-700/80 backdrop-blur-md transition-all hover:scale-105">
-              {/* Visible Obvious Dot */}
-              <span className="relative flex h-3.5 w-3.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
-                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.95)] ring-2 ring-white/50" />
+            {/* Era Milestone Badge */}
+            <div className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-md border border-slate-700/80 backdrop-blur-md transition-all hover:scale-[1.02]">
+              {/* Refined Steady Glow Dot matching era color */}
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span
+                  className="relative inline-flex rounded-full h-2.5 w-2.5"
+                  style={{
+                    backgroundColor: marker.era.color || '#f59e0b',
+                    boxShadow: `0 0 8px ${marker.era.color || '#f59e0b'}`,
+                  }}
+                />
               </span>
-              <span className="text-[11px] font-bold tracking-wider mono text-white uppercase">
+              <span className="text-[11px] font-bold tracking-wider mono text-slate-100 uppercase">
                 {marker.era.name}
               </span>
               <span className="text-slate-500 text-xs">•</span>
@@ -228,6 +301,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 {marker.era.milestone}
               </span>
             </div>
+
+            {/* Right Horizontal Era Guide Line */}
+            <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-300/70 to-slate-300/90" />
           </div>
         ))}
 
@@ -236,11 +312,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
-          {/* Vertical Lineage Line */}
-          <div
-            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-teal-400/60 via-teal-300/40 to-teal-400/60 pointer-events-none rounded-full"
-            style={{ zIndex: 1 }}
-          />
+          {/* Segmented Vertical Timeline Tracks */}
+          {renderColumnLineSegments(publicCards, 'public_representation')}
 
           {publicCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
@@ -265,14 +338,19 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    className="absolute left-0 top-6 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
-                    {/* Lineage Dot centered on the vertical line at 14px */}
-                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
-                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
-                      <div className="w-[14px] h-[2px] bg-teal-400/80" />
-                    </div>
+                    {/* Lineage Dot centered on the vertical line (x = 12px, so left = -26px relative to card at 32px) */}
+                    <div
+                      style={{ left: '-26px' }}
+                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-teal-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(13,148,136,0.6)]"
+                    />
+                    {/* Horizontal connector from dot to card */}
+                    <div
+                      style={{ left: '-15px', width: '16px' }}
+                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-teal-400"
+                    />
                   </div>
 
                   <EvidenceCard
@@ -292,11 +370,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
-          {/* Vertical Lineage Line */}
-          <div
-            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-amber-400/60 via-amber-300/40 to-amber-400/60 pointer-events-none rounded-full"
-            style={{ zIndex: 1 }}
-          />
+          {/* Segmented Vertical Timeline Tracks */}
+          {renderColumnLineSegments(regulatoryCards, 'regulatory')}
 
           {regulatoryCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
@@ -321,13 +396,17 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    className="absolute left-0 top-6 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
-                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
-                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
-                      <div className="w-[14px] h-[2px] bg-amber-400/80" />
-                    </div>
+                    <div
+                      style={{ left: '-26px' }}
+                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-amber-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(217,119,6,0.6)]"
+                    />
+                    <div
+                      style={{ left: '-15px', width: '16px' }}
+                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-amber-400"
+                    />
                   </div>
 
                   <EvidenceCard
@@ -347,11 +426,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
-          {/* Vertical Lineage Line */}
-          <div
-            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-rose-400/60 via-rose-300/40 to-rose-400/60 pointer-events-none rounded-full"
-            style={{ zIndex: 1 }}
-          />
+          {/* Segmented Vertical Timeline Tracks */}
+          {renderColumnLineSegments(privateCards, 'private_reality')}
 
           {privateCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
@@ -376,13 +452,17 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    className="absolute left-0 top-6 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
-                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
-                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
-                      <div className="w-[14px] h-[2px] bg-rose-400/80" />
-                    </div>
+                    <div
+                      style={{ left: '-26px' }}
+                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-rose-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(225,29,72,0.6)]"
+                    />
+                    <div
+                      style={{ left: '-15px', width: '16px' }}
+                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-rose-400"
+                    />
                   </div>
 
                   <EvidenceCard
@@ -402,7 +482,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       <div className="lg:hidden relative pl-8 space-y-4">
         {/* Mobile Vertical Lineage Spine */}
         <div
-          className="absolute left-3 top-0 bottom-0 w-[2px] bg-slate-300 pointer-events-none rounded-full"
+          className="absolute left-3 top-0 bottom-0 w-[1.5px] bg-slate-200/90 pointer-events-none rounded-full"
           style={{ zIndex: 1 }}
         />
 
@@ -424,14 +504,19 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             return (
               <React.Fragment key={card.id}>
                 {isNewYear && era && (
-                  <div className="py-2 -ml-8 flex items-center justify-center">
+                  <div className="py-3 -ml-8 flex items-center justify-center gap-3">
+                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-300/80" />
                     <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-xs">
-                      <span className="relative flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
-                      </span>
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: era.color || '#f59e0b',
+                          boxShadow: `0 0 6px ${era.color || '#f59e0b'}`,
+                        }}
+                      />
                       <span>{era.name}: {era.milestone}</span>
                     </div>
+                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-300/80" />
                   </div>
                 )}
 
@@ -439,7 +524,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   {/* Mobile Lineage Dot */}
                   <div className="absolute -left-[27px] top-5 flex items-center pointer-events-none">
                     <div
-                      className={`w-3 h-3 rounded-full ring-3 ring-white shadow-xs ${
+                      className={`w-3 h-3 rounded-full ring-3 ring-[#f8fafc] shadow-xs ${
                         isPublic
                           ? 'bg-teal-500'
                           : isRegulatory
@@ -447,7 +532,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                           : 'bg-rose-500'
                       }`}
                     />
-                    <div className="w-[8px] h-[1.5px] bg-slate-300" />
+                    <div className="w-[8px] h-[1.5px] bg-slate-200" />
                   </div>
 
                   <EvidenceCard
