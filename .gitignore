@@ -10,3 +10,6 @@ build/
 !ui/package.json
 !ui/tsconfig.json
 !ui/public/*.json
+ui/public/exhibits
+*.local
+node_modules/

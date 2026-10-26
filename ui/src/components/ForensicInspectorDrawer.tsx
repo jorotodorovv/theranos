@@ -24,11 +24,13 @@ interface ForensicInspectorDrawerProps {
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
-  blobBaseUrl = 'https://blob.yourdomain.com/exhibits/',
+  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || 'https://blob.yourdomain.com/exhibits/',
 }) => {
   if (!data) return null;
 
-  const blobUrl = `${blobBaseUrl}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
+  const rawBase = data.blobBaseUrl || blobBaseUrl;
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const blobUrl = `${normalizedBase}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
   const isCellebriteChat =
     data.exhibit.includes('5387') ||
     (data.from.includes('Sunny') && data.to.includes('Elizabeth')) ||
