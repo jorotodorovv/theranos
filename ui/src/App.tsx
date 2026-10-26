@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
@@ -28,6 +28,17 @@ export default function App() {
   // Leaked Receipt Modal state for viral X sharing
   const [receiptPayload, setReceiptPayload] = useState<ReceiptPayload | null>(null);
 
+  // Memoize filter options to avoid unnecessary card array re-creations
+  const filterOptions = useMemo(
+    () => ({
+      searchQuery,
+      selectedYear,
+      selectedActor,
+      selectedTrack,
+    }),
+    [searchQuery, selectedYear, selectedActor, selectedTrack]
+  );
+
   const {
     rawItems,
     cards,
@@ -37,16 +48,16 @@ export default function App() {
     actorsList,
     totalRecords,
     visibleCards,
-  } = useTimelineDeck({
-    searchQuery,
-    selectedYear,
-    selectedActor,
-    selectedTrack,
-  });
+  } = useTimelineDeck(filterOptions);
 
-  // Deep-linking from URL query parameters (e.g. ?exhibit=5387)
+  // Track if initial URL deep link has been processed
+  const hasLoadedInitialExhibit = useRef(false);
+
+  // Deep-linking from URL query parameters (only once on load)
   useEffect(() => {
-    if (loading || !cards.length) return;
+    if (loading || !cards.length || hasLoadedInitialExhibit.current) return;
+    hasLoadedInitialExhibit.current = true;
+
     const params = new URLSearchParams(window.location.search);
     const targetExhibit = params.get('exhibit');
     if (targetExhibit) {
@@ -57,7 +68,16 @@ export default function App() {
           c.provenance.exhibit.toLowerCase().includes(q)
       );
       if (matchedCard) {
-        handleSelectCard(matchedCard);
+        setInspectorData({
+          exhibit: matchedCard.provenance.exhibit,
+          page: matchedCard.provenance.page,
+          title: matchedCard.title,
+          text: matchedCard.anchor_quote || matchedCard.title,
+          from: matchedCard.anchor_actor,
+          to: matchedCard.participants.filter((p) => p !== matchedCard.anchor_actor).join(', ') || 'All',
+          messages: matchedCard.messages,
+          timestamp: matchedCard.display_time,
+        });
       }
     }
   }, [loading, cards]);
@@ -74,10 +94,9 @@ export default function App() {
       timestamp: card.display_time,
     });
 
-    // Update URL query string without reloading
     const url = new URL(window.location.href);
     url.searchParams.set('exhibit', card.provenance.exhibit);
-    window.history.replaceState({}, '', url.toString());
+    window.history.replaceState({}, '', url.pathname + url.search);
   };
 
   const handleSelectMessengerItem = (
@@ -99,14 +118,16 @@ export default function App() {
 
     const url = new URL(window.location.href);
     url.searchParams.set('exhibit', exhibit);
-    window.history.replaceState({}, '', url.toString());
+    window.history.replaceState({}, '', url.pathname + url.search);
   };
 
   const handleCloseInspector = () => {
     setInspectorData(null);
     const url = new URL(window.location.href);
-    url.searchParams.delete('exhibit');
-    window.history.replaceState({}, '', url.toString());
+    if (url.searchParams.has('exhibit')) {
+      url.searchParams.delete('exhibit');
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+    }
   };
 
   const handleShareReceiptFromCard = (card: TimelineCard) => {

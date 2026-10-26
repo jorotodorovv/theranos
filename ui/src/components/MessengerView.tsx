@@ -329,7 +329,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
         {/* View Switchers & Mode Toggles */}
         <div className="flex items-center flex-wrap gap-2 text-xs">
-          {/* Export Receipt Button */}
+          {/* Share on X Button */}
           {onShareReceipt && (
             <button
               onClick={() => {
@@ -347,13 +347,13 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                   });
                 }
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition-colors"
-              title="Export Current Chat Receipt & Post on X"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition-colors cursor-pointer"
+              title="Share on X"
             >
               <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
               </svg>
-              <span>Export Receipt</span>
+              <span>Share</span>
             </button>
           )}
 
@@ -724,7 +724,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                                 )}
                               </div>
 
-                              {/* Hover Action Group: Export Receipt to X & Open Exhibit Link */}
+                              {/* Hover Action Group: Share on X & Open Exhibit Link */}
                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                 {onShareReceipt && (
                                   <button
@@ -741,8 +741,8 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                                         timestamp: msg.exactTimestamp || msg.timeStr,
                                       });
                                     }}
-                                    className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                                    title={`Export Receipt for ${msg.exhibit} / Post on X`}
+                                    className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    title="Share on X"
                                   >
                                     <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
                                       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -761,7 +761,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                                       msg.to.join(', ')
                                     )
                                   }
-                                  className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                  className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                                   title={`Open ${msg.exhibit} p.${msg.page} in Inspector`}
                                 >
                                   <ExternalLink className="w-3 h-3" />
