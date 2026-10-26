@@ -4,7 +4,6 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer, type SelectedInspectorData } from './components/ForensicInspectorDrawer';
-import { ComparisonModal } from './components/ComparisonModal';
 import type { TimelineCard } from './types';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
@@ -13,7 +12,6 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
-  const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -81,7 +79,6 @@ export default function App() {
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
-        onOpenComparison={() => setIsComparisonOpen(true)}
       />
 
       <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
@@ -157,12 +154,6 @@ export default function App() {
       <ForensicInspectorDrawer
         data={inspectorData}
         onClose={() => setInspectorData(null)}
-      />
-
-      {/* Edison vs. ADVIA Side-by-Side Comparison Modal */}
-      <ComparisonModal
-        isOpen={isComparisonOpen}
-        onClose={() => setIsComparisonOpen(false)}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, Scale } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 
@@ -12,7 +12,6 @@ interface NavbarProps {
   actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
-  onOpenComparison?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -24,7 +23,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   actorProfiles,
   totalRecords,
   visibleCards,
-  onOpenComparison,
 }) => {
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
@@ -78,19 +76,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
         </div>
 
-        {/* Action Controls & Repository Stats */}
+        {/* Repository Stats */}
         <div className="flex items-center gap-3">
-          {onOpenComparison && (
-            <button
-              onClick={onOpenComparison}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-teal-500/10 via-amber-500/10 to-rose-500/10 hover:from-teal-500/20 hover:to-rose-500/20 text-slate-800 border border-slate-300/80 shadow-xs transition-all cursor-pointer"
-              title="Compare Trial Exhibit 5388 (Edison) vs 5389 (Siemens ADVIA)"
-            >
-              <Scale className="w-3.5 h-3.5 text-rose-600" />
-              <span>Edison vs. ADVIA</span>
-            </button>
-          )}
-
           <div className="flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-xs">
             <span className="font-semibold text-slate-800">{visibleCards}</span>
             <span>cards</span>
