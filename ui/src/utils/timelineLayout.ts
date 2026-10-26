@@ -178,16 +178,17 @@ export function calculateTimelineLayout(
     let y = 0;
 
     if (i === 0 || !prevParsed) {
-      // First card: place the initial era marker at the very top
+      // First card: place the initial era marker with generous breathing room
       const initialEra = getEraForYear(parsed.year);
       seenEraYears.add(initialEra.year);
+      const eraY = 16;
       eraMarkers.push({
         year: initialEra.year,
         era: initialEra,
-        y: 0,
+        y: eraY,
       });
 
-      const initialCardTop = 48;
+      const initialCardTop = 76;
       y = initialCardTop;
       colBottom.public_representation = initialCardTop;
       colBottom.regulatory = initialCardTop;
@@ -203,7 +204,7 @@ export function calculateTimelineLayout(
             ? 0
             : Math.round(20 + Math.min(1, deltaMinutes / 720) * 68);
         const minFromPrevDate =
-          maxBottomBeforeCurrentDate > 0 ? maxBottomBeforeCurrentDate + currentDateGap : 48;
+          maxBottomBeforeCurrentDate > 0 ? maxBottomBeforeCurrentDate + currentDateGap : 76;
         y = Math.max(colBottom[card.track], minFromPrevDate, prevY + timeOffset);
       }
     } else {
@@ -213,7 +214,7 @@ export function calculateTimelineLayout(
       const prevEra = getEraForYear(prevParsed.year);
 
       if (cardEra.year !== prevEra.year) {
-        const eraY = maxBottomBeforeCurrentDate + 20;
+        const eraY = maxBottomBeforeCurrentDate + 36;
         if (!seenEraYears.has(cardEra.year)) {
           seenEraYears.add(cardEra.year);
           eraMarkers.push({
@@ -221,7 +222,7 @@ export function calculateTimelineLayout(
             era: cardEra,
             y: eraY,
           });
-          currentDateGap = 64; // Spacing for era marker banner
+          currentDateGap = 96; // Generous spacing for era marker banner and margins
         } else {
           currentDateGap = 24;
         }
@@ -247,7 +248,7 @@ export function calculateTimelineLayout(
     sortedCards,
     positions,
     parsedById,
-    totalHeight: overallMaxBottom + 20,
+    totalHeight: overallMaxBottom + 40,
     eraMarkers,
   };
 }
