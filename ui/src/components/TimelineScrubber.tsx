@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { ERA_MILESTONES } from '../utils/eras';
 
 interface TimelineScrubberProps {
   selectedDateRange: [string, string] | null;
@@ -16,16 +17,6 @@ interface TimelineScrubberProps {
 
 const YEARS = [2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const ERA_MILESTONES: Record<number, string> = {
-  2008: 'Pharma Validations (GSK/Pfizer)',
-  2010: 'Edison Early Development',
-  2011: 'Safeway Partnership Deck',
-  2013: 'Walgreens Store Rollout',
-  2014: 'Tyler Shultz Revolt / Normandy Crisis',
-  2015: 'FDA Audits / WSJ Front Page',
-  2016: 'CMS Sanctions & Voided Tests',
-};
 
 function monthKeyToIndex(key: string): number {
   const [y, m] = key.split('-').map(Number);
@@ -372,21 +363,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
           )}
         </div>
 
-        {/* Read-only Track Legend (All 3 columns always active) */}
-        <div className="flex items-center gap-4 text-xs mono text-slate-600 shrink-0">
-          <span className="flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)]"></span>
-            <span>Public Vision</span>
-          </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)]"></span>
-            <span>Regulatory</span>
-          </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)]"></span>
-            <span>Private Reality</span>
-          </span>
-        </div>
+        {/* Legend removed per user request */}
       </div>
 
       {/* Main Larger Scrubber Graphic & Month Pieces */}
@@ -500,23 +477,37 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                   })}
                 </div>
 
-                {/* Year Button */}
+                {/* Year Button with Visible Obvious Era Milestone Dot */}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleYearClick(yr);
                   }}
-                  className={`text-xs mono mt-3 font-semibold transition-all cursor-pointer px-2 py-0.5 rounded ${
+                  className={`text-xs mono mt-3 font-semibold transition-all cursor-pointer px-2 py-0.5 rounded flex items-center gap-1.5 ${
                     isYearFullySelected
                       ? 'bg-slate-900 text-white shadow-sm scale-105'
                       : isYearPartiallySelected
                       ? 'bg-slate-200 text-slate-900'
                       : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200/60'
                   }`}
-                  title={`Click to filter to year ${yr}`}
+                  title={
+                    ERA_MILESTONES[yr]
+                      ? `${yr} (${ERA_MILESTONES[yr]})`
+                      : `Click to filter to year ${yr}`
+                  }
                 >
-                  {yr}
+                  {/* Visible Obvious Era Dot */}
+                  {ERA_MILESTONES[yr] && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full transition-all shrink-0 ${
+                        isYearFullySelected || isYearPartiallySelected
+                          ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] ring-2 ring-amber-400/50'
+                          : 'bg-amber-500/75'
+                      }`}
+                    />
+                  )}
+                  <span>{yr}</span>
                 </button>
               </div>
             );
@@ -524,18 +515,32 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         </div>
       </div>
 
-      {/* Selected Era Milestone Caption / Overview */}
+      {/* Selected Era Milestone Caption with Visible Obvious Dot */}
       <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs text-slate-600 gap-2">
         {relevantEraCaption ? (
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span className="font-semibold text-slate-800">{relevantEraCaption.title}:</span>
-            <span className="text-slate-600 truncate max-w-xl">{relevantEraCaption.milestone}</span>
+          <div className="flex items-center gap-2.5">
+            {/* Visible Obvious Dot */}
+            <span className="relative flex h-3 w-3 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)] ring-2 ring-amber-200" />
+            </span>
+            <span className="font-bold text-slate-800 mono tracking-wide">
+              {relevantEraCaption.title.toUpperCase()}:
+            </span>
+            <span className="text-slate-700 font-medium truncate max-w-xl">
+              {relevantEraCaption.milestone}
+            </span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-slate-500">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <span className="font-medium text-slate-700">2008–2016 Trial Record:</span>
+          <div className="flex items-center gap-2.5 text-slate-500">
+            {/* Visible Obvious Dot */}
+            <span className="relative flex h-3 w-3 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.9)] ring-2 ring-emerald-200" />
+            </span>
+            <span className="font-semibold text-slate-700 mono">
+              2008–2016 TRIAL RECORD:
+            </span>
             <span>Theranos Criminal & Civil Evidence Stream</span>
           </div>
         )}
