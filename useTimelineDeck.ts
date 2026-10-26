@@ -23,7 +23,7 @@ export interface Actors {
 export interface RawEvidenceItem {
   timestamp_utc: string;
   display_time: string;
-  channel: 'imessage' | 'email' | 'document' | 'news';
+  channel: 'imessage' | 'email' | 'document' | 'news' | 'audio';
   track: 'private_reality' | 'public_representation' | 'regulatory';
   actors: Actors;
   title: string;
@@ -44,7 +44,7 @@ export interface SessionMessage {
 export interface TimelineCard {
   id: string;
   track: 'private_reality' | 'public_representation' | 'regulatory';
-  channel: 'imessage' | 'email' | 'document' | 'news';
+  channel: 'imessage' | 'email' | 'document' | 'news' | 'audio';
   is_session: boolean;
   start_time_utc: string;
   end_time_utc: string;
@@ -220,6 +220,10 @@ export function groupTimelineEvents(
         message_count: 1,
         provenance: item.provenance,
         tags: item.tags,
+        audio_file: item.audio_file,
+        audio_url: item.audio_url,
+        transcript: item.transcript,
+        topics: item.topics,
         messages: [
           {
             from: item.actors.from,

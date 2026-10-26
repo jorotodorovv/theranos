@@ -27,6 +27,11 @@ export default function App() {
     to: string;
     messages?: any[];
     timestamp?: string;
+    channel?: string;
+    audio_file?: string;
+    audio_url?: string;
+    transcript?: string;
+    topics?: string[];
   } | null>(null);
 
   const {
@@ -55,6 +60,11 @@ export default function App() {
       to: card.participants.filter((p) => p !== card.anchor_actor).join(', ') || 'All',
       messages: card.messages,
       timestamp: card.display_time,
+      channel: card.channel,
+      audio_file: card.audio_file,
+      audio_url: card.audio_url,
+      transcript: card.transcript,
+      topics: card.topics,
     });
   };
 

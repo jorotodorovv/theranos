@@ -1,715 +1,7 @@
 [
   {
-    "timestamp_utc": "2014-11-28T19:12:42Z",
-    "display_time": "Nov 28, 2014 \u2022 11:12 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Normandy Lab Disaster Alert",
-    "quote": "Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 29,
-      "bates": "PRH_0000076"
-    },
-    "tags": [
-      "normandy",
-      "disaster",
-      "cellebrite",
-      "lab"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-11-28T19:13:51Z",
-    "display_time": "Nov 28, 2014 \u2022 11:13 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Response on Normandy Lab",
-    "quote": "Meant to be that you're there apparently .. What happened",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 29,
-      "bates": "PRH_0000076"
-    },
-    "tags": [
-      "normandy",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-11-28T19:14:10Z",
-    "display_time": "Nov 28, 2014 \u2022 11:14 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Personnel Failures",
-    "quote": "Between Tina and Max we have a mess.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 29,
-      "bates": "PRH_0000076"
-    },
-    "tags": [
-      "normandy",
-      "personnel",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-11-28T19:33:23Z",
-    "display_time": "Nov 28, 2014 \u2022 11:33 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Agreement on Lab Situation",
-    "quote": "I could not agree more.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 29,
-      "bates": "PRH_0000076"
-    },
-    "tags": [
-      "normandy",
-      "agreement",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-11-28T19:34:24Z",
-    "display_time": "Nov 28, 2014 \u2022 11:34 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Process Bypass",
-    "quote": "We built software to remove human error and human judgment. All day I saw these people use their judgments to work around our processes.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 30,
-      "bates": "PRH_0000077"
-    },
-    "tags": [
-      "normandy",
-      "software",
-      "human error",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-11-28T19:35:10Z",
-    "display_time": "Nov 28, 2014 \u2022 11:35 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Discipline",
-    "quote": "Hold them accountable. We can't have anyone deviating from our validation protocol.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 30,
-      "bates": "PRH_0000077"
-    },
-    "tags": [
-      "protocol",
-      "accountability",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T14:07:15Z",
-    "display_time": "Oct 17, 2015 \u2022 07:07 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on WSJ Expose",
-    "quote": "The amazing thing to me is this is exactly what we experienced at US Healthcare. We cut the cost... and yet the papers in the beginning ripped us.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 7,
-      "bates": "PRH_0000192"
-    },
-    "tags": [
-      "wsj",
-      "carreyrou",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T17:33:40Z",
-    "display_time": "Oct 17, 2015 \u2022 10:33 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Working on WSJ Response",
-    "quote": "Awesome. Working on it. We are speaking with Rupert Murdoch this afternoon.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 7,
-      "bates": "PRH_0000192"
-    },
-    "tags": [
-      "wsj",
-      "media",
-      "murdoch",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T17:35:12Z",
-    "display_time": "Oct 17, 2015 \u2022 10:35 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani Encouragement",
-    "quote": "We will come out of this stronger than ever. They have no idea what we have built. You are a warrior.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 8,
-      "bates": "PRH_0000193"
-    },
-    "tags": [
-      "encouragement",
-      "wsj",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T17:36:05Z",
-    "display_time": "Oct 17, 2015 \u2022 10:36 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Affection & Commitment",
-    "quote": "I love you. You are the heartbeat of this company.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 8,
-      "bates": "PRH_0000193"
-    },
-    "tags": [
-      "love",
-      "private",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T17:38:22Z",
-    "display_time": "Oct 17, 2015 \u2022 10:38 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on NDA Enforcement",
-    "quote": "Love you too. Let's make sure Boies sends legal warning letters to every former employee who talked to Carreyrou.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 9,
-      "bates": "PRH_0000194"
-    },
-    "tags": [
-      "boies",
-      "carreyrou",
-      "legal",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-17T17:40:00Z",
-    "display_time": "Oct 17, 2015 \u2022 10:40 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Legal Action Confirmation",
-    "quote": "Already handled. David is sending the letters today.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387G",
-      "page": 9,
-      "bates": "PRH_0000194"
-    },
-    "tags": [
-      "boies",
-      "legal",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-09-23T22:42:15Z",
-    "display_time": "Sep 23, 2014 \u2022 03:42 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Arizona Readiness",
-    "quote": "We are not ready to launch Walgreens in Arizona. The lab is a disaster. If they audit us tomorrow we are done.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 1,
-      "bates": "PRH_0000012"
-    },
-    "tags": [
-      "walgreens",
-      "arizona",
-      "disaster",
-      "audit",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-09-23T22:45:30Z",
-    "display_time": "Sep 23, 2014 \u2022 03:45 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Board Expectations",
-    "quote": "We have no choice. The board expects this and Walgreens is pushing for immediate rollout in Phoenix.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 1,
-      "bates": "PRH_0000012"
-    },
-    "tags": [
-      "walgreens",
-      "board",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-09-23T22:47:11Z",
-    "display_time": "Sep 23, 2014 \u2022 03:47 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Siemens Analyzer Modifications",
-    "quote": "The FDA audit will uncover the Siemens modifications if we don't fix this. We are running commercial machines with modified dilution protocols.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 2,
-      "bates": "PRH_0000013"
-    },
-    "tags": [
-      "siemens",
-      "fda",
-      "dilution",
-      "advia",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-09-23T22:50:04Z",
-    "display_time": "Sep 23, 2014 \u2022 03:50 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Proprietary Technology Shield",
-    "quote": "We tell them it is proprietary trade secret technology. Nobody looks inside the Edison casing.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 2,
-      "bates": "PRH_0000013"
-    },
-    "tags": [
-      "proprietary",
-      "edison",
-      "trade secrets",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-09-23T22:52:19Z",
-    "display_time": "Sep 23, 2014 \u2022 03:52 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani Confidentiality Assurance",
-    "quote": "Understood. Will keep dilution protocols strictly confidential and restricted to senior lab staff.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 3,
-      "bates": "PRH_0000014"
-    },
-    "tags": [
-      "dilution",
-      "confidentiality",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-07-20T16:15:00Z",
-    "display_time": "Jul 20, 2014 \u2022 09:15 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Spiritual Mission",
-    "quote": "We need to pray. God will guide us through this darkness. I have total faith in our destiny.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387E",
-      "page": 14,
-      "bates": "PRH_0000115"
-    },
-    "tags": [
-      "pray",
-      "destiny",
-      "faith",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-07-20T16:18:22Z",
-    "display_time": "Jul 20, 2014 \u2022 09:18 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Changing Healthcare",
-    "quote": "All my strength is with you and this company. We are changing healthcare forever. That is our purpose.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387E",
-      "page": 14,
-      "bates": "PRH_0000115"
-    },
-    "tags": [
-      "purpose",
-      "healthcare",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-07-20T16:21:05Z",
-    "display_time": "Jul 20, 2014 \u2022 09:21 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Defeating Detractors",
-    "quote": "You are my world. We will defeat them all and build the greatest healthcare company on earth.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387E",
-      "page": 15,
-      "bates": "PRH_0000116"
-    },
-    "tags": [
-      "love",
-      "mission",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2016-03-10T17:17:00Z",
-    "display_time": "Mar 10, 2016 \u2022 09:17 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on CMS Inspector Gary",
-    "quote": "CMS inspector Gary is asking for calibration logs on the proprietary devices. He noticed the dilution ratios on potassium assays.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 3,
-      "bates": "PRH_0000245"
-    },
-    "tags": [
-      "cms",
-      "clia",
-      "inspection",
-      "calibration",
-      "potassium",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2016-03-10T17:19:45Z",
-    "display_time": "Mar 10, 2016 \u2022 09:19 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Limiting Audit Scope",
-    "quote": "Show him only the cleared tests. Do not show the Edison runs under any circumstance.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 3,
-      "bates": "PRH_0000245"
-    },
-    "tags": [
-      "cms",
-      "clia",
-      "audit",
-      "edison",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2016-03-10T17:22:10Z",
-    "display_time": "Mar 10, 2016 \u2022 09:22 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani on Dr. Das Refusal",
-    "quote": "Dr. Das is refusing to sign off on the QC reports. He says the coefficient of variation fails clinical standards.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 4,
-      "bates": "PRH_0000246"
-    },
-    "tags": [
-      "das",
-      "qc",
-      "standards",
-      "cv",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2016-03-10T17:25:30Z",
-    "display_time": "Mar 10, 2016 \u2022 09:25 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes on Replacing Lab Director",
-    "quote": "Then we replace Das. Talk to him immediately. We need a lab director who understands what we are accomplishing.",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 4,
-      "bates": "PRH_0000246"
-    },
-    "tags": [
-      "das",
-      "personnel",
-      "cellebrite"
-    ]
-  },
-  {
-    "timestamp_utc": "2015-10-15T14:00:00Z",
-    "display_time": "Oct 15, 2015 \u2022 07:00 AM",
-    "channel": "news",
-    "track": "public_representation",
-    "actors": {
-      "from": "John Carreyrou / The Wall Street Journal",
-      "to": [
-        "Public"
-      ]
-    },
-    "title": "WSJ Front Page: Hot Startup Theranos Has Struggled With Its Blood Tests",
-    "quote": "A prized startup's rapid rise encounters skepticism over its proprietary blood tests as former employees raise questions.",
-    "provenance": {
-      "exhibit": "Trial Exh. 1106",
-      "page": 1
-    },
-    "tags": [
-      "wsj",
-      "carreyrou",
-      "news"
-    ]
-  },
-  {
-    "timestamp_utc": "2014-06-12T15:00:00Z",
-    "display_time": "Jun 12, 2014 \u2022 08:00 AM",
-    "channel": "news",
-    "track": "public_representation",
-    "actors": {
-      "from": "Fortune Magazine",
-      "to": [
-        "Public"
-      ]
-    },
-    "title": "Fortune Cover Story: The Next Steve Jobs",
-    "quote": "Elizabeth Holmes is the youngest self-made female billionaire. Theranos has developed a way to run hundreds of tests from a single pinprick of blood.",
-    "provenance": {
-      "exhibit": "Trial Exh. 1250",
-      "page": 1
-    },
-    "tags": [
-      "fortune",
-      "steve jobs",
-      "public"
-    ]
-  },
-  {
-    "timestamp_utc": "2011-03-15T12:53:00Z",
-    "display_time": "Mar 15, 2011 \u2022 05:53 AM",
-    "channel": "document",
-    "track": "public_representation",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Steve Burd (Safeway CEO)"
-      ]
-    },
-    "title": "Safeway Board of Directors Presentation",
-    "quote": "Please see attached presentation for the Safeway Board of Directors meeting. Looking forward to opening Wellness Centers in every Safeway supermarket.",
-    "provenance": {
-      "exhibit": "Trial Exh. 0423",
-      "page": 1
-    },
-    "tags": [
-      "safeway",
-      "burd",
-      "partnership"
-    ]
-  },
-  {
-    "timestamp_utc": "2013-09-08T18:00:00Z",
-    "display_time": "Sep 08, 2013 \u2022 11:00 AM",
-    "channel": "news",
-    "track": "public_representation",
-    "actors": {
-      "from": "Theranos Press Release",
-      "to": [
-        "Public"
-      ]
-    },
-    "title": "Theranos & Walgreens Announce Long-Term Nationwide Partnership",
-    "quote": "Theranos Wellness Centers will launch across Walgreens drugstores nationwide, offering lab tests directly to consumers at a fraction of standard Medicare reimbursement rates.",
-    "provenance": {
-      "exhibit": "Trial Exh. 0812",
-      "page": 1
-    },
-    "tags": [
-      "walgreens",
-      "partnership",
-      "pr"
-    ]
-  },
-  {
-    "timestamp_utc": "2016-03-10T16:17:00Z",
-    "display_time": "Mar 10, 2016 \u2022 09:17 AM",
-    "channel": "document",
-    "track": "regulatory",
-    "actors": {
-      "from": "Dr. Kingshuk Das",
-      "to": [
-        "Dr. Donald Tschirhart"
-      ]
-    },
-    "title": "Das Memorandum on Quality Control Discrepancies",
-    "quote": "CLIA inspection review of patient dilution and daily QC flags indicates multiple analyzer deficiencies. The Edison instruments produce erratic results when compared to Siemens ADVIA benchmarks.",
-    "provenance": {
-      "exhibit": "Trial Exh. 10666",
-      "page": 1
-    },
-    "tags": [
-      "cms",
-      "das",
-      "clia",
-      "qc"
-    ]
-  },
-  {
     "timestamp_utc": "2009-12-03T22:29:00Z",
-    "display_time": "Dec 03, 2009 \u2022 02:29 PM",
+    "display_time": "Dec 03, 2009 • 02:29 PM",
     "channel": "document",
     "track": "regulatory",
     "actors": {
@@ -722,17 +14,473 @@
     "quote": "Theranos Multiplexed Assay Validation Report provided to pharmaceutical partners with altered CV methodology and simulated replicate data.",
     "provenance": {
       "exhibit": "Trial Exh. 0259",
-      "page": 1
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
     },
     "tags": [
       "pharma",
       "validation",
       "schering-plough"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2011-03-15T12:53:00Z",
+    "display_time": "Mar 15, 2011 • 05:53 AM",
+    "channel": "document",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Steve Burd (Safeway CEO)"
+      ]
+    },
+    "title": "Safeway Board of Directors Presentation",
+    "quote": "Please see attached presentation for the Safeway Board of Directors meeting. Looking forward to opening Wellness Centers in every Safeway supermarket.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0423",
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "safeway",
+      "burd",
+      "partnership"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2013-09-08T18:00:00Z",
+    "display_time": "Sep 08, 2013 • 11:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "Theranos Press Release",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "Theranos & Walgreens Announce Long-Term Nationwide Partnership",
+    "quote": "Theranos Wellness Centers will launch across Walgreens drugstores nationwide, offering lab tests directly to consumers at a fraction of standard Medicare reimbursement rates.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0812",
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "walgreens",
+      "partnership",
+      "pr"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:00:00Z",
+    "display_time": "Dec 20, 2013 • 09:00 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: Micro-sampling & Pharma/Military Contracts",
+    "quote": "when I started the company we knew that it would take us a long time to be able to establish an infrastructure that could uh do any lab test that is run in a traditional lab from a micro sample or these tiny droplets that we take uh now from the finger.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-1",
+      "page": 1,
+      "filename": "trial-exh-1348-1.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-1.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-1.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "microsampling",
+      "pharma",
+      "military",
+      "jury_requested",
+      "micro_sampling_technology",
+      "replacing_phlebotomy",
+      "pharma_military_contracts",
+      "patient_compliance"
+    ],
+    "audio_file": "Trial Exh. 1348-1.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-1.wav",
+    "transcript": "Absolutely. Well, it's wonderful to speak with you all and it's wonderful to to be in a place in which we can uh\nbegin to talk about this is as you all know we have been working very hard for a long time to build out this\ninfrastructure and when I started the company we knew that it would take us a long time to be able to establish\nan infrastructure that could uh do any lab test that is run in a traditional lab from a micro sample or these tiny\ndroplets that we take uh now from the finger.\nAnd we thus built the business around uh our partnerships with pharmaceutical companies and our contracts\nwith the military uh wherein we could deploy our framework uh in the one case for helping to accelerate clinical\ntrials and in the other for um extreme uh use case situations in trauma and other areas where there was a very\ncompelling value proposition in order to build out our test menu and our infrastructure to be able to get to this\npoint.\nUh several years ago we realized that we had created an infrastructure that could in fact make it possible to get\nrid of labbotomy or the big tubes of blood that are drawn from the arm in its entirety. And we began this work to\nbe able to create a framework wherein working with insurance companies, working with Medicare, working with\nMedicaid, working with physician and hospital groups and now uh retail we could establish what has the\nopportunity to be ultimately the largest lab in the country and uh most importantly to change the reality in lab\ntesting today which is that it's very painful 50% of the population doesn't do it in terms of compliance with a\nrequisition from a physician to do a test because the fear of needles is such a great phob\nAnd equally, the fear of having to wait long periods of time for the results uh deters many people from getting\ntested in the first place because they don't want to be sitting around worrying whether they're positive with\nsomething or not. For example,",
+    "topics": [
+      "Micro-sampling technology",
+      "Replacing phlebotomy",
+      "Pharma & military contracts",
+      "Patient compliance"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:05:00Z",
+    "display_time": "Dec 20, 2013 • 09:05 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: 60% Lab Variance vs <5% Theranos Accuracy Claim",
+    "quote": "centralized lab variance is about 60%... and so by reducing the variance we've built the capability to catch the beginning of the disease... in our framework our variance is less than 5%",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-2",
+      "page": 1,
+      "filename": "trial-exh-1348-2.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-2.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-2.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "lab_variance",
+      "accuracy",
+      "early_detection",
+      "jury_requested",
+      "sample_freshness",
+      "centralized_lab_variance_60",
+      "theranos_variance_5",
+      "velocity_tracking"
+    ],
+    "audio_file": "Trial Exh. 1348-2.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-2.wav",
+    "transcript": "And so now in this framework that we've created, we've built the opportunity for people to be able to do their\ntest in a whole new way, become more compliant with being able to get access to this laboratory data, which is\nincredibly powerful information that drives uh so much of clinical decisionm. And in doing doing so create a\nricher uh data framework for the purpose of being able to better characterize the progression of certain\nconditions by virtue of the fact that not only are we helping to get people tested.\nUh because it's this small sample, we can get people tested at the needed frequencies and because uh the\nsample is fresh and it's not, you know, a big series of tubes of blood that are sitting on a counter um and\nexposed to temperature. Uh we don't suffer the rates of decay of key analytes that happen uh when you ship\nsamples off to a central lab and then by virtue of the fact that our analytical infrastructure is standardized.\nSo we don't have the variability that is associated with traditional labor testing. Meaning today if you go to a lab\nin San Francisco and you go to a lab in LA on the same day for the same value, one could report a result that is\nfor example on a test like HDL cholesterol plus or minus 30% for uh from some standard and be considered\naccurate in the eyes of regulators which means on the same day for a single test based on the fact that each\nlab is centralized, has its own lab director, has its own reference range, uses its own equipment, which is\ndifferent from what other labs use, you could see a 60% variance in data.\nAnd if you start to think about how that compounds over time, it makes it very difficult to look longitudinally at\nthe progression of a condition by virtue of the fact that there's so such noise between time points. And here\nbecause this is a single framework and we have built this out in such a way in which we have a less than 5%\nvariance uh on our test. If we begin to see a change of 30% in patient values over time, it's because it's clinical.\nAnd this is a richness of data for the physician community that has not been accessible before. And it allows\nallows the physician to begin looking at laboratory data in the same way that people talk about looking at a test\nfor PS for cancer prostate cancer called PSA which is they focus more on the rate of change or its velocity than\nthey do on its absolute concentration at any given point in time. And we're going to be able to start presenting\nthis laboratory information in that way so that it can be used more toward early detection.",
+    "topics": [
+      "Sample freshness",
+      "Centralized lab variance (60%)",
+      "Theranos variance (<5%)",
+      "Velocity tracking",
+      "Early detection"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:10:00Z",
+    "display_time": "Dec 20, 2013 • 09:10 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: Retail Rollout & $75 Share Price History",
+    "quote": "We have launched our retail infrastructure. We are operating now in California and in Arizona... when we started the company we set the share price at 82 cents a share and we had executed our share price at $75 a share.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-3",
+      "page": 1,
+      "filename": "trial-exh-1348-3.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-3.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-3.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "retail",
+      "walgreens",
+      "valuation",
+      "share_price",
+      "jury_requested",
+      "retail_launch_ca_az",
+      "share_pricing_75_vs_0_82_initial",
+      "scale_volume",
+      "pharmacy_integration_with_pharma"
+    ],
+    "audio_file": "Trial Exh. 1348-3.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-3.wav",
+    "transcript": "We have launched our retail infrastructure. We are operating now in California and in Arizona. Uh we have\nopened our our first stores and have patients um coming in live every day. Uh we are working to expand that as\nfast as possible. The speed with which we expand is critical in the context of capturing the market opportunity\nthat we have created and we are putting a lot of resources into establishing a um a national footprint as fast as\nwe can. Uh but that starts with excellence in each local market and capturing market share in each local market\nwhich is where we are focused now.\nAnd as we do that, we're leveraging capital from our strategic partners and also uh from equity opportunities\nthat we have on the table to be able to uh grow very fast. And um as you all know, we have recently issued\nshares at $75 a share. Um for reference, the initial investment in Theronos uh that you all made was at 82\ncents. Um so we are already um creating significant value and of course uh we're we're just getting started in\nthe context of being able to establish and roll out this infrastructure as we go forward into 2014.\nIn addition to the speed of scale um putting the resources into the business to be able to uh build the\norganizations that are required to handle this type of consumer uh business is another core area of focus for\nus. Obviously a great contract in the context of a pharmaceutical deal uh could be uh very great financially but\nuh it was very small relatively speaking in the context of volume uh next to what we're facing now. There's you\nknow 7 million people in the Bay Area and 39 million in California. And that scale is very different from the scale\non which we've operated in the past. So we're very focused on being able to establish the operational\nframework to be able to handle that type of volume and it's a it's a area that we're spending a lot of time on\nnow.\nUh the retail infrastructure is the foundation for being able to to reactivate a lot of the pharmaceutical programs\nthat we did that allowed us to build the business from cash from operations uh since uh we did our series C\nround in 2006. And there's a very strong synergy between the ability to run clinical trials um at retail and the\nability to uh speed enrollment and better demonstrate that it's possible to deliver therapies in a new way by\nvirtue of the fact that this testing uh can be done practically inside a retail pharmacy where the drug is delivered\nuh in and of itself. So um the focus on the pharmaceutical business is still a significant focus for us and will\ncontinue uh effectively as a business unit as we now grow and will be very synergistic with what we've\nestablished in retail. So maybe Chris, let me pause there and just see out of what I've said so far, if there's\nquestions on anything we've covered uh up to now.",
+    "topics": [
+      "Retail launch (CA & AZ)",
+      "Share pricing ($75 vs $0.82 initial)",
+      "Scale & volume",
+      "Pharmacy integration with Pharma"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:15:00Z",
+    "display_time": "Dec 20, 2013 • 09:15 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Investor Questioner",
+      "to": [
+        "Elizabeth Holmes",
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: $7B Valuation & Series B Capitalization",
+    "quote": "The pre-money valuation was a little over $7 billion. Our share price is $75... we'll be rolling out in Walgreens stores through California and Arizona throughout 2014.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-4",
+      "page": 1,
+      "filename": "trial-exh-1348-4.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-4.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-4.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "valuation",
+      "7_billion",
+      "walgreens",
+      "series_b",
+      "jury_requested",
+      "capitalization_7b_valuation",
+      "75_share_price",
+      "20m_pre_money_series_b",
+      "retail_rollout_timeline",
+      "walgreens_comparison"
+    ],
+    "audio_file": "Trial Exh. 1348-4.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-4.wav",
+    "transcript": "Questioner: \"Thank you. Thank you. Uh, hi Elizabeth. Um, I I guess a two-part question. Uh, first of all, if you\ncould just cover generally the current capitalization in terms of uh what the at 75 uh dollars uh share, what what\nthe capitalization would be and what you're looking to raise. And I I take it from what you said, but maybe you\ncould go into a little more of the use. Is it's is it heavily weighted toward the retail uh build? what you're looking\nto do on a national basis and how how long do you expect uh timewise to to do the build out uh of the the retail\nside?\"\nElizabeth Holmes: \"Absolutely. So um so when you all came in in the series B uh pre- money was about 20\nmillion valuation of the company um and that was you know groups associated with the Series A price is 75\ncents a share. Uh now the valuation of the company is seven uh just over 7 billion and that's at the $75 a share.\nUm the uh retail is exactly where we're focusing our investment and the it's really now a question of how fast do\nwe scale. You know what the fact that we will scale is a given our Our retail partners have invested hundreds of\nmillions of dollars in building out this framework and uh we too have been preparing for this for many years\nnow.\nUm the goal is to be able to be national very very quickly. So the immediate focus is California and Arizona.\nCertainly you as we go into 2014, one of our goals for 2014 is to have those markets as beach heads in terms of\nreally owning the marketplace and uh being able to expand from them. But the ability to expand throughout\nretail on once you've operationalized a given market is uh it's not very complicated. And you know, companies\nlike Walgreens have done this very well in areas like the flu shot or vaccination business where they trained all\ntheir pharmacists and had it deployed nationally within I think about an 18month period. And there's there's a\nparallel to what can be done here and and we're working to do that.\"",
+    "topics": [
+      "Capitalization ($7B valuation)",
+      "$75/share price",
+      "$20M pre-money Series B",
+      "Retail rollout timeline",
+      "Walgreens comparison"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:20:00Z",
+    "display_time": "Dec 20, 2013 • 09:20 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Larry Gertis",
+      "to": [
+        "Elizabeth Holmes",
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: $100M+ Equity Raise & Partner Valuations",
+    "quote": "We're in the middle of a transaction now where we're raising in the $100 million range... we've had valuations that are north of $75 a share.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-5",
+      "page": 1,
+      "filename": "trial-exh-1348-5.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-5.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-5.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "equity_raise",
+      "valuation",
+      "liquidity",
+      "partners",
+      "jury_requested",
+      "option_exercise_by_strategic_partners",
+      "ongoing_equity_raise_100m_range",
+      "shareholder_liquidity",
+      "valuations_75_share"
+    ],
+    "audio_file": "Trial Exh. 1348-5.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-5.wav",
+    "transcript": "Larry Gertis: \"Thank you. Our next question comes from Larry Girtz. Please go ahead. Larry, are you there? Yes,\nI am. Hi, Elizabeth. It's Larry Gertis. Hi, Larry. How are you? Good. Good. Congratulations on all this progress.\nWell, thank you. Now, Elizabeth, you mentioned that you might have some additional equity rounds that are\ncoming up. Uh can you give any indication of how much money you want to raise and what market caps you'd\nlike to see yourself achieve in those rounds.\"\nElizabeth Holmes: \"Sure. Absolutely. So, we, you know, this this recent transaction at $75 a share is actually\npart of contracts that we have with strategic entities and partners who previously had an equity relationship\nwith Theronos and had an option to exercise uh to invest additional capital before the end of 2013 which they\nliterally just exercised. And so uh we're working through that now as as many of you all know with some of the\nrecent shareholder consent and and that valuation that I previously mentioned is associated with those\ntransactions.\nWe do have offers on the table right now from uh financial institutions that um are in the several hundred\nmillion range in terms of the amount of capital. And we're considering that in the context of how we um how we\ninvest and also we're aware that certain shareholders have uh some liquidity needs. And so the ability to put a\nlarge amount of capital into the company and then where and as relevant and at the right time for the business\num address that liquidity is is how we're looking at that. And uh there's a very high likelihood that we will we will\ndo transactions that are in the several hundred million range.\nUh in so far as the valuation uh we know that it is higher than $75 a share. We are having negotiations right now\nabout exactly what price we pick and more importantly who we pick as you know the the investor base here.\nAnd um some of this in terms of what the actual price per share and therefore the associated equity\ncapitalization of the company will be is going to depend on how that plays out. But that's something that that is\ngoing on as we speak and uh and will likely be affected early in Q1.\"",
+    "topics": [
+      "Option exercise by strategic partners",
+      "Ongoing equity raise ($100M+ range)",
+      "Shareholder liquidity",
+      "Valuations > $75/share"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:25:00Z",
+    "display_time": "Dec 20, 2013 • 09:25 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Investor Questioner",
+      "to": [
+        "Elizabeth Holmes",
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: Claimed Military Medevac & Special Ops Deployment",
+    "quote": "work in the Middle East and specifically in Afghanistan... the ability to take a technology like this and put it in flight specifically on a medevac has the potential to change survival rates... we've also been doing a lot of work for special operations command in the context of missions in remote areas.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-6",
+      "page": 1,
+      "filename": "trial-exh-1348-6.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-6.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-6.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "military",
+      "afghanistan",
+      "medevac",
+      "special_ops",
+      "jury_requested",
+      "private_status_stealth_advantages",
+      "ipo_possibilities",
+      "military_applications_afghanistan_medevac_special_ops"
+    ],
+    "audio_file": "Trial Exh. 1348-6.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-6.wav",
+    "transcript": "Questioner: \"Hi, Elizabeth. Uh, also congratulations from us. Uh, it's remarkable what you've accomplished. Um,\nu just to follow on what you were just discussing. Uh, I assume that would all be private. I'm wondering uh if you\nsee a public u liquidity event at some point where you where you go out with an IPO. Um, uh, wondering about\nthat and as long as I'm speak speaking. I um was was also curious if there's a military aspect that you're going\nto pursue. Um and again, since I have the floor, um with regard to competition, Chris had mentioned that there\ndoesn't appear to be any out there. I'm wondering if your patent side is looking at any concerns there, if you\nthink there's any possibility for patent infringement or or others doing something similar and competing uh with\nyou.\"\nElizabeth Holmes: \"Absolutely. Um I will start with the first one. So these immediate transactions when we're\ntalking in the December, January, early Q1 time frame are all private transactions. We have put a corporate\nstructure in place that positions us to be able to uh proceed with future equity related events and retain the\ncontrol to realize the uh long-term vision that we have and and as you all know this company is about being able\nto change the healthcare industry and that's something that we plan on doing for the next 10 20 30 40 50 60\nyears. We we had the opportunity to create an industry here and that's what this is about. So we have always\nbeen very long-term in our mindset.\nUh the potential for some type of public transaction uh public operating transaction down the road is there. Uh\nright now we think there's a lot of advantages to continuing to operate as a private company especially in the\ncontext of what we've just done where we made some very difficult decisions when we signed our retail\ncontracts to effectively agree to contracts that said we didn't talk about this because these companies were\nputting hundreds of millions of dollars into the infrastructure and they hadn't announced it to the street and it\nwas material and non-public information and and some of it still is. And so um so what we got out of that is we\ngot a lead time and we were able to launch and and really surprise the market in terms of the existence of this\ncapability and there's a lot of power in that from the market owner ship standpoint but um but we are we are\nlooking at liquidity options and um and an IPO would be one of them.\nIn terms of the military aspect of this u military is a big deal for us and uh I I can tell you confidentially a couple\nof the areas in which we've been focused there uh one in the context of uh work in the Middle East and\nspecifically in Afghanistan, the um survival rate of our men and women in field when they're hit uh is 98% if they\nget through the doors of an emergency room within 60 minutes from the point of injury. And if we miss that\n\n\nwindow, uh that's where bulk of our fatalities occur. And so the ability to to take a technology like this and put it\nin flight specifically on a medevac has the potential to change survival rates. And uh what it does is it makes it\npossible to begin transfusion and stabilization uh in flight. And so we've we've been doing a lot of work there.\nUh we've also been doing a lot of work for special operations command in the context of missions in remote\nareas where not only is there no capability to do testing for certain things that need to be measured. Uh but if\nsituations arise in which those tests are warranted, the mission is aborted and uh people are evacuated\ngenerally out of continent. And so um we we have created a distributed system that can be used in remote\nareas. And that is that is another big area of focus for us. And and as we now reach the stage in our business\nand going back to the comment that I made earlier on organization that really is another business unit and so\nthat the pharmaceutical business and retail are these three units that we have obviously to be able to do what\nwe've just done we had to pause a large number of our ongoing pharmaceutical and military programs so that\nwe could focus like a laser on this and execute ing on this and the scale of this retail infrastructure now is\nwhere we will continue to focus like a laser.\nBut as we get the resources and organizations to capture some of these additional opportunities in parallel, we\nwill proceed with the pharmaceutical and military business uh and leveraging some of this infrastructure and\nand the resources from it that that we're building out now. So that for the long term will be will be an important\nthing for us and It's also very symbolic because it's our way of being able to help uh make a difference in\nwhatever small way we can. They're\"",
+    "topics": [
+      "Private status & stealth advantages",
+      "IPO possibilities",
+      "Military applications (Afghanistan Medevac & Special Ops)"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:35:00Z",
+    "display_time": "Dec 20, 2013 • 09:35 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: Stealth Strategy & Market Share Preservation",
+    "quote": "exactly the reason that we were so aggressive about being in stealth mode was to uh preserve the window for capturing as much market share as possible without direct competition.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1348-7",
+      "page": 1,
+      "filename": "trial-exh-1348-7.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1348-7.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-7.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "stealth_mode",
+      "competition",
+      "market_share",
+      "jury_requested",
+      "competition_strategy",
+      "stealth_mode_advantages",
+      "market_share_preservation"
+    ],
+    "audio_file": "Trial Exh. 1348-7.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201348-7.wav",
+    "transcript": "\"In so far as competition is concerned, exactly the reason that we were so aggressive about being in stealth\nmode was to uh preserve the window for capturing as much market share as possible without direct\ncompetition. We have not seen other companies uh doing this that\"",
+    "topics": [
+      "Competition strategy",
+      "Stealth mode advantages",
+      "Market share preservation"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-12-20T17:40:00Z",
+    "display_time": "Dec 20, 2013 • 09:40 AM",
+    "channel": "audio",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Investor / Operator",
+        "Theranos Investors",
+        "Bryan Tolbert"
+      ]
+    },
+    "title": "Holmes Pitch: $30 Pricing, Boies IP Defense & $160B Medicare Savings Claim",
+    "quote": "We have a great lawyer, David Boies, who joins us at all of our board meetings who also does our IP litigation... We're taking the same tests and making them available for $30... savings to Medicare and Medicaid are significant. It's projected to be at least $160 billion in direct out-of-pocket savings over the course of the next 10 years.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1349-1",
+      "page": 1,
+      "filename": "trial-exh-1349-1.pdf",
+      "bates": "SEC-0000060",
+      "audio_file": "Trial Exh. 1349 -1.wav",
+      "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201349%20-1.wav"
+    },
+    "tags": [
+      "audio",
+      "investor_call",
+      "recording",
+      "trial_exhibit",
+      "dec_2013_call",
+      "david_boies",
+      "patents",
+      "medicare",
+      "pricing",
+      "jury_requested",
+      "ip_patent_defense_david_boies",
+      "zero_tolerance_for_patent_trolls",
+      "transparent_30_pricing",
+      "160b_medicare_savings",
+      "automated_reflexive_testing"
+    ],
+    "audio_file": "Trial Exh. 1349 -1.wav",
+    "audio_url": "https://blob.yourdomain.com/audio/Trial%20Exh.%201349%20-1.wav",
+    "transcript": "\"Like for example, the ability to use the cloud to control a health device or the ability to uh run any combination\nof lab tests on, you know, these distributed devices. And um obviously we've complemented those with a very\nbroad portfolio of very narrow claims. Uh but um but we have been preparing for litigation in the context of\nbeing able to protect them and intend to protect them very aggressively. Uh, in our case, IP litigation is not\nabout licensing or IP prosecution is not about licensing, but it's about it's about being able to maintain our\nownership of this space. Um, we have a great lawyer, David Boy, who joins us at all of our board meetings who\nalso does um RIP litigation and we did file a lawsuit uh about a year and a half ago or two years ago against a\npatent troll who had uh gone to some elaborate means to uh attempt to steal some of our intellectual property.\nAnd and our main point there is we will not settle on any intellectual property uh violations. In that case, the\nspecific patent in question was was not we have that content covered by other of our patents. Um but but\nsetting the precedent that uh we have a zero tolerance approach to intellectual property violation or people\ntrying to threaten us or trying to get us to settle and pay them money uh is just not something that we're going\nto do. And I think ultimately as we go forward obviously continuing to build out the portfolio defending it\naggressively are going to be two very important things which we will do uh in a big way. But ultimately our real\nstrategy here is the speed of exec ution uh the way we price in the market which is a big deal. We haven't talked\nabout this directly on this call but we are changing the cost structure of laboratory testing and and that you\nknow also has a competitive aspect to it in terms of winning in in owning the space and um and then doing\nwhat what we love and and try to do best which is being on version 12 of this type of system by the time\nanybody else can try to be on version one. And and that's a that's an ongoing focus for us internally.\"\nOperator / Elizabeth Holmes: \"There are no further questions at this time. Well, if there are anyone, please ceue\nup with with Don if there are any uh other questions. Um Elizabeth, just as as you know as an observation when\nyou published your prices on the website that are significantly clearly lower than than what typically labs charge\nhow does that strategy evolve and as it relates to Medicaid or Medicare and so forth\"\nElizabeth Holmes: \"absolutely so so there's there's multiple aspects of this one is our belief that access to this\nlaboratory information, this biochemical information which drives um most of clinical decisions is a basic\nhuman right and it should cost the same no matter who you are. If you're insured, you're uninsured, your\nMedicare, your Medicaid. And that that is very different than the way that other companies operate in this\nspace. Oh, good. Thank you, Elizabeth.\"\n\n\nElizabeth Holmes: \"Okay. We also believe that the ability to uh create a technologydriven business model where\nwe're going after volume in a big way and uh and make these tests available at really low cost at the same time\nhas a great potential. And it's also different from ways people have operated in this space because Generally,\nthe conversation is, 'Oh, we've, you know, invented this new test and it's going to be really good, so we're going\nto go try to convince Medicare to pay $5,000 for the test.' We're taking the same tests and making them\navailable for $30 and we'll continue to do that. And we are the first company who has build Medicare and\nMedicaid at a fraction of what they're willing to reimburse. And that's very interesting because What happens as\na result is that they survey every year what they're being built and reduce their reimbursement thresholds\naccordingly. And so uh in the context of um this lower pricing their reimbursement thresholds will fall and will\nbe reduced uh over time and the savings to Medicare and Medicaid are significant. Uh it's projected to be at\nleast $160 billion in direct out-ofpocket savings over the course of the next 10 years.\nAnd there are additional savings that come with the way this changes the care process, meaning what's\nhappening right now in PaloAlto is that unlike in the past where I would go see my doc, doc would say,\n'Elizabeth, haven't seen you for a year. Go do a test.' I'd go do my test. come back. You know, doc says, 'Nope,\nyou know, your hemoglobin was seven. That means you're really anemic. I don't know what kind of anemia it is.\nI'm going to put you on this anemia drug immediately and go do another test so I can figure out what kind of\nanemia it is.' So, I go get my prescription, the heavy duty drug. I in the meantime, go do my second lab test,\ncome back for my third office visit, and the doc says, 'Oh, iron deficiency. get off that drug, take some iron pills,\nand you have this six-w week process with three office visits, two labs, one unnecessary prescription.\nAnd because we've made it possible to run any combination of lab tests from these tiny samples, the physician\ncan now say on the lab form, if in my example, hemoglobin is low, automatically run iron and B12 and other\ntests on the same sample because is big dedicated tubes of blood are no longer required to run each of those\ndifferent assay methodologies which require their own big analyzers in a traditional lab. And so we get these\nlab forms that say okay you know if this is out of range then run this and on the same sample in that same\nwindow uh when we're processing the sample we can do what we call this automated ref to those additional\ntests and then send the data back to the doc. And because we generated the data so fast, namely within hours,\nI as a patient then could go see my doc that afternoon and the doc already has this data. So we're starting to\nsee a shift in the workflow where for people who have physicians, they're sending the test ahead of time and\nthen they're seeing the patient. And that significantly changes some of the uh redundancy in cost around visits\nthat are associated with follow-on lab tests and we're not having the information that's needed at the time a\ndiagnosis is being made. And so from a savings perspective to Medicare and Medicaid that is a much bigger\ndeal than the direct out-ofpocket savings that I previously referenced and ultimately will lead to to better care is\nthe goal.\"",
+    "topics": [
+      "IP & Patent defense (David Boies)",
+      "Zero tolerance for patent trolls",
+      "Transparent $30 pricing",
+      "$160B Medicare savings",
+      "Automated reflexive testing"
     ]
   },
   {
     "timestamp_utc": "2014-04-15T22:42:00Z",
-    "display_time": "Apr 15, 2014 \u2022 03:42 PM",
+    "display_time": "Apr 15, 2014 • 03:42 PM",
     "channel": "email",
     "track": "private_reality",
     "actors": {
@@ -746,18 +494,717 @@
     "quote": "Theranos is clearly not the place for me. Consider this my two week notice. If you prefer I leave today that's fine with me too. The quality control failures and altered data on the validation protocols cannot be justified.",
     "provenance": {
       "exhibit": "Trial Exh. 1675",
-      "page": 1
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
     },
     "tags": [
       "whistleblower",
       "shultz",
       "resignation",
       "qc"
-    ]
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-06-12T15:00:00Z",
+    "display_time": "Jun 12, 2014 • 08:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "Fortune Magazine",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "Fortune Cover Story: The Next Steve Jobs",
+    "quote": "Elizabeth Holmes is the youngest self-made female billionaire. Theranos has developed a way to run hundreds of tests from a single pinprick of blood.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1250",
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "fortune",
+      "steve jobs",
+      "public"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:15:00Z",
+    "display_time": "Jul 20, 2014 • 09:15 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Spiritual Mission",
+    "quote": "We need to pray. God will guide us through this darkness. I have total faith in our destiny.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 14,
+      "filename": null,
+      "bates": "PRH_0000115",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "pray",
+      "destiny",
+      "faith",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:18:22Z",
+    "display_time": "Jul 20, 2014 • 09:18 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Changing Healthcare",
+    "quote": "All my strength is with you and this company. We are changing healthcare forever. That is our purpose.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 14,
+      "filename": null,
+      "bates": "PRH_0000115",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "purpose",
+      "healthcare",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:21:05Z",
+    "display_time": "Jul 20, 2014 • 09:21 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Defeating Detractors",
+    "quote": "You are my world. We will defeat them all and build the greatest healthcare company on earth.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 15,
+      "filename": null,
+      "bates": "PRH_0000116",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "love",
+      "mission",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:42:15Z",
+    "display_time": "Sep 23, 2014 • 03:42 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Arizona Readiness",
+    "quote": "We are not ready to launch Walgreens in Arizona. The lab is a disaster. If they audit us tomorrow we are done.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 1,
+      "filename": null,
+      "bates": "PRH_0000012",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "walgreens",
+      "arizona",
+      "disaster",
+      "audit",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:45:30Z",
+    "display_time": "Sep 23, 2014 • 03:45 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Board Expectations",
+    "quote": "We have no choice. The board expects this and Walgreens is pushing for immediate rollout in Phoenix.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 1,
+      "filename": null,
+      "bates": "PRH_0000012",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "walgreens",
+      "board",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:47:11Z",
+    "display_time": "Sep 23, 2014 • 03:47 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Siemens Analyzer Modifications",
+    "quote": "The FDA audit will uncover the Siemens modifications if we don't fix this. We are running commercial machines with modified dilution protocols.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 2,
+      "filename": null,
+      "bates": "PRH_0000013",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "siemens",
+      "fda",
+      "dilution",
+      "advia",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:50:04Z",
+    "display_time": "Sep 23, 2014 • 03:50 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Proprietary Technology Shield",
+    "quote": "We tell them it is proprietary trade secret technology. Nobody looks inside the Edison casing.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 2,
+      "filename": null,
+      "bates": "PRH_0000013",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "proprietary",
+      "edison",
+      "trade secrets",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:52:19Z",
+    "display_time": "Sep 23, 2014 • 03:52 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Confidentiality Assurance",
+    "quote": "Understood. Will keep dilution protocols strictly confidential and restricted to senior lab staff.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 3,
+      "filename": null,
+      "bates": "PRH_0000014",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "dilution",
+      "confidentiality",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:12:42Z",
+    "display_time": "Nov 28, 2014 • 11:12 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Normandy Lab Disaster Alert",
+    "quote": "Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "filename": null,
+      "bates": "PRH_0000076",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "normandy",
+      "disaster",
+      "cellebrite",
+      "lab"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:13:51Z",
+    "display_time": "Nov 28, 2014 • 11:13 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Response on Normandy Lab",
+    "quote": "Meant to be that you're there apparently .. What happened",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "filename": null,
+      "bates": "PRH_0000076",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "normandy",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:14:10Z",
+    "display_time": "Nov 28, 2014 • 11:14 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Personnel Failures",
+    "quote": "Between Tina and Max we have a mess.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "filename": null,
+      "bates": "PRH_0000076",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "normandy",
+      "personnel",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:33:23Z",
+    "display_time": "Nov 28, 2014 • 11:33 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Agreement on Lab Situation",
+    "quote": "I could not agree more.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "filename": null,
+      "bates": "PRH_0000076",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "normandy",
+      "agreement",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:34:24Z",
+    "display_time": "Nov 28, 2014 • 11:34 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Process Bypass",
+    "quote": "We built software to remove human error and human judgment. All day I saw these people use their judgments to work around our processes.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 30,
+      "filename": null,
+      "bates": "PRH_0000077",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "normandy",
+      "software",
+      "human error",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:35:10Z",
+    "display_time": "Nov 28, 2014 • 11:35 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Discipline",
+    "quote": "Hold them accountable. We can't have anyone deviating from our validation protocol.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 30,
+      "filename": null,
+      "bates": "PRH_0000077",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "protocol",
+      "accountability",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-15T14:00:00Z",
+    "display_time": "Oct 15, 2015 • 07:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "John Carreyrou / The Wall Street Journal",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "WSJ Front Page: Hot Startup Theranos Has Struggled With Its Blood Tests",
+    "quote": "A prized startup's rapid rise encounters skepticism over its proprietary blood tests as former employees raise questions.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1106",
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "wsj",
+      "carreyrou",
+      "news"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T14:07:15Z",
+    "display_time": "Oct 17, 2015 • 07:07 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on WSJ Expose",
+    "quote": "The amazing thing to me is this is exactly what we experienced at US Healthcare. We cut the cost... and yet the papers in the beginning ripped us.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 7,
+      "filename": null,
+      "bates": "PRH_0000192",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "wsj",
+      "carreyrou",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:33:40Z",
+    "display_time": "Oct 17, 2015 • 10:33 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Working on WSJ Response",
+    "quote": "Awesome. Working on it. We are speaking with Rupert Murdoch this afternoon.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 7,
+      "filename": null,
+      "bates": "PRH_0000192",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "wsj",
+      "media",
+      "murdoch",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:35:12Z",
+    "display_time": "Oct 17, 2015 • 10:35 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Encouragement",
+    "quote": "We will come out of this stronger than ever. They have no idea what we have built. You are a warrior.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 8,
+      "filename": null,
+      "bates": "PRH_0000193",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "encouragement",
+      "wsj",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:36:05Z",
+    "display_time": "Oct 17, 2015 • 10:36 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Affection & Commitment",
+    "quote": "I love you. You are the heartbeat of this company.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 8,
+      "filename": null,
+      "bates": "PRH_0000193",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "love",
+      "private",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:38:22Z",
+    "display_time": "Oct 17, 2015 • 10:38 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on NDA Enforcement",
+    "quote": "Love you too. Let's make sure Boies sends legal warning letters to every former employee who talked to Carreyrou.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 9,
+      "filename": null,
+      "bates": "PRH_0000194",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "boies",
+      "carreyrou",
+      "legal",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:40:00Z",
+    "display_time": "Oct 17, 2015 • 10:40 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Legal Action Confirmation",
+    "quote": "Already handled. David is sending the letters today.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 9,
+      "filename": null,
+      "bates": "PRH_0000194",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "boies",
+      "legal",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
   },
   {
     "timestamp_utc": "2015-12-22T19:00:00Z",
-    "display_time": "Dec 22, 2015 \u2022 11:00 AM",
+    "display_time": "Dec 22, 2015 • 11:00 AM",
     "channel": "document",
     "track": "regulatory",
     "actors": {
@@ -770,13 +1217,184 @@
     "quote": "Laboratory operations pose immediate jeopardy to patient health and safety. Deficiencies identified in hematology, chemistry, quality control procedures, and personnel qualifications.",
     "provenance": {
       "exhibit": "Trial Exh. 2567",
-      "page": 1
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
     },
     "tags": [
       "cms",
       "immediate jeopardy",
       "deficiency",
       "audit"
-    ]
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2016-03-10T16:17:00Z",
+    "display_time": "Mar 10, 2016 • 09:17 AM",
+    "channel": "document",
+    "track": "regulatory",
+    "actors": {
+      "from": "Dr. Kingshuk Das",
+      "to": [
+        "Dr. Donald Tschirhart"
+      ]
+    },
+    "title": "Das Memorandum on Quality Control Discrepancies",
+    "quote": "CLIA inspection review of patient dilution and daily QC flags indicates multiple analyzer deficiencies. The Edison instruments produce erratic results when compared to Siemens ADVIA benchmarks.",
+    "provenance": {
+      "exhibit": "Trial Exh. 10666",
+      "page": 1,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "cms",
+      "das",
+      "clia",
+      "qc"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:17:00Z",
+    "display_time": "Mar 10, 2016 • 09:17 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on CMS Inspector Gary",
+    "quote": "CMS inspector Gary is asking for calibration logs on the proprietary devices. He noticed the dilution ratios on potassium assays.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 3,
+      "filename": null,
+      "bates": "PRH_0000245",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "cms",
+      "clia",
+      "inspection",
+      "calibration",
+      "potassium",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:19:45Z",
+    "display_time": "Mar 10, 2016 • 09:19 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Limiting Audit Scope",
+    "quote": "Show him only the cleared tests. Do not show the Edison runs under any circumstance.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 3,
+      "filename": null,
+      "bates": "PRH_0000245",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "cms",
+      "clia",
+      "audit",
+      "edison",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:22:10Z",
+    "display_time": "Mar 10, 2016 • 09:22 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Dr. Das Refusal",
+    "quote": "Dr. Das is refusing to sign off on the QC reports. He says the coefficient of variation fails clinical standards.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 4,
+      "filename": null,
+      "bates": "PRH_0000246",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "das",
+      "qc",
+      "standards",
+      "cv",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:25:30Z",
+    "display_time": "Mar 10, 2016 • 09:25 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Replacing Lab Director",
+    "quote": "Then we replace Das. Talk to him immediately. We need a lab director who understands what we are accomplishing.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 4,
+      "filename": null,
+      "bates": "PRH_0000246",
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "das",
+      "personnel",
+      "cellebrite"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
   }
 ]

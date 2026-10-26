@@ -12,6 +12,7 @@ class ChannelType(str, Enum):
     EMAIL = "email"
     DOCUMENT = "document"
     NEWS = "news"
+    AUDIO = "audio"
 
 
 class TrackType(str, Enum):
@@ -31,6 +32,10 @@ class Actors(BaseModel):
 class Provenance(BaseModel):
     exhibit: str = Field(description="Trial exhibit identifier, e.g. Trial Exh. 5387A")
     page: int = Field(default=1, description="1-indexed page number in the source exhibit")
+    filename: Optional[str] = None
+    bates: Optional[str] = None
+    audio_file: Optional[str] = None
+    audio_url: Optional[str] = None
 
 
 class TrialEvidenceItem(BaseModel):
@@ -49,6 +54,18 @@ class TrialEvidenceItem(BaseModel):
     )
     provenance: Provenance = Field(description="Trial exhibit and page provenance")
     tags: List[str] = Field(default_factory=list, description="Categorization tags")
+    audio_file: Optional[str] = Field(
+        default=None, description="Source WAV filename if audio exhibit"
+    )
+    audio_url: Optional[str] = Field(
+        default=None, description="Audio blob URL or placeholder"
+    )
+    transcript: Optional[str] = Field(
+        default=None, description="Full verbatim transcript text"
+    )
+    topics: List[str] = Field(
+        default_factory=list, description="Key topics covered in the clip"
+    )
 
     class Config:
         populate_by_name = True
