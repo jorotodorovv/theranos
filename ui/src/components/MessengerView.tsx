@@ -32,6 +32,15 @@ interface MessengerViewProps {
     from: string,
     to: string
   ) => void;
+  onShareReceipt?: (payload: {
+    exhibit: string;
+    page: number;
+    title: string;
+    text: string;
+    from: string;
+    to: string;
+    timestamp?: string;
+  }) => void;
   searchQuery: string;
 }
 
@@ -73,6 +82,7 @@ const SUNNY_REPLIES = [
 export const MessengerView: React.FC<MessengerViewProps> = ({
   rawItems,
   onSelectExhibit,
+  onShareReceipt,
   searchQuery,
 }) => {
   // Configurable states
@@ -99,51 +109,69 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Filter raw chat items
-  const baseChatMessages = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return rawItems.filter((item) => {
-      const isChat = item.channel === 'imessage';
-      const isPair =
-        (item.actors.from.includes('Elizabeth') && item.actors.to.some((t) => t.includes('Sunny') || t.includes('Balwani'))) ||
-        ((item.actors.from.includes('Sunny') || item.actors.from.includes('Balwani')) && item.actors.to.some((t) => t.includes('Elizabeth')));
+  // Filter messages based on chat & session
+  const filteredItems = useMemo(() => {
+    let items = rawItems.filter((it) => it.channel === 'imessage');
 
-      if (!isChat || !isPair) return false;
+    if (selectedSessionFilter !== 'all') {
+      items = items.filter((it) =>
+        it.provenance.exhibit.includes(selectedSessionFilter)
+      );
+    }
 
-      if (selectedSessionFilter !== 'all') {
-        if (!item.provenance.exhibit.includes(selectedSessionFilter)) return false;
-      }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      items = items.filter(
+        (it) =>
+          (it.quote && it.quote.toLowerCase().includes(q)) ||
+          it.title.toLowerCase().includes(q) ||
+          it.actors.from.toLowerCase().includes(q) ||
+          it.provenance.exhibit.toLowerCase().includes(q)
+      );
+    }
 
-      if (q) {
-        return (
-          (item.quote && item.quote.toLowerCase().includes(q)) ||
-          item.title.toLowerCase().includes(q) ||
-          item.provenance.exhibit.toLowerCase().includes(q)
-        );
-      }
-      return true;
+    return items;
+  }, [rawItems, selectedSessionFilter, searchQuery]);
+
+  // Convert rawItems to interactive messages list
+  const baseMessages = useMemo<InteractiveMessage[]>(() => {
+    return filteredItems.map((item, index) => {
+      // Simulate an occasional voice memo for sensory variety
+      const isAudio =
+        item.quote &&
+        (item.quote.toLowerCase().includes('pray') ||
+          item.quote.toLowerCase().includes('listen') ||
+          item.quote.toLowerCase().includes('call me') ||
+          index % 35 === 12);
+
+      const d = new Date(item.timestamp_utc);
+      const timeStr = isNaN(d.getTime())
+        ? item.display_time
+        : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+      return {
+        id: `msg-${item.timestamp_utc}-${index}`,
+        from: item.actors.from,
+        to: item.actors.to,
+        text: item.quote || item.title,
+        timeStr,
+        exactTimestamp: item.display_time,
+        exhibit: item.provenance.exhibit,
+        page: item.provenance.page,
+        isAudio: !!isAudio,
+        audioDuration: isAudio ? '0:14' : undefined,
+      };
     });
-  }, [rawItems, searchQuery, selectedSessionFilter]);
+  }, [filteredItems]);
 
-  // Combine raw messages with interactive user-sent messages
-  const allDisplayMessages = useMemo(() => {
-    const convertedRaw: InteractiveMessage[] = baseChatMessages.map((item) => ({
-      id: `msg-${item.timestamp_utc}`,
-      from: item.actors.from,
-      to: item.actors.to,
-      text: item.quote || item.title,
-      timeStr: item.display_time.split('•')[1]?.trim() || item.display_time,
-      exactTimestamp: item.display_time,
-      exhibit: item.provenance.exhibit,
-      page: item.provenance.page,
-      isAudio: item.quote?.includes('Normandy lab') && item.actors.from.includes('Sunny'),
-      audioDuration: '0:18',
-    }));
+  // Combined messages including live user messages
+  const allMessages = useMemo(() => {
+    return [...baseMessages, ...userMessages].sort((a, b) =>
+      a.id.localeCompare(b.id)
+    );
+  }, [baseMessages, userMessages]);
 
-    return [...convertedRaw, ...userMessages];
-  }, [baseChatMessages, userMessages]);
-
-  // Group messages into clusters for authentic iOS bubble tails
+  // Group messages into clusters by day and sender
   const messageGroups = useMemo(() => {
     const groups: {
       day: string;
@@ -156,31 +184,39 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
     }[] = [];
 
     let currentDay = '';
-    let currentDayItems: any[] = [];
+    let currentDayItems: typeof groups[0]['items'] = [];
 
-    allDisplayMessages.forEach((msg, idx) => {
-      const day = msg.exactTimestamp.split('•')[0]?.trim() || 'Nov 28, 2014';
+    allMessages.forEach((msg, idx) => {
+      const msgDay = msg.exactTimestamp ? msg.exactTimestamp.split('•')[0].trim() : 'Admitted Record';
       const isSunny = msg.from.includes('Sunny') || msg.from.includes('Balwani');
 
-      if (day !== currentDay) {
+      if (msgDay !== currentDay) {
         if (currentDayItems.length > 0) {
           groups.push({ day: currentDay, items: currentDayItems });
         }
-        currentDay = day;
+        currentDay = msgDay;
         currentDayItems = [];
       }
 
-      const prevMsg = allDisplayMessages[idx - 1];
-      const nextMsg = allDisplayMessages[idx + 1];
+      // Check clustering with prev & next
+      const prevMsg = allMessages[idx - 1];
+      const nextMsg = allMessages[idx + 1];
 
-      const prevIsSame = prevMsg && (prevMsg.from.includes('Sunny') === isSunny);
-      const nextIsSame = nextMsg && (nextMsg.from.includes('Sunny') === isSunny);
+      const prevSame =
+        prevMsg &&
+        (prevMsg.from.includes('Sunny') === isSunny) &&
+        (prevMsg.exactTimestamp?.split('•')[0]?.trim() === msgDay);
+
+      const nextSame =
+        nextMsg &&
+        (nextMsg.from.includes('Sunny') === isSunny) &&
+        (nextMsg.exactTimestamp?.split('•')[0]?.trim() === msgDay);
 
       currentDayItems.push({
         msg,
         isSunny,
-        isFirstInCluster: !prevIsSame,
-        isLastInCluster: !nextIsSame,
+        isFirstInCluster: !prevSame,
+        isLastInCluster: !nextSame,
       });
     });
 
@@ -189,54 +225,58 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
     }
 
     return groups;
-  }, [allDisplayMessages]);
+  }, [allMessages]);
 
+  // Tapback handling
+  const handleToggleTapback = (id: string, type: TapbackType) => {
+    setTapbackMap((prev) => {
+      const next = { ...prev };
+      if (next[id] === type) {
+        delete next[id];
+      } else {
+        next[id] = type;
+      }
+      return next;
+    });
+    setActiveTapbackId(null);
+  };
+
+  // Live interactive message sending (Elizabeth to Sunny)
   const handleSendMessage = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputText.trim()) return;
 
-    const newMsg: InteractiveMessage = {
-      id: `user-${Date.now()}`,
+    const newId = `user-msg-${Date.now()}`;
+    const userMsg: InteractiveMessage = {
+      id: newId,
       from: 'Elizabeth Holmes',
       to: ['Sunny Balwani'],
       text: inputText.trim(),
-      timeStr: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      exactTimestamp: `Today • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`,
-      exhibit: 'Trial Exh. 5387G',
-      page: 10,
-      isDelivered: true,
+      timeStr: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+      exactTimestamp: 'Today • Just Now',
+      exhibit: 'TX 5387 (Simulated Entry)',
+      page: 1,
     };
 
-    setUserMessages((prev) => [...prev, newMsg]);
+    setUserMessages((prev) => [...prev, userMsg]);
     setInputText('');
 
-    // Simulate Sunny's contextual reply
+    // Simulate authentic Sunny response after 1.2s delay
     setTimeout(() => {
-      const randomReply = SUNNY_REPLIES[Math.floor(Math.random() * SUNNY_REPLIES.length)];
-      const sunnyReply: InteractiveMessage = {
-        id: `sunny-${Date.now()}`,
+      const randomReply =
+        SUNNY_REPLIES[Math.floor(Math.random() * SUNNY_REPLIES.length)];
+      const sunnyMsg: InteractiveMessage = {
+        id: `sunny-reply-${Date.now()}`,
         from: 'Sunny Balwani',
         to: ['Elizabeth Holmes'],
         text: randomReply,
-        timeStr: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        exactTimestamp: `Today • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`,
-        exhibit: 'Trial Exh. 5387G',
-        page: 10,
+        timeStr: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+        exactTimestamp: 'Today • Just Now',
+        exhibit: 'TX 5387 (Simulated Entry)',
+        page: 1,
       };
-      setUserMessages((prev) => [...prev, sunnyReply]);
-    }, 1400);
-  };
-
-  const handleToggleTapback = (msgId: string, type: TapbackType) => {
-    setTapbackMap((prev) => {
-      if (prev[msgId] === type) {
-        const next = { ...prev };
-        delete next[msgId];
-        return next;
-      }
-      return { ...prev, [msgId]: type };
-    });
-    setActiveTapbackId(null);
+      setUserMessages((prev) => [...prev, sunnyMsg]);
+    }, 1200);
   };
 
   const toggleAudio = () => {
@@ -289,6 +329,34 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
         {/* View Switchers & Mode Toggles */}
         <div className="flex items-center flex-wrap gap-2 text-xs">
+          {/* Export Receipt Button */}
+          {onShareReceipt && (
+            <button
+              onClick={() => {
+                const firstGroup = messageGroups[0];
+                const firstMsg = firstGroup?.items[0]?.msg;
+                if (firstMsg) {
+                  onShareReceipt({
+                    exhibit: firstMsg.exhibit,
+                    page: firstMsg.page,
+                    title: `Trial Exhibit ${firstMsg.exhibit}: Holmes-Balwani Messages`,
+                    text: firstMsg.text,
+                    from: firstMsg.from,
+                    to: firstMsg.to.join(', '),
+                    timestamp: firstMsg.exactTimestamp || firstMsg.timeStr,
+                  });
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition-colors"
+              title="Export Current Chat Receipt & Post on X"
+            >
+              <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>Export Receipt</span>
+            </button>
+          )}
+
           {/* iMessage vs SMS Mode Toggle */}
           <div className="flex items-center p-0.5 rounded-full bg-slate-200/70 border border-slate-300/60 shadow-inner">
             <button
@@ -376,7 +444,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
         ))}
       </div>
 
-      {/* CHAT CONTAINER: iPhone Device Shell or Wide Stream */}
+      {/* Interactive Messenger Container */}
       <div className="flex justify-center">
         <div
           className={`w-full transition-all duration-300 ${
@@ -524,7 +592,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
                             {/* Message Bubble Row */}
                             <div
-                              className={`flex items-end gap-2 max-w-[85%] transition-transform duration-200 ${
+                              className={`flex items-end gap-1.5 max-w-[85%] transition-transform duration-200 ${
                                 showTimestamps ? '-translate-x-14' : 'translate-x-0'
                               }`}
                             >
@@ -656,23 +724,49 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                                 )}
                               </div>
 
-                              {/* Forensic Exhibit Link on hover */}
-                              <button
-                                onClick={() =>
-                                  onSelectExhibit(
-                                    msg.exhibit,
-                                    msg.page,
-                                    msg.text.slice(0, 40),
-                                    msg.text,
-                                    msg.from,
-                                    msg.to.join(', ')
-                                  )
-                                }
-                                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-400 hover:text-slate-700"
-                                title={`Open ${msg.exhibit} p.${msg.page} in Inspector`}
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                              </button>
+                              {/* Hover Action Group: Export Receipt to X & Open Exhibit Link */}
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                {onShareReceipt && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onShareReceipt({
+                                        exhibit: msg.exhibit,
+                                        page: msg.page,
+                                        title: `Trial Exhibit ${msg.exhibit}: iMessage Extraction`,
+                                        text: msg.text,
+                                        from: msg.from,
+                                        to: msg.to.join(', '),
+                                        timestamp: msg.exactTimestamp || msg.timeStr,
+                                      });
+                                    }}
+                                    className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                    title={`Export Receipt for ${msg.exhibit} / Post on X`}
+                                  >
+                                    <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                                    </svg>
+                                  </button>
+                                )}
+
+                                <button
+                                  onClick={() =>
+                                    onSelectExhibit(
+                                      msg.exhibit,
+                                      msg.page,
+                                      msg.text.slice(0, 40),
+                                      msg.text,
+                                      msg.from,
+                                      msg.to.join(', ')
+                                    )
+                                  }
+                                  className="p-1 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                  title={`Open ${msg.exhibit} p.${msg.page} in Inspector`}
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
 
                             {/* Slide-out Timestamp on Right Margin */}
@@ -700,55 +794,54 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* iOS Floating Bottom Composer Bar */}
-            <div className="bg-white/90 backdrop-blur-xl border-t border-slate-200/70 p-2.5 sm:px-4 flex flex-col gap-1.5 z-30 select-none">
-              <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-                {/* Plus button */}
-                <button
-                  type="button"
-                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200 transition-colors shadow-2xs"
-                  title="Attach Forensic Record"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
+            {/* iOS Bottom Interactive Message Input Bar */}
+            <div className="bg-[#f6f6f6] border-t border-slate-200/70 p-2.5 px-3 flex items-center gap-2 select-none">
+              <button
+                type="button"
+                className="w-8 h-8 rounded-full bg-slate-300 text-slate-600 flex items-center justify-center hover:bg-slate-400 transition-colors"
+                title="Add Attachment"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
 
-                {/* Pill Input */}
-                <div className="flex-1 relative flex items-center">
-                  <input
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    placeholder={isSms ? 'Text Message' : 'iMessage'}
-                    className="w-full bg-[#f2f2f7] text-slate-900 rounded-full pl-4 pr-9 py-2 text-[14px] leading-relaxed border border-slate-300/60 focus:outline-none focus:ring-1 focus:ring-blue-500/50 placeholder:text-slate-400"
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-3 text-slate-400 hover:text-slate-600"
-                    title="Audio Voice Memo"
-                  >
-                    <Mic className="w-4 h-4" />
-                  </button>
-                </div>
+              <form onSubmit={handleSendMessage} className="flex-1 flex items-center relative">
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder={
+                    isSms ? 'Text Message (SMS)' : 'iMessage (Elizabeth Holmes)'
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-full py-1.5 pl-3.5 pr-9 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:border-blue-500 shadow-inner"
+                />
 
-                {/* Send Button */}
                 <button
                   type="submit"
                   disabled={!inputText.trim()}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+                  className={`absolute right-1.5 w-6 h-6 rounded-full flex items-center justify-center transition-all ${
                     inputText.trim()
                       ? isSms
-                        ? 'bg-emerald-600 text-white shadow-sm scale-105'
-                        : 'bg-blue-600 text-white shadow-sm scale-105'
-                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        ? 'bg-emerald-500 text-white shadow-xs'
+                        : 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-slate-200 text-slate-400'
                   }`}
-                  title="Send Message"
                 >
-                  <ArrowUp className="w-4 h-4" />
+                  <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
                 </button>
               </form>
 
-              {/* iOS Home Indicator Bar */}
-              <div className="w-32 h-1 bg-slate-300 rounded-full mx-auto mt-1 mb-0.5"></div>
+              <button
+                type="button"
+                onClick={toggleAudio}
+                className={`p-1.5 rounded-full transition-colors ${
+                  isPlayingAudio
+                    ? 'text-blue-600 bg-blue-50 animate-pulse'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title="Voice Memo Simulation"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>

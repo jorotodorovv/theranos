@@ -2,7 +2,7 @@ import React from 'react';
 import type { SessionMessage } from '../types';
 import { X, ExternalLink, ShieldCheck, Video, Phone, ChevronRight } from 'lucide-react';
 
-interface SelectedInspectorData {
+export interface SelectedInspectorData {
   exhibit: string;
   page: number;
   title: string;
@@ -17,12 +17,14 @@ interface SelectedInspectorData {
 interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
   onClose: () => void;
+  onShareReceipt?: (data: SelectedInspectorData) => void;
   blobBaseUrl?: string;
 }
 
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
+  onShareReceipt,
   blobBaseUrl = 'https://blob.yourdomain.com/exhibits/',
 }) => {
   if (!data) return null;
@@ -52,12 +54,27 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 FORENSIC EVIDENCE INSPECTOR
               </h3>
             </div>
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {onShareReceipt && (
+                <button
+                  type="button"
+                  onClick={() => onShareReceipt(data)}
+                  title="Generate Receipt / Post on X"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black text-white hover:bg-slate-800 transition-colors text-xs font-semibold shadow-xs"
+                >
+                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  <span>Receipt</span>
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Exhibit Metadata Grid */}
@@ -211,18 +228,31 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           )}
         </div>
 
-        {/* Direct Blob Action Button */}
-        <div className="pt-4 border-t border-slate-200/70">
+        {/* Bottom Actions: Post Receipt to X + Open Raw PDF */}
+        <div className="pt-4 border-t border-slate-200/70 space-y-2.5">
+          {onShareReceipt && (
+            <button
+              type="button"
+              onClick={() => onShareReceipt(data)}
+              className="w-full py-3.5 px-4 rounded-xl bg-black hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.99]"
+            >
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>EXPORT RECEIPT / POST ON X</span>
+            </button>
+          )}
+
           <a
             href={blobUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
+            className="w-full py-3 px-4 rounded-xl bg-slate-900/5 hover:bg-slate-900/10 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 border border-slate-200/70 transition-colors"
           >
             <span>OPEN RAW EXHIBIT IN BLOB STORAGE</span>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
           </a>
-          <p className="text-[10px] text-slate-400 mono text-center mt-2">
+          <p className="text-[10px] text-slate-400 mono text-center">
             Target blob URL: {blobUrl}
           </p>
         </div>

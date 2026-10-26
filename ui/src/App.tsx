@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { MessengerView } from './components/MessengerView';
-import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import {
+  ForensicInspectorDrawer,
+  type SelectedInspectorData,
+} from './components/ForensicInspectorDrawer';
+import { ReceiptShareModal } from './components/ReceiptShareModal';
+import { type ReceiptPayload } from './utils/receiptCanvas';
 import type { TimelineCard } from './types';
 import { Loader2 } from 'lucide-react';
 
@@ -18,16 +23,10 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'deck' | 'messenger'>('deck');
 
   // Slide-over drawer state
-  const [inspectorData, setInspectorData] = useState<{
-    exhibit: string;
-    page: number;
-    title: string;
-    text: string;
-    from: string;
-    to: string;
-    messages?: any[];
-    timestamp?: string;
-  } | null>(null);
+  const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
+
+  // Leaked Receipt Modal state for viral X sharing
+  const [receiptPayload, setReceiptPayload] = useState<ReceiptPayload | null>(null);
 
   const {
     rawItems,
@@ -45,6 +44,24 @@ export default function App() {
     selectedTrack,
   });
 
+  // Deep-linking from URL query parameters (e.g. ?exhibit=5387)
+  useEffect(() => {
+    if (loading || !cards.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const targetExhibit = params.get('exhibit');
+    if (targetExhibit) {
+      const q = targetExhibit.toLowerCase().trim();
+      const matchedCard = cards.find(
+        (c) =>
+          c.provenance.exhibit.toLowerCase() === q ||
+          c.provenance.exhibit.toLowerCase().includes(q)
+      );
+      if (matchedCard) {
+        handleSelectCard(matchedCard);
+      }
+    }
+  }, [loading, cards]);
+
   const handleSelectCard = (card: TimelineCard) => {
     setInspectorData({
       exhibit: card.provenance.exhibit,
@@ -56,6 +73,11 @@ export default function App() {
       messages: card.messages,
       timestamp: card.display_time,
     });
+
+    // Update URL query string without reloading
+    const url = new URL(window.location.href);
+    url.searchParams.set('exhibit', card.provenance.exhibit);
+    window.history.replaceState({}, '', url.toString());
   };
 
   const handleSelectMessengerItem = (
@@ -73,6 +95,79 @@ export default function App() {
       text,
       from,
       to,
+    });
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('exhibit', exhibit);
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleCloseInspector = () => {
+    setInspectorData(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('exhibit');
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleShareReceiptFromCard = (card: TimelineCard) => {
+    setReceiptPayload({
+      exhibit: card.provenance.exhibit,
+      page: card.provenance.page,
+      title: card.title,
+      quote: card.anchor_quote || card.title,
+      from: card.anchor_actor,
+      to: card.participants.filter((p) => p !== card.anchor_actor).join(', ') || 'All',
+      channel: card.channel,
+      track: card.track,
+      timestamp: card.display_time,
+      messages: card.messages.map((m) => ({
+        from: m.from,
+        to: m.to,
+        text: m.text,
+        timestamp: m.timestamp_utc,
+        display_time: m.display_time,
+      })),
+    });
+  };
+
+  const handleShareReceiptFromInspector = (data: SelectedInspectorData) => {
+    setReceiptPayload({
+      exhibit: data.exhibit,
+      page: data.page,
+      title: data.title,
+      quote: data.text,
+      from: data.from,
+      to: data.to,
+      timestamp: data.timestamp,
+      messages: data.messages?.map((m) => ({
+        from: m.from,
+        to: m.to,
+        text: m.text,
+        timestamp: m.timestamp_utc,
+        display_time: m.display_time,
+      })),
+    });
+  };
+
+  const handleShareReceiptFromMessenger = (item: {
+    exhibit: string;
+    page: number;
+    title: string;
+    text: string;
+    from: string;
+    to: string;
+    timestamp?: string;
+  }) => {
+    setReceiptPayload({
+      exhibit: item.exhibit,
+      page: item.page,
+      title: item.title,
+      quote: item.text,
+      from: item.from,
+      to: item.to,
+      channel: 'imessage',
+      track: 'private_reality',
+      timestamp: item.timestamp,
     });
   };
 
@@ -127,12 +222,14 @@ export default function App() {
               <EvidenceDeck
                 cards={cards}
                 onSelectCard={handleSelectCard}
+                onShareReceipt={handleShareReceiptFromCard}
                 selectedTrack={selectedTrack}
               />
             ) : (
               <MessengerView
                 rawItems={rawItems}
                 onSelectExhibit={handleSelectMessengerItem}
+                onShareReceipt={handleShareReceiptFromMessenger}
                 searchQuery={searchQuery}
               />
             )}
@@ -143,7 +240,14 @@ export default function App() {
       {/* Slide-over Forensic Inspector Drawer */}
       <ForensicInspectorDrawer
         data={inspectorData}
-        onClose={() => setInspectorData(null)}
+        onClose={handleCloseInspector}
+        onShareReceipt={handleShareReceiptFromInspector}
+      />
+
+      {/* Leaked Receipt & Social X Share Modal */}
+      <ReceiptShareModal
+        payload={receiptPayload}
+        onClose={() => setReceiptPayload(null)}
       />
     </div>
   );

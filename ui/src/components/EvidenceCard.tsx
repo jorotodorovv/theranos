@@ -5,9 +5,14 @@ import { ExternalLink } from 'lucide-react';
 interface EvidenceCardProps {
   card: TimelineCard;
   onSelect: (card: TimelineCard) => void;
+  onShareReceipt?: (card: TimelineCard) => void;
 }
 
-export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) => {
+export const EvidenceCard: React.FC<EvidenceCardProps> = ({
+  card,
+  onSelect,
+  onShareReceipt,
+}) => {
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
 
@@ -33,6 +38,22 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) =>
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
         <span className="truncate">{card.display_time}</span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          {onShareReceipt && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onShareReceipt(card);
+              }}
+              title="Export Receipt / Post on X"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900/5 hover:bg-slate-900 text-slate-600 hover:text-white transition-all text-[10px] font-medium border border-slate-200/70 hover:border-slate-900"
+            >
+              <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span>Receipt</span>
+            </button>
+          )}
           {card.is_session && (
             <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-medium text-[10px]">
               {card.message_count} MSGS

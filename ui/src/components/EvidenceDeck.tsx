@@ -16,12 +16,14 @@ export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_CO
 interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
+  onShareReceipt?: (card: TimelineCard) => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
+  onShareReceipt,
   selectedTrack,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
@@ -157,7 +159,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           </div>
         ) : (
           singleTrackCards.map((card) => (
-            <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+            <EvidenceCard
+              key={card.id}
+              card={card}
+              onSelect={onSelectCard}
+              onShareReceipt={onShareReceipt}
+            />
           ))
         )}
       </div>
@@ -236,7 +243,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    onShareReceipt={onShareReceipt}
+                  />
                 </div>
               );
             })
@@ -269,7 +280,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    onShareReceipt={onShareReceipt}
+                  />
                 </div>
               );
             })
@@ -302,7 +317,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    onShareReceipt={onShareReceipt}
+                  />
                 </div>
               );
             })
@@ -318,7 +337,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           </div>
         ) : (
           sortedCards.map((card) => (
-            <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+            <EvidenceCard
+              key={card.id}
+              card={card}
+              onSelect={onSelectCard}
+              onShareReceipt={onShareReceipt}
+            />
           ))
         )}
       </div>
