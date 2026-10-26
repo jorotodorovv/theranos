@@ -1,0 +1,59 @@
+export interface Provenance {
+  exhibit: string;
+  page: number;
+  filename?: string;
+  bates?: string;
+}
+
+export interface Actors {
+  from: string;
+  to: string[];
+}
+
+export interface RawEvidenceItem {
+  timestamp_utc: string;
+  display_time: string;
+  channel: 'imessage' | 'email' | 'document' | 'news';
+  track: 'private_reality' | 'public_representation' | 'regulatory';
+  actors: Actors;
+  title: string;
+  quote: string | null;
+  provenance: Provenance;
+  tags: string[];
+}
+
+export interface SessionMessage {
+  from: string;
+  to: string[];
+  timestamp_utc: string;
+  display_time: string;
+  text: string;
+  page: number;
+}
+
+export interface TimelineCard {
+  id: string;
+  track: 'private_reality' | 'public_representation' | 'regulatory';
+  channel: 'imessage' | 'email' | 'document' | 'news';
+  is_session: boolean;
+  start_time_utc: string;
+  end_time_utc: string;
+  display_time: string;
+  title: string;
+  anchor_quote: string | null;
+  anchor_actor: string;
+  participants: string[];
+  message_count: number;
+  provenance: Provenance;
+  tags: string[];
+  messages: SessionMessage[];
+}
+
+export interface DeckFilterOptions {
+  searchQuery?: string;
+  selectedYear?: number | null;
+  selectedActor?: string | null;
+  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  selectedTag?: string | null;
+  inactivityThresholdHours?: number;
+}
