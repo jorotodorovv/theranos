@@ -77,8 +77,8 @@ SYSTEM_REACTION_PATTERNS = [
 
 def is_conversational_noise(text: str | None) -> bool:
     """
-    Returns True if the message text is empty, punctuation-only, or matches
-    known conversational noise (e.g. 'ok', 'on my way', tapback reactions).
+    Returns True if the message text is empty, punctuation-only, bare numbers/page numbers,
+    or matches known conversational noise (e.g. 'ok', 'on my way', tapback reactions).
     """
     if not text:
         return True
@@ -88,8 +88,8 @@ def is_conversational_noise(text: str | None) -> bool:
         return True
 
     # Punctuation / whitespace check (e.g. "?", "...", "!")
-    stripped_punct = re.sub(r"[\s\.,!?:;\-_'\"~]+", "", cleaned)
-    if not stripped_punct:
+    stripped_punct = re.sub(r"[\s\.,!?:;\-_'\"~>\|]+", "", cleaned)
+    if len(stripped_punct) <= 2 or stripped_punct.isdigit():
         return True
 
     lower_text = cleaned.lower()

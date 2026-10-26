@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -12,7 +13,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 import pdfplumber
 
-from theranos_parser.models import TrialEvidenceItem
+from theranos_parser.models import TrialEvidenceItem, ChannelType
 from theranos_parser.parsers import (
     BaseParser,
     CellebriteParser,
@@ -21,7 +22,7 @@ from theranos_parser.parsers import (
 )
 
 EXHIBIT_REGEX = re.compile(
-    r"(?:Trial\s+Exh\.?\s*([0-9]+[A-Za-z]?)|TX\s*([0-9]+[A-Za-z]?)|Exh\.?\s*([0-9]+[A-Za-z]?))",
+    r"(?:Trial\s+Exh\.?\s*([0-9]+[A-Za-z]?)|TX\s*([0-9]+[A-Za-z]?)|DX\s*([0-9]+[A-Za-z]?)|Exh\.?\s*([0-9]+[A-Za-z]?))",
     re.IGNORECASE,
 )
 
@@ -30,10 +31,15 @@ class EvidencePipeline:
     """
     Coordinates extraction across PDF files and text inputs,
     delegates to registered parsers, and normalizes into a sorted chronological JSON array.
-    Supports automatic OCR fallback using Tesseract for scanned exhibit PDFs.
+    Supports automatic OCR fallback using Tesseract (with local disk caching) for scanned exhibit PDFs.
     """
 
-    def __init__(self, parsers: Optional[List[BaseParser]] = None, enable_ocr: bool = True):
+    def __init__(
+        self,
+        parsers: Optional[List[BaseParser]] = None,
+        enable_ocr: bool = True,
+        cache_dir: Optional[Path] = None,
+    ):
         if parsers is None:
             self.parsers: List[BaseParser] = [
                 CellebriteParser(),
@@ -43,6 +49,9 @@ class EvidencePipeline:
         else:
             self.parsers = parsers
         self.enable_ocr = enable_ocr
+        self.cache_dir = cache_dir or Path("/home/j0r0/.t3/projects/theranos/.ocr_cache")
+        if self.enable_ocr:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     def parse_pdf(
         self,
@@ -50,7 +59,6 @@ class EvidencePipeline:
         fallback_exhibit: Optional[str] = None,
     ) -> List[TrialEvidenceItem]:
         """Ingests a PDF file, extracting pages, tables, and text."""
-        # Unquote URL-encoded paths if passed
         resolved_str = urllib.parse.unquote(str(pdf_path))
         if resolved_str.startswith("file://"):
             resolved_str = resolved_str[7:]
@@ -63,23 +71,36 @@ class EvidencePipeline:
         items: List[TrialEvidenceItem] = []
 
         with pdfplumber.open(path) as pdf:
+            total_pages = len(pdf.pages)
+            has_structured_comms = False
+
             for page_idx, page in enumerate(pdf.pages, start=1):
                 page_text = page.extract_text() or ""
                 page_tables = page.extract_tables() or []
 
-                # If text is virtually empty or only contains bates stamp footer, try OCR fallback
+                # Check if page is scanned or only contains a brief exhibit stamp
                 is_scanned = (
-                    len(page_text.strip()) < 40
-                    or bool(re.fullmatch(r"[\s\.\n\r]*Trial\s+Exh\.\s*[\w\d\s]+", page_text.strip(), re.I))
+                    len(page_text.strip()) < 45
+                    or bool(
+                        re.fullmatch(
+                            r"[\s\.\n\r]*(?:Trial\s+Exh\.|DX|TX)?\s*[\w\d\s\-]+",
+                            page_text.strip(),
+                            re.I,
+                        )
+                    )
                 )
 
                 if is_scanned and self.enable_ocr:
-                    ocr_text = self._ocr_page(page)
+                    ocr_text = self._ocr_page_cached(path, page_idx, page)
                     if ocr_text:
                         page_text = ocr_text
 
-                # Try to detect exhibit stamp on page if not found in filename
-                page_exhibit = self._infer_exhibit_from_text(page_text) or exhibit_name
+                # Prefer filename exhibit if specific (e.g. 5387A vs 5387, or Attachment)
+                inferred_text_exh = self._infer_exhibit_from_text(page_text)
+                if exhibit_name != f"Trial Exh. {path.stem}":
+                    page_exhibit = exhibit_name
+                else:
+                    page_exhibit = inferred_text_exh or exhibit_name
 
                 provenance = {
                     "exhibit": page_exhibit,
@@ -87,24 +108,60 @@ class EvidencePipeline:
                     "filename": path.name,
                 }
 
-                page_items = self._dispatch_parse(page_text, page_tables, provenance)
+                page_items = self._dispatch_parse(
+                    page_text,
+                    page_tables,
+                    provenance,
+                    allow_document_fallback=not has_structured_comms,
+                )
+                if any(it.channel in (ChannelType.IMESSAGE, ChannelType.EMAIL) for it in page_items):
+                    has_structured_comms = True
                 items.extend(page_items)
+
+                # If this is a large multi-page report attachment (e.g. 20p validation report or 90p Aranca report)
+                # and we already extracted its document record on page 1, skip OCRing dozens of chart pages
+                if (
+                    page_idx >= 1
+                    and total_pages >= 15
+                    and ("attachment" in path.name.lower() or "report" in path.name.lower())
+                    and items
+                    and all(it.channel == ChannelType.DOCUMENT for it in items)
+                ):
+                    break
 
         return items
 
+    def _ocr_page_cached(self, pdf_path: Path, page_idx: int, page) -> str:
+        """Runs Tesseract OCR on a pdfplumber page with disk caching."""
+        stat = pdf_path.stat()
+        cache_key = hashlib.sha256(
+            f"{pdf_path.resolve()}:{stat.st_size}:{stat.st_mtime_ns}:p{page_idx}:dpi250_psm6".encode()
+        ).hexdigest()[:24]
+        cache_file = self.cache_dir / f"{cache_key}.txt"
+        if cache_file.exists():
+            return cache_file.read_text(encoding="utf-8", errors="replace")
+
+        ocr_text = self._ocr_page(page)
+        if ocr_text:
+            try:
+                cache_file.write_text(ocr_text, encoding="utf-8")
+            except Exception:
+                pass
+        return ocr_text
+
     def _ocr_page(self, page) -> str:
-        """Runs Tesseract OCR on a pdfplumber page image."""
+        """Runs Tesseract OCR on a pdfplumber page image at 250 DPI with PSM 6."""
         if not shutil.which("tesseract"):
             return ""
         try:
-            img = page.to_image(resolution=200)
+            img = page.to_image(resolution=250)
             with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
                 img.save(tmp.name)
                 res = subprocess.run(
-                    ["tesseract", tmp.name, "stdout", "-l", "eng"],
+                    ["tesseract", tmp.name, "stdout", "-l", "eng", "--psm", "6"],
                     capture_output=True,
                     text=True,
-                    timeout=30,
+                    timeout=40,
                 )
                 return res.stdout or ""
         except Exception:
@@ -129,16 +186,21 @@ class EvidencePipeline:
         text: str,
         tables: List[List[List[str | None]]],
         provenance: Dict[str, Any],
+        allow_document_fallback: bool = True,
     ) -> List[TrialEvidenceItem]:
         """Finds matching parser and extracts evidence items."""
         for parser in self.parsers:
+            if not allow_document_fallback and isinstance(parser, DocumentParser):
+                continue
             if parser.can_parse(text, tables):
                 parsed = parser.parse(text, tables, provenance)
                 if parsed:
                     return parsed
 
-        # Fallback: if no parser explicitly declared match, try cellebrite then email
+        # Fallback: try all parsers in order
         for parser in self.parsers:
+            if not allow_document_fallback and isinstance(parser, DocumentParser):
+                continue
             parsed = parser.parse(text, tables, provenance)
             if parsed:
                 return parsed
@@ -158,7 +220,6 @@ class EvidencePipeline:
                 seen.add(key)
                 unique_items.append(item)
 
-        # Sort chronologically
         unique_items.sort(key=lambda x: x.timestamp_utc)
         return unique_items
 
@@ -171,15 +232,21 @@ class EvidencePipeline:
         return json.dumps(data, indent=indent, ensure_ascii=False)
 
     def _infer_exhibit_from_filename(self, filename: str) -> str:
+        is_att = "attachment" in filename.lower()
         match = EXHIBIT_REGEX.search(filename)
         if match:
-            num = match.group(1) or match.group(2) or match.group(3)
-            return f"Trial Exh. {num}"
+            num = match.group(1) or match.group(2) or match.group(3) or match.group(4)
+            return f"Trial Exh. {num} Attachment" if is_att else f"Trial Exh. {num}"
+        # Check if filename starts with a number e.g. '20167 Email.pdf' or '0860.pdf'
+        lead_num = re.match(r"^([0-9]{3,5}[A-Za-z]?)\b", filename)
+        if lead_num:
+            num = lead_num.group(1)
+            return f"Trial Exh. {num} Attachment" if is_att else f"Trial Exh. {num}"
         return f"Trial Exh. {Path(filename).stem}"
 
     def _infer_exhibit_from_text(self, text: str) -> Optional[str]:
         match = EXHIBIT_REGEX.search(text)
         if match:
-            num = match.group(1) or match.group(2) or match.group(3)
+            num = match.group(1) or match.group(2) or match.group(3) or match.group(4)
             return f"Trial Exh. {num}"
         return None

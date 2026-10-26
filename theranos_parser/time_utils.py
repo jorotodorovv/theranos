@@ -32,6 +32,62 @@ TZINFOS: Dict[str, ZoneInfo] = {
 }
 
 
+def clean_ocr_timestamp(raw: str) -> str:
+    """Repairs common Tesseract OCR defects in dates and timestamps."""
+    s = raw.strip()
+    # Replace OCR am/pm variations (PV, PN, BM -> PM; AV -> AM)
+    s = re.sub(r"\b(PV|PN|BM)\b", "PM", s, flags=re.I)
+    s = re.sub(r"\bAV\b", "AM", s, flags=re.I)
+
+    # Fix missing slash in date where '/' became '7' or space e.g. '112772014' or '11/ 2720148'
+    s = re.sub(r"\b(\d{1,2})[/\s]+(\d{1,2})[7/](\d{4})\d?\b", r"\1/\2/\3", s)
+    s = re.sub(r"\b(\d{2})(\d{2})[7/](\d{4})\d?\b", r"\1/\2/\3", s)
+
+    # Fix OCR '16/11/2008' where '10' became '16' in US MM/DD/YYYY dates
+    m_date = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", s)
+    if m_date:
+        m_val, d_val, y_val = int(m_date.group(1)), int(m_date.group(2)), m_date.group(3)
+        if m_val == 16 and d_val <= 31:
+            s = s[: m_date.start()] + f"10/{d_val}/{y_val}" + s[m_date.end() :]
+
+    # Fix semicolons/dots inside date text like 'Sunday; January 20;.2013' and ensure space after comma
+    s = re.sub(r";\.?", ",", s)
+    s = re.sub(r",+", ",", s)
+    s = re.sub(r",(\S)", r", \1", s)
+
+    # Fix OCR '494 P' -> '4:04 PM' or '404 PM' -> '4:04 PM'
+    def _fix_merged_time(m: re.Match) -> str:
+        hr = m.group(1)
+        mn = m.group(2)
+        if int(mn) >= 60 and mn.startswith("9"):
+            mn = "0" + mn[1:]
+        mer = m.group(3).upper()
+        if mer in ("P", "M"):
+            mer = "PM"
+        elif mer == "A":
+            mer = "AM"
+        return f"{hr}:{mn} {mer}"
+
+    s = re.sub(r"\b(\d{1,2})(\d{2})\s*(AM|PM|P|A|M)\b", _fix_merged_time, s, flags=re.I)
+
+    # Fix spaces around colons or dots instead of colons in time e.g. '11 :57:35 PM' or '2:46.00 AM'
+    s = re.sub(
+        r"(\d{1,2})\s*[:.]\s*(\d{2})(?:\s*[:.]\s*(\d{2}))?\s*(AM|PM|P|A|M)?\b",
+        lambda m: (
+            f"{m.group(1)}:{m.group(2)}"
+            + (f":{m.group(3)}" if m.group(3) else "")
+            + (
+                f" {'PM' if m.group(4).upper() in ('P', 'M', 'PM') else 'AM'}"
+                if m.group(4)
+                else ""
+            )
+        ),
+        s,
+        flags=re.I,
+    )
+    return s.strip()
+
+
 def parse_and_normalize_timestamp(
     raw_time_str: str,
     default_tz: ZoneInfo = PACIFIC_TZ,
@@ -44,7 +100,7 @@ def parse_and_normalize_timestamp(
       - timestamp_utc: "YYYY-MM-DDTHH:MM:SSZ"
       - display_time:  "MMM DD, YYYY • HH:MM AM/PM" (e.g. "Oct 15, 2015 • 08:30 AM")
     """
-    cleaned = raw_time_str.strip()
+    cleaned = clean_ocr_timestamp(raw_time_str)
 
     # Explicit Cellebrite timezone offset handling e.g. '(UTC-7)' or '(UTC-8)'
     offset_match = re.search(r"\(UTC([+-]?\d+)\)", cleaned, re.IGNORECASE)
@@ -57,20 +113,16 @@ def parse_and_normalize_timestamp(
         try:
             parsed_dt = date_parser.parse(cleaned, fuzzy=True, tzinfos=TZINFOS)
         except Exception as e:
-            raise ValueError(f"Unable to parse timestamp '{raw_time_str}': {e}") from e
+            raise ValueError(f"Unable to parse timestamp '{raw_time_str}' (cleaned: '{cleaned}'): {e}") from e
 
-        # If naive (no timezone attached), localize to Pacific timezone
         if parsed_dt.tzinfo is None:
             parsed_dt = parsed_dt.replace(tzinfo=default_tz)
 
-    # Convert to UTC
+    if not (1995 <= parsed_dt.year <= 2022):
+        raise ValueError(f"Year {parsed_dt.year} out of expected bounds for '{raw_time_str}'")
+
     dt_utc = parsed_dt.astimezone(UTC_TZ)
-
-    # Format ISO-8601 UTC string: YYYY-MM-DDTHH:MM:SSZ
     timestamp_utc = dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    # Format display time: MMM DD, YYYY • HH:MM AM/PM
-    # Formatted in Pacific local context
     local_dt = dt_utc.astimezone(default_tz)
     display_time = local_dt.strftime("%b %d, %Y • %I:%M %p")
 

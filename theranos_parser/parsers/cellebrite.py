@@ -31,50 +31,58 @@ class CellebriteParser(BaseParser):
     Handles iPhone iMessage forensic table logs (e.g. Holmes iPhone iMessage logs).
     """
 
-    # Regex patterns for fallback text parsing
+    # Require actual MM/DD/YYYY or MM/DD/YY date before time
     TIMESTAMP_PATTERN = re.compile(
-        r"(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV)?(?:\(UTC[-+]?\d+\))?)",
+        r"(\d{1,2}[/\s]\d{1,2}[/7](?:201\d|200\d|\d{2})\d?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?(?:\(UTC[-+]?\d+\))?|"
+        r"\d{2}\d{2}[7/](?:201\d|200\d)\d?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?)",
         re.IGNORECASE,
     )
 
     LINE_MSG_PATTERN = re.compile(
-        r"^(?:\[?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV)?(?:\(UTC[-+]?\d+\))?)\]?)\s*"
+        r"^(?:\[?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV|PN)?(?:\(UTC[-+]?\d+\))?)\]?)\s*"
         r"(?:[-–]\s*)?"
         r"(?:([A-Za-z0-9\s._'-]+?):\s*)?"
         r"(.+)$",
         re.IGNORECASE,
     )
 
-    # Forensic Skype chat pattern
-    SKYPE_ACTOR_PATTERN = r"(?:[|\[\s])*(eah2003|sunnybalwani|€ah2003|€2h2003|sunnybaiwani|sunnybalwan[|])"
-    SKYPE_PATTERN = re.compile(
-        r"(?:Holmes_MacBookPro_skype[_\s\d]*)\s*(?:\[)?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)(?:\])?\s+(.+?)\s+"
-        + SKYPE_ACTOR_PATTERN + r"\s+" + SKYPE_ACTOR_PATTERN,
-        re.IGNORECASE,
+    # Actor regexes for forensic table row detection
+    HOLMES_RE = re.compile(
+        r"(?:\b|€)(?:[EB]l*i*z[a-z]*\s+H[a-z]+|eah2003|2h2003)\b", re.IGNORECASE
     )
-
-    # Forensic iPhone iMessage table pattern
-    IPHONE_ACTOR_PATTERN = r"(?:[|\[\s])*(Elizabeth Holmes|Sunny Balwani|Sunny Balwan|sunny Balwani|Blizabeth Holmes|Eiizabeth Holmes|Elizabeth Halmes|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
-    IPHONE_IMESSAGE_PATTERN = re.compile(
-        r"(?:Ho[il]mes_i?Phone_i?Message[_\s\.\-:]*)\s*(?:\[|\(|\|)?\s*(?:iMessage|1Message)?\s*(?:\[|\(|\|)?\s*"
-        r"(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV))\s*\|?\s*"
-        r"(.+?)\s+"
-        + IPHONE_ACTOR_PATTERN + r"\s+" + IPHONE_ACTOR_PATTERN + r"$",
+    SUNNY_RE = re.compile(
+        r"\b(?:S[a-z]+\s+[EB]al[a-z|!\\]+|sunnybal[a-z|!]+|sunnybai[a-z|!]+|isunnybal[a-z|!]+)\b",
         re.IGNORECASE,
     )
 
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
         """Check for Cellebrite table headers or forensic text characteristics."""
         lower_text = text.lower()
-        if (
-            "cellebrite" in lower_text
-            or "imessage" in lower_text
-            or "sms" in lower_text
-            or "skype" in lower_text
-            or "macbookpro" in lower_text
-            or "iphone_imessage" in lower_text
-            or "eah2003" in lower_text
-        ):
+
+        # If text clearly has Email headers (From:, To:, Subject:) and no forensic indicators, decline
+        has_email_headers = bool(
+            re.search(r"^\s*(?:From|Subject)\s*[:;]", text, re.I | re.M)
+            and re.search(r"^\s*(?:To|Sent)\s*[:;]", text, re.I | re.M)
+        )
+        has_forensic_markers = any(
+            k in lower_text
+            for k in (
+                "cellebrite",
+                "imessage",
+                "imesage",
+                "imemage",
+                "mms-sms",
+                "mms swis",
+                "macbookpro",
+                "eah2003",
+                "record type",
+                "racord type",
+            )
+        )
+        if has_email_headers and not has_forensic_markers:
+            return False
+
+        if has_forensic_markers:
             return True
 
         # Check table headers if tables exist
@@ -86,15 +94,11 @@ class CellebriteParser(BaseParser):
                 ):
                     return True
 
-        # Check if text lines contain multiple timestamped messages
-        matches = self.TIMESTAMP_PATTERN.findall(text)
-        if len(matches) >= 2 and (
-            "sent" in lower_text
-            or "read" in lower_text
-            or "balwani" in lower_text
-            or "holmes" in lower_text
-            or "eah2003" in lower_text
-        ):
+        # Check if text lines start with forensic timestamps (e.g. '9/23/2014 3:42:15 PM Sunny Balwani: ...')
+        ts_line_matches = re.findall(
+            r"^\s*\[?\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}", text, re.M
+        )
+        if len(ts_line_matches) >= 2:
             return True
 
         return False
@@ -112,98 +116,127 @@ class CellebriteParser(BaseParser):
         if table_items:
             items.extend(table_items)
 
-        # 2. Check for forensic iPhone iMessage format
-        if not items and "iphone_imessage" in text.lower():
-            iphone_items = self._parse_iphone_text(text, provenance_info)
-            if iphone_items:
-                items.extend(iphone_items)
+        # 2. Check for forensic iPhone iMessage or MacBook Pro Skype text lines
+        if not items and text:
+            forensic_items = self._parse_forensic_ocr_lines(text, provenance_info)
+            if forensic_items:
+                items.extend(forensic_items)
 
-        # 3. Check for forensic Skype format
-        if not items and ("skype" in text.lower() or "eah2003" in text.lower() or "macbookpro" in text.lower()):
-            skype_items = self._parse_skype_text(text, provenance_info)
-            if skype_items:
-                items.extend(skype_items)
-
-        # 4. Fallback to standard regex line parsing
+        # 3. Fallback to standard regex line parsing
         if not items and text:
             text_items = self._parse_from_text(text, provenance_info)
             items.extend(text_items)
 
         return items
 
-    def _parse_iphone_text(
+    def _parse_forensic_ocr_lines(
         self,
         text: str,
         provenance_info: Dict[str, Any],
     ) -> List[TrialEvidenceItem]:
+        """
+        Parses OCR lines from forensic tables (both iPhone iMessage and MacBook Pro Skype),
+        reconstructing multi-line wrapped messages and identifying Sender & Recipient.
+        """
         items: List[TrialEvidenceItem] = []
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
 
-        for line in text.splitlines():
+        lines = text.splitlines()
+        pending_record = None
+
+        for line in lines:
             line_str = line.strip()
             if not line_str:
                 continue
 
-            match = self.IPHONE_IMESSAGE_PATTERN.search(line_str)
-            if match:
-                raw_time = match.group(1).replace("PV", "PM").strip()
-                raw_msg = match.group(2).strip()
-                sender = match.group(3).strip()
-                recipient = match.group(4).strip()
+            # Skip table headers and footers
+            if re.search(
+                r"(Record\s+Type|Racord\s+Type|Message\s+Sent\s+Date|FOIA\s+Confidential|Fed\.\s*R\.\s*Crim|Trial\s+Exh\.|PRH_\d+|Page\s+\d+\s+of\s+\d+)",
+                line_str,
+                re.I,
+            ):
+                continue
 
-                if is_conversational_noise(raw_msg):
-                    continue
+            ts_match = self.TIMESTAMP_PATTERN.search(line_str)
+            if ts_match and ts_match.start() < 55:
+                if pending_record:
+                    full_msg = " ".join(pending_record["msg_parts"]).strip()
+                    if not is_conversational_noise(full_msg):
+                        it = self._build_item(
+                            raw_time=pending_record["raw_time"],
+                            text=full_msg,
+                            sender=pending_record["sender"],
+                            recipient=pending_record["recipient"],
+                            msg_type="iMessage",
+                            exhibit=exhibit,
+                            page=page,
+                        )
+                        if it:
+                            items.append(it)
+                    pending_record = None
 
-                item = self._build_item(
-                    raw_time=raw_time,
-                    text=raw_msg,
-                    sender=sender,
-                    recipient=recipient,
+                raw_time = ts_match.group(1).strip()
+                rest = line_str[ts_match.end() :].strip()
+
+                hm = list(self.HOLMES_RE.finditer(rest))
+                sm = list(self.SUNNY_RE.finditer(rest))
+                actor_positions = []
+                if hm:
+                    actor_positions.append((hm[0].start(), "Elizabeth Holmes"))
+                if sm:
+                    actor_positions.append((sm[0].start(), "Sunny Balwani"))
+                actor_positions.sort()
+
+                if actor_positions:
+                    first_actor_idx, sender = actor_positions[0]
+                    msg_part = rest[:first_actor_idx].strip(" |[](){}-_")
+                    recipient = (
+                        "Sunny Balwani"
+                        if sender == "Elizabeth Holmes"
+                        else "Elizabeth Holmes"
+                    )
+                else:
+                    msg_part = rest.strip(" |[](){}-_")
+                    sender = "Elizabeth Holmes"
+                    recipient = "Sunny Balwani"
+
+                pending_record = {
+                    "raw_time": raw_time,
+                    "sender": sender,
+                    "recipient": recipient,
+                    "msg_parts": [msg_part] if msg_part else [],
+                }
+            elif pending_record is not None:
+                cont = re.sub(
+                    r"^(?:MMS[-_\s]*S[MI1V]*S[-_\s]*\d+|\d{5}\s+[0-9a-f]{8,})\s*",
+                    "",
+                    line_str,
+                    flags=re.I,
+                ).strip()
+                if (
+                    cont
+                    and len(cont) > 3
+                    and not re.fullmatch(r"[elilIRsANoM\s\[\]\(\)\|_\-]+", cont)
+                    and not self.HOLMES_RE.search(cont)
+                    and not self.SUNNY_RE.search(cont)
+                ):
+                    pending_record["msg_parts"].append(cont.strip(" |[](){}-_"))
+
+        if pending_record:
+            full_msg = " ".join(pending_record["msg_parts"]).strip()
+            if not is_conversational_noise(full_msg):
+                it = self._build_item(
+                    raw_time=pending_record["raw_time"],
+                    text=full_msg,
+                    sender=pending_record["sender"],
+                    recipient=pending_record["recipient"],
                     msg_type="iMessage",
                     exhibit=exhibit,
                     page=page,
                 )
-                if item:
-                    items.append(item)
-
-        return items
-
-    def _parse_skype_text(
-        self,
-        text: str,
-        provenance_info: Dict[str, Any],
-    ) -> List[TrialEvidenceItem]:
-        items: List[TrialEvidenceItem] = []
-        exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
-        page = provenance_info.get("page", 1)
-
-        for line in text.splitlines():
-            line_str = line.strip()
-            if not line_str:
-                continue
-
-            match = self.SKYPE_PATTERN.search(line_str)
-            if match:
-                raw_time = match.group(1).strip()
-                raw_msg = match.group(2).strip()
-                sender = match.group(3).strip()
-                recipient = match.group(4).strip()
-
-                if is_conversational_noise(raw_msg):
-                    continue
-
-                item = self._build_item(
-                    raw_time=raw_time,
-                    text=raw_msg,
-                    sender=sender,
-                    recipient=recipient,
-                    msg_type="Skype",
-                    exhibit=exhibit,
-                    page=page,
-                )
-                if item:
-                    items.append(item)
+                if it:
+                    items.append(it)
 
         return items
 
@@ -220,10 +253,8 @@ class CellebriteParser(BaseParser):
             if not table or len(table) < 2:
                 continue
 
-            # Identify column indices from header
             col_map = self._map_columns(table[0])
             if "date" not in col_map or "text" not in col_map:
-                # Check row 1 if row 0 was title
                 if len(table) > 2:
                     col_map = self._map_columns(table[1])
                     start_row = 2
@@ -245,7 +276,6 @@ class CellebriteParser(BaseParser):
                 if not date_val or not text_val:
                     continue
 
-                # Filter conversational noise
                 if is_conversational_noise(text_val):
                     continue
 
@@ -285,7 +315,6 @@ class CellebriteParser(BaseParser):
 
             match = self.LINE_MSG_PATTERN.match(line_str)
             if match:
-                # Flush previous message if accumulated
                 if current_time and current_text_lines:
                     full_text = " ".join(current_text_lines).strip()
                     if not is_conversational_noise(full_text):
@@ -306,7 +335,6 @@ class CellebriteParser(BaseParser):
                 sender_cand = match.group(2)
                 if sender_cand:
                     current_sender = sender_cand.strip()
-                    # Resolve counterpart
                     norm_s = normalize_actor_name(current_sender)
                     current_recipient = (
                         "Sunny Balwani"
@@ -316,7 +344,6 @@ class CellebriteParser(BaseParser):
 
                 current_text_lines.append(match.group(3).strip())
             else:
-                # Check if line begins with a standalone timestamp
                 ts_match = self.TIMESTAMP_PATTERN.match(line_str)
                 if ts_match:
                     if current_time and current_text_lines:
@@ -335,14 +362,12 @@ class CellebriteParser(BaseParser):
                                 items.append(item)
                         current_text_lines = []
                     current_time = ts_match.group(1).strip()
-                    remainder = line_str[ts_match.end():].strip()
+                    remainder = line_str[ts_match.end() :].strip()
                     if remainder:
                         current_text_lines.append(remainder)
                 elif current_time:
-                    # Continuation of previous message body
                     current_text_lines.append(line_str)
 
-        # Flush last message
         if current_time and current_text_lines:
             full_text = " ".join(current_text_lines).strip()
             if not is_conversational_noise(full_text):
@@ -402,7 +427,6 @@ class CellebriteParser(BaseParser):
         except Exception:
             return None
 
-        # Senders / recipients fallback resolution
         norm_sender = normalize_actor_name(sender or "Elizabeth Holmes")
         if recipient:
             norm_recipients = normalize_recipient_list(recipient)
