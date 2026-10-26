@@ -17,11 +17,15 @@ interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  selectedActors?: string[];
+  onToggleActor?: (actor: string) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
+  selectedActors = [],
+  onToggleActor,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -91,7 +95,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     }
   }, []);
 
-  const { sortedCards, positions, parsedById, totalHeight } = useMemo(
+  const { sortedCards, positions, totalHeight } = useMemo(
     () => calculateTimelineLayout(cards, cardHeights),
     [cards, cardHeights]
   );
@@ -181,7 +185,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   }}
                   className="transition-[top] duration-200"
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -214,7 +223,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   }}
                   className="transition-[top] duration-200"
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -247,7 +261,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   }}
                   className="transition-[top] duration-200"
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -264,7 +283,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         ) : (
           sortedCards.map((card) => (
             <div key={card.id} className="relative">
-              <EvidenceCard card={card} onSelect={onSelectCard} />
+              <EvidenceCard
+                card={card}
+                onSelect={onSelectCard}
+                selectedActors={selectedActors}
+                onToggleActor={onToggleActor}
+              />
             </div>
           ))
         )}

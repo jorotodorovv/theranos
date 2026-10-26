@@ -49,11 +49,26 @@ export interface TimelineCard {
   messages: SessionMessage[];
 }
 
+export interface ActorAccountSummary {
+  name: string;
+  totalCount: number;
+  sentCount: number;
+  receivedCount: number;
+  hasPhoto?: boolean;
+  importance?: number;
+  tracks: {
+    public_representation: number;
+    regulatory: number;
+    private_reality: number;
+  };
+}
+
 export interface DeckFilterOptions {
   searchQuery?: string;
   selectedYear?: number | null;
   selectedDateRange?: [string, string] | null;
-  selectedActor?: string | null;
+  selectedActor?: string | null; // Backward compatibility
+  selectedActors?: string[]; // Multiple selection
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedTag?: string | null;
   inactivityThresholdHours?: number;

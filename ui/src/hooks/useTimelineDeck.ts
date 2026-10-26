@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import type { RawEvidenceItem, TimelineCard, DeckFilterOptions } from '../types';
+import type { RawEvidenceItem, TimelineCard, DeckFilterOptions, ActorAccountSummary } from '../types';
+import { getActorProfile } from '../components/ActorAvatar';
 
 const PRIORITY_KEYWORDS = [
   'disaster', 'fucking', 'fuck', 'dilut', 'siemens', 'advia', 'normandy',
@@ -17,12 +18,21 @@ export function groupTimelineEvents(
     selectedYear = null,
     selectedDateRange = null,
     selectedActor = null,
+    selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
     inactivityThresholdHours = 4,
   } = options;
 
   const thresholdMs = inactivityThresholdHours * 60 * 60 * 1000;
+
+  // Active actors set: either multi-select list or single selection
+  const activeActors = new Set<string>();
+  if (selectedActors && selectedActors.length > 0) {
+    selectedActors.forEach((a) => activeActors.add(a.toLowerCase()));
+  } else if (selectedActor) {
+    activeActors.add(selectedActor.toLowerCase());
+  }
 
   const query = searchQuery.trim().toLowerCase();
   const filtered = rawItems.filter((item) => {
@@ -38,11 +48,11 @@ export function groupTimelineEvents(
 
     if (selectedTag && !item.tags.includes(selectedTag)) return false;
 
-    if (selectedActor) {
-      const matchActor =
-        item.actors.from.toLowerCase() === selectedActor.toLowerCase() ||
-        item.actors.to.some((t) => t.toLowerCase() === selectedActor.toLowerCase());
-      if (!matchActor) return false;
+    if (activeActors.size > 0) {
+      const fromLower = item.actors.from.toLowerCase();
+      const matchFrom = activeActors.has(fromLower);
+      const matchTo = item.actors.to.some((t) => activeActors.has(t.toLowerCase()));
+      if (!matchFrom && !matchTo) return false;
     }
 
     if (query) {
@@ -50,7 +60,7 @@ export function groupTimelineEvents(
         (item.quote && item.quote.toLowerCase().includes(query)) ||
         item.title.toLowerCase().includes(query) ||
         item.actors.from.toLowerCase().includes(query) ||
-        item.actors.to.some((t) => t.toLowerCase().includes(query)) ||
+        item.actors.to.some((t) => t.toLowerCase() === query) ||
         item.provenance.exhibit.toLowerCase().includes(query);
       if (!matchText) return false;
     }
@@ -276,20 +286,72 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     return map;
   }, [rawItems]);
 
-  // Unique actors list for dropdown filter
-  const actorsList = useMemo(() => {
-    const counts: Record<string, number> = {};
+  // Rich actor profiles sorted by:
+  // 1. Availability of real image (hasPhoto)
+  // 2. Importance hierarchy (Holmes -> Balwani -> Shultz -> Carreyrou -> Burd -> Board -> Execs)
+  // 3. Total record count
+  const actorProfiles = useMemo<ActorAccountSummary[]>(() => {
+    const map = new Map<string, ActorAccountSummary>();
+
+    const ensure = (name: string): ActorAccountSummary => {
+      let entry = map.get(name);
+      if (!entry) {
+        const meta = getActorProfile(name);
+        entry = {
+          name,
+          totalCount: 0,
+          sentCount: 0,
+          receivedCount: 0,
+          hasPhoto: !!meta.photo,
+          importance: meta.importance,
+          tracks: {
+            public_representation: 0,
+            regulatory: 0,
+            private_reality: 0,
+          },
+        };
+        map.set(name, entry);
+      }
+      return entry;
+    };
+
     for (const item of rawItems) {
-      counts[item.actors.from] = (counts[item.actors.from] || 0) + 1;
+      const sender = ensure(item.actors.from);
+      sender.sentCount++;
+
       for (const to of item.actors.to) {
-        counts[to] = (counts[to] || 0) + 1;
+        if (to !== item.actors.from) {
+          ensure(to).receivedCount++;
+        }
+      }
+
+      const uniqueParticipants = new Set<string>([item.actors.from, ...item.actors.to]);
+      for (const actor of uniqueParticipants) {
+        const entry = ensure(actor);
+        entry.totalCount++;
+        entry.tracks[item.track] = (entry.tracks[item.track] || 0) + 1;
       }
     }
-    return Object.entries(counts)
-      .filter(([_, count]) => count >= 3)
-      .sort((a, b) => b[1] - a[1])
-      .map(([actor]) => actor);
+
+    return Array.from(map.values())
+      .filter((a) => a.totalCount >= 2)
+      .sort((a, b) => {
+        // Priority 1: Has photo first
+        const aPhoto = a.hasPhoto ? 1 : 0;
+        const bPhoto = b.hasPhoto ? 1 : 0;
+        if (aPhoto !== bPhoto) return bPhoto - aPhoto;
+
+        // Priority 2: Importance index
+        const aImp = a.importance || 99;
+        const bImp = b.importance || 99;
+        if (aImp !== bImp) return aImp - bImp;
+
+        // Priority 3: Total record frequency
+        return b.totalCount - a.totalCount;
+      });
   }, [rawItems]);
+
+  const actorsList = useMemo(() => actorProfiles.map((a) => a.name), [actorProfiles]);
 
   return {
     rawItems,
@@ -301,6 +363,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     totalMonthDensity,
     trackMonthDensity,
     actorsList,
+    actorProfiles,
     totalRecords: rawItems.length,
     visibleCards: cards.length,
   };
