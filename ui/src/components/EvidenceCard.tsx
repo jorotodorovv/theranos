@@ -1,13 +1,21 @@
 import React from 'react';
 import type { TimelineCard } from '../types';
 import { ExternalLink, Headphones, Volume2 } from 'lucide-react';
+import { ActorAvatar } from './ActorAvatar';
 
 interface EvidenceCardProps {
   card: TimelineCard;
   onSelect: (card: TimelineCard) => void;
+  selectedActors?: string[];
+  onToggleActor?: (actor: string) => void;
 }
 
-export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) => {
+export const EvidenceCard: React.FC<EvidenceCardProps> = ({
+  card,
+  onSelect,
+  selectedActors = [],
+  onToggleActor,
+}) => {
   const isAudio = card.channel === 'audio';
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
@@ -154,12 +162,41 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) =>
         )
       )}
 
-      {/* Footer Metadata Row */}
-      <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2">
-        <span className="truncate pr-2">
-          {card.participants.slice(0, 2).join(' ↔ ')}
-          {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
-        </span>
+      {/* Footer Metadata Row with Matched Avatar Circles */}
+      <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center -space-x-1.5 flex-shrink-0 h-6">
+            {card.participants.slice(0, 3).map((person, idx) => {
+              const isSelected = selectedActors.includes(person);
+              return (
+                <button
+                  key={person}
+                  type="button"
+                  style={{ zIndex: 10 - idx }}
+                  onClick={(e) => {
+                    if (onToggleActor) {
+                      e.stopPropagation();
+                      onToggleActor(person);
+                    }
+                  }}
+                  title={`Filter by ${person}`}
+                  className="w-6 h-6 min-w-[24px] min-h-[24px] rounded-full transition-transform hover:scale-110 hover:!z-20 cursor-pointer flex items-center justify-center p-0 border-0 bg-transparent flex-shrink-0 overflow-visible leading-none"
+                >
+                  <ActorAvatar
+                    name={person}
+                    size="xs"
+                    active={isSelected}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <span className="truncate pr-1 text-slate-500">
+            {card.participants.slice(0, 2).join(' ↔ ')}
+            {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
+          </span>
+        </div>
+
         <span className="flex items-center gap-1 font-medium text-slate-600 group-hover:text-slate-900 flex-shrink-0">
           <span>{isAudio ? 'Listen / Read' : `p. ${card.provenance.page}`}</span>
           <ExternalLink className="w-3 h-3 ml-0.5" />

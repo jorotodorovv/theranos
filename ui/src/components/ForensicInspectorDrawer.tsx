@@ -12,6 +12,7 @@ import {
   Sparkles,
   FileText,
 } from 'lucide-react';
+import { ActorAvatar, getActorProfile } from './ActorAvatar';
 
 interface SelectedInspectorData {
   exhibit: string;
@@ -59,6 +60,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
       (data.from.includes('Sunny') && data.to.includes('Elizabeth')) ||
       (data.from.includes('Elizabeth') && data.to.includes('Sunny')) ||
       (data.messages && data.messages.length > 0));
+
+  const senderProfile = getActorProfile(data.from);
+  const recipients = data.to ? data.to.split(',').map((s) => s.trim()).filter(Boolean) : [];
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden ios-font">
@@ -121,6 +125,63 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               <div className="flex justify-between items-center text-slate-500">
                 <span>TIMESTAMP:</span>
                 <span className="text-slate-700">{data.timestamp}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Full Expanded Profile Cards for Involved People */}
+          <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
+            <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
+              INVOLVED CUSTODIANS & WITNESSES
+            </div>
+
+            {/* Sender / Primary Author Card */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] mono text-slate-500 font-semibold">FROM / PRIMARY:</span>
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+                <ActorAvatar name={data.from} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                    {data.from}
+                  </div>
+                  <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
+                    {senderProfile.role}
+                  </div>
+                  <div className="text-[11px] mono text-slate-500 leading-none mt-1">
+                    {senderProfile.organization}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recipients Profile Cards */}
+            {recipients.length > 0 && recipients[0] !== 'All' && (
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] mono text-slate-500 font-semibold">TO / PARTICIPANTS:</span>
+                <div className="space-y-2">
+                  {recipients.map((rec) => {
+                    const prof = getActorProfile(rec);
+                    return (
+                      <div
+                        key={rec}
+                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-slate-300 transition-colors"
+                      >
+                        <ActorAvatar name={rec} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold text-slate-900 leading-tight">
+                            {rec}
+                          </div>
+                          <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
+                            {prof.role}
+                          </div>
+                          <div className="text-[11px] mono text-slate-400 leading-none mt-1">
+                            {prof.organization}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

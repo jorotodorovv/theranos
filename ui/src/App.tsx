@@ -3,19 +3,18 @@ import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
-import { MessengerView } from './components/MessengerView';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import type { TimelineCard } from './types';
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
+import { getActorProfile } from './components/ActorAvatar';
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [selectedActor, setSelectedActor] = useState<string | null>(null);
+  const [selectedActors, setSelectedActors] = useState<string[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<
     'all' | 'private_reality' | 'public_representation' | 'regulatory'
   >('all');
-  const [viewMode, setViewMode] = useState<'deck' | 'messenger'>('deck');
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<{
@@ -35,20 +34,29 @@ export default function App() {
   } | null>(null);
 
   const {
-    rawItems,
     cards,
     loading,
     error,
     yearDensity,
-    actorsList,
+    actorProfiles,
     totalRecords,
     visibleCards,
   } = useTimelineDeck({
     searchQuery,
     selectedYear,
-    selectedActor,
+    selectedActors,
     selectedTrack,
   });
+
+  const handleToggleActor = (actor: string) => {
+    setSelectedActors((prev) =>
+      prev.includes(actor) ? prev.filter((a) => a !== actor) : [...prev, actor]
+    );
+  };
+
+  const handleClearActors = () => {
+    setSelectedActors([]);
+  };
 
   const handleSelectCard = (card: TimelineCard) => {
     setInspectorData({
@@ -68,24 +76,6 @@ export default function App() {
     });
   };
 
-  const handleSelectMessengerItem = (
-    exhibit: string,
-    page: number,
-    title: string,
-    text: string,
-    from: string,
-    to: string
-  ) => {
-    setInspectorData({
-      exhibit,
-      page,
-      title,
-      text,
-      from,
-      to,
-    });
-  };
-
   return (
     <div className="relative min-h-screen text-slate-900 bg-[#f8fafc]">
       {/* Ambient Cleanroom Glass Glow Orbs */}
@@ -97,13 +87,12 @@ export default function App() {
       <Navbar
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        selectedActor={selectedActor}
-        setSelectedActor={setSelectedActor}
+        selectedActors={selectedActors}
+        onToggleActor={handleToggleActor}
+        onClearActors={handleClearActors}
         selectedTrack={selectedTrack}
         setSelectedTrack={setSelectedTrack}
-        actorsList={actorsList}
+        actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
       />
@@ -123,6 +112,41 @@ export default function App() {
           </div>
         ) : (
           <>
+            {/* Active People Filter Pills (replaces the large person section with a compact strip) */}
+            {selectedActors.length > 0 && (
+              <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
+                <span className="text-xs mono text-slate-500 font-semibold mr-1">
+                  Filtering by:
+                </span>
+                {selectedActors.map((actor) => {
+                  const prof = getActorProfile(actor);
+                  return (
+                    <span
+                      key={actor}
+                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-2xs"
+                    >
+                      <span>{prof.shortName}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActor(actor)}
+                        className="hover:text-rose-300 transition-colors cursor-pointer"
+                        title={`Remove ${prof.shortName}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={handleClearActors}
+                  className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+
             {/* Timeline Scrubber */}
             <TimelineScrubber
               selectedYear={selectedYear}
@@ -132,20 +156,14 @@ export default function App() {
               setSelectedTrack={setSelectedTrack}
             />
 
-            {/* Main Content: Deck or Messenger */}
-            {viewMode === 'deck' ? (
-              <EvidenceDeck
-                cards={cards}
-                onSelectCard={handleSelectCard}
-                selectedTrack={selectedTrack}
-              />
-            ) : (
-              <MessengerView
-                rawItems={rawItems}
-                onSelectExhibit={handleSelectMessengerItem}
-                searchQuery={searchQuery}
-              />
-            )}
+            {/* Main Content: 3-Column Evidence Deck */}
+            <EvidenceDeck
+              cards={cards}
+              onSelectCard={handleSelectCard}
+              selectedTrack={selectedTrack}
+              selectedActors={selectedActors}
+              onToggleActor={handleToggleActor}
+            />
           </>
         )}
       </main>
