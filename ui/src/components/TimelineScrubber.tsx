@@ -9,6 +9,7 @@ interface TimelineScrubberProps {
   totalMonthDensity?: Record<string, number>;
   trackMonthDensity?: Record<string, Record<string, number>>;
   yearDensity?: Record<number, number>;
+  totalRecords?: number;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   selectedYear?: number | null;
@@ -39,6 +40,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   selectedDateRange,
   setSelectedDateRange,
   monthDensity,
+  totalRecords,
 }) => {
   const histogramRef = useRef<HTMLDivElement>(null);
 
@@ -66,6 +68,11 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     return Math.max(...values, 1);
   }, [monthDensity]);
 
+  const totalDensityCount = useMemo(() => {
+    const sum = Object.values(monthDensity).reduce((acc, v) => acc + v, 0);
+    return sum || totalRecords || 1552;
+  }, [monthDensity, totalRecords]);
+
   // Convert clientX to month index 0..107
   const getMonthIndexFromClientX = useCallback((clientX: number): number => {
     if (!histogramRef.current) return 0;
@@ -81,7 +88,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     for (let k = 0; k < yearCols.length; k++) {
       const rect = yearCols[k].getBoundingClientRect();
       if (clientX >= rect.left && clientX <= rect.right) {
-        const monthFrac = Math.max(0, Math.min(11, Math.floor(((clientX - rect.left) / rect.width) * 12)));
+        const monthFrac = Math.max(
+          0,
+          Math.min(11, Math.floor(((clientX - rect.left) / rect.width) * 12))
+        );
         return k * 12 + monthFrac;
       }
       if (k < yearCols.length - 1) {
@@ -161,7 +171,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     const currentIdx = getMonthIndexFromClientX(e.clientX);
     const monthKey = indexToMonthKey(currentIdx);
 
-    const el = histogramRef.current?.querySelector<HTMLElement>(`[data-month="${monthKey}"]`);
+    const el = histogramRef.current?.querySelector<HTMLElement>(
+      `[data-month="${monthKey}"]`
+    );
     if (el && histogramRef.current) {
       const hostRect = histogramRef.current.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
@@ -248,7 +260,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [dragRange, getMonthIndexFromClientX, rangeAnchor, selectedDateRange, setSelectedDateRange]);
+  }, [
+    dragRange,
+    getMonthIndexFromClientX,
+    rangeAnchor,
+    selectedDateRange,
+    setSelectedDateRange,
+  ]);
 
   const clearSelection = () => {
     setSelectedDateRange(null);
@@ -312,7 +330,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
     return {
       title: `${startYr}–${endYr} Era`,
-      milestone: matchedYears.map((y) => `${y}: ${ERA_MILESTONES[y]}`).join(' • '),
+      milestone: matchedYears
+        .map((y) => `${y}: ${ERA_MILESTONES[y]}`)
+        .join(' • '),
     };
   }, [activeRange]);
 
@@ -335,13 +355,16 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
           >
             {activeRange && (
               <>
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums transition-all duration-150">
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
                   <span>Showing {displayLabel}</span>
                   <span className="text-slate-400 font-normal">
-                    ({selectedExhibitsCount} {selectedExhibitsCount === 1 ? 'exhibit' : 'exhibits'})
+                    ({selectedExhibitsCount.toLocaleString()}{' '}
+                    {selectedExhibitsCount === 1 ? 'record' : 'records'})
                   </span>
                   {rangeAnchor && (
-                    <span className="text-amber-300 text-[10px] ml-0.5">• click end month</span>
+                    <span className="text-amber-300 text-[10px] ml-0.5">
+                      • click end month
+                    </span>
                   )}
                 </span>
                 <button
@@ -362,8 +385,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             </span>
           )}
         </div>
-
-        {/* Legend removed per user request */}
       </div>
 
       {/* Main Larger Scrubber Graphic & Month Pieces */}
@@ -374,7 +395,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             transform: `translate3d(${hoverX}px, 0, 0) translate(-50%, 0)`,
             pointerEvents: 'none',
           }}
-          className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-120 ease-out ${
+          className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-150 ease-out ${
             isHoverVisible && hoverMonthKey && !isDragging
               ? 'opacity-100 scale-100'
               : 'opacity-0 scale-95 pointer-events-none'
@@ -390,7 +411,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             }
           >
             {hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0}{' '}
-            {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1 ? 'exhibit' : 'exhibits'}
+            {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1
+              ? 'record'
+              : 'records'}
           </span>
         </div>
 
@@ -426,36 +449,42 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     const inSelection = isMonthSelected(monthKey);
                     const isAnySelected = !!activeRange;
 
-                    // Bar Height calculation (larger and prominent)
-                    let heightPercent = 9; // baseline height for 0 exhibits (~9px)
+                    let heightPercent = 9;
                     if (count > 0) {
-                      heightPercent = Math.max(24, Math.round((count / maxDensity) * 100));
+                      heightPercent = Math.max(
+                        24,
+                        Math.round((count / maxDensity) * 100)
+                      );
                     }
 
-                    // Peak check (top density months, e.g. 5+ exhibits)
-                    const isPeak = count >= 5 || (count > 0 && count === maxDensity);
+                    const isPeak =
+                      count >= 5 || (count > 0 && count === maxDensity);
 
-                    // Month Bar Color with smooth transitions
                     let barColorClass = '';
                     if (isAnySelected) {
                       if (inSelection) {
                         if (isPeak) {
-                          barColorClass = 'bg-rose-500 shadow-md ring-2 ring-rose-400/40';
+                          barColorClass =
+                            'bg-rose-500 shadow-md ring-2 ring-rose-400/40';
                         } else if (count > 0) {
-                          barColorClass = 'bg-slate-900 shadow-md ring-2 ring-slate-400/40';
+                          barColorClass =
+                            'bg-slate-900 shadow-md ring-2 ring-slate-400/40';
                         } else {
                           barColorClass = 'bg-slate-400/80';
                         }
                       } else {
-                        // Dimmed when not in active selection
-                        barColorClass = count > 0 ? 'bg-slate-300/40 opacity-30' : 'bg-slate-200/30 opacity-20';
+                        barColorClass =
+                          count > 0
+                            ? 'bg-slate-300/40 opacity-30'
+                            : 'bg-slate-200/30 opacity-20';
                       }
                     } else {
-                      // Default unselected state
                       if (isPeak) {
-                        barColorClass = 'bg-rose-500/85 hover:bg-rose-600 shadow-xs';
+                        barColorClass =
+                          'bg-rose-500/85 hover:bg-rose-600 shadow-sm';
                       } else if (count > 0) {
-                        barColorClass = 'bg-slate-700/80 hover:bg-slate-900 shadow-xs';
+                        barColorClass =
+                          'bg-slate-700/80 hover:bg-slate-900 shadow-sm';
                       } else {
                         barColorClass = 'bg-slate-300/60 hover:bg-slate-400';
                       }
@@ -467,7 +496,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         data-month={monthKey}
                         className="flex-1 flex flex-col justify-end h-full relative cursor-pointer"
                       >
-                        {/* Month Bar Piece */}
                         <div
                           style={{ height: `${heightPercent}%` }}
                           className={`w-full rounded-t-sm transition-all duration-150 ease-out ${barColorClass}`}
@@ -497,7 +525,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       : `Click to filter to year ${yr}`
                   }
                 >
-                  {/* Visible Obvious Era Dot */}
                   {ERA_MILESTONES[yr] && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full transition-all shrink-0 ${
@@ -519,7 +546,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs text-slate-600 gap-2">
         {relevantEraCaption ? (
           <div className="flex items-center gap-2.5">
-            {/* Visible Obvious Dot */}
             <span className="relative flex h-3 w-3 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
               <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)] ring-2 ring-amber-200" />
@@ -533,7 +559,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2.5 text-slate-500">
-            {/* Visible Obvious Dot */}
             <span className="relative flex h-3 w-3 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.9)] ring-2 ring-emerald-200" />
@@ -548,10 +573,15 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         <div className="mono text-[11px] text-slate-400 self-end sm:self-auto shrink-0">
           {activeRange ? (
             <span>
-              <strong className="text-slate-700">{selectedExhibitsCount}</strong> exhibits in selected range
+              <strong className="text-slate-700">
+                {selectedExhibitsCount.toLocaleString()}
+              </strong>{' '}
+              records in selected range
             </span>
           ) : (
-            <span>1,666 exhibits cataloged</span>
+            <span>
+              {totalDensityCount.toLocaleString()} records cataloged
+            </span>
           )}
         </div>
       </div>

@@ -4,18 +4,18 @@ import Lenis from 'lenis';
 export interface SmoothScrollOptions {
   /**
    * Linear interpolation factor between 0 and 1.
-   * Lower values produce stronger inertia damping / viscous drag.
-   * Default: 0.075 for a weighted, silky drag feel.
+   * Lower values produce stronger inertia damping / longer glide slide effect.
+   * Default: 0.055 for an elongated, pronounced slide with silky drag.
    */
   lerp?: number;
   /**
    * Multiplier applied to mouse wheel ticks.
-   * Default: 0.9 for controlled, weighty resistance.
+   * Default: 1.25 for an expansive, generous slide distance per notch.
    */
   wheelMultiplier?: number;
   /**
    * Multiplier applied to touch movements.
-   * Default: 1.5.
+   * Default: 1.6.
    */
   touchMultiplier?: number;
   /**
@@ -29,9 +29,9 @@ export function useSmoothScroll(options: SmoothScrollOptions = {}) {
   const lenisRef = useRef<Lenis | null>(null);
 
   const {
-    lerp = 0.075,
-    wheelMultiplier = 0.9,
-    touchMultiplier = 1.5,
+    lerp = 0.055,
+    wheelMultiplier = 1.25,
+    touchMultiplier = 1.6,
     smoothWheel = true,
   } = options;
 
@@ -70,22 +70,22 @@ export function useSmoothScroll(options: SmoothScrollOptions = {}) {
 
       switch (e.key) {
         case 'ArrowDown':
-          targetScroll = lenis.scroll + 180;
+          targetScroll = lenis.scroll + 260;
           break;
         case 'ArrowUp':
-          targetScroll = lenis.scroll - 180;
+          targetScroll = lenis.scroll - 260;
           break;
         case 'PageDown':
-          targetScroll = lenis.scroll + viewportHeight * 0.85;
+          targetScroll = lenis.scroll + viewportHeight * 0.9;
           break;
         case 'PageUp':
-          targetScroll = lenis.scroll - viewportHeight * 0.85;
+          targetScroll = lenis.scroll - viewportHeight * 0.9;
           break;
         case ' ':
           if (!e.shiftKey) {
-            targetScroll = lenis.scroll + viewportHeight * 0.85;
+            targetScroll = lenis.scroll + viewportHeight * 0.9;
           } else {
-            targetScroll = lenis.scroll - viewportHeight * 0.85;
+            targetScroll = lenis.scroll - viewportHeight * 0.9;
           }
           break;
         case 'Home':

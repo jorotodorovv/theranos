@@ -1,5 +1,5 @@
-import React from 'react';
-import type { TimelineCard } from '../types';
+import React, { useMemo } from 'react';
+import type { TimelineCard, SessionMessage } from '../types';
 import {
   ExternalLink,
   Headphones,
@@ -10,8 +10,10 @@ import {
   Newspaper,
   Camera,
   FileText,
+  MessageSquare,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
+import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 
 interface EvidenceCardProps {
@@ -19,6 +21,33 @@ interface EvidenceCardProps {
   onSelect: (card: TimelineCard) => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+}
+
+/**
+ * Selects up to 2 representative messages for a chat session card preview,
+ * anchoring around the session's pivotal `anchor_quote` so the most important
+ * exchange is always visible on the timeline card.
+ */
+function getPreviewMessages(card: TimelineCard): SessionMessage[] {
+  const msgs = card.messages || [];
+  if (msgs.length <= 2) return msgs;
+
+  if (card.anchor_quote) {
+    const anchorIdx = msgs.findIndex(
+      (m) =>
+        m.text === card.anchor_quote ||
+        m.text.includes(card.anchor_quote!) ||
+        card.anchor_quote!.includes(m.text)
+    );
+    if (anchorIdx > 0) {
+      return [msgs[anchorIdx - 1], msgs[anchorIdx]];
+    }
+    if (anchorIdx === 0) {
+      return [msgs[0], msgs[1]];
+    }
+  }
+
+  return msgs.slice(0, 2);
 }
 
 export const EvidenceCard: React.FC<EvidenceCardProps> = ({
@@ -30,9 +59,11 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   const isAudio = card.channel === 'audio';
   const isChat = card.channel === 'imessage';
   const isEmail = card.channel === 'email';
+  const isDocument = card.channel === 'document';
   const isNews = card.channel === 'news';
+  const isSkype = card.tags.includes('skype');
   const isPhoto = Boolean(card.image);
-  const isAttachmentDoc = card.channel === 'document' && Boolean(card.attachment);
+  const isAttachmentDoc = isDocument && Boolean(card.attachment);
 
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
@@ -59,18 +90,39 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
 
   const resolvedImageUrl = card.image ? resolveBlobUrl(card.image) : '';
 
+  const pillItems = useMemo(() => {
+    if (card.topics && card.topics.length > 0) {
+      return card.topics.slice(0, 3);
+    }
+    return filterDisplayTags(card.tags)
+      .slice(0, 3)
+      .map(formatTagLabel);
+  }, [card.topics, card.tags]);
+
+  const previewMessages = useMemo(() => {
+    if (!isChat) return [];
+    return getPreviewMessages(card);
+  }, [isChat, card]);
+
+  const uniqueParticipants = useMemo(() => {
+    return Array.from(new Set(card.participants));
+  }, [card.participants]);
+
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font ${trackBorderClass}`}
+      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
     >
       {/* Top Header Row */}
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
-        <span className="truncate">{card.display_time}</span>
+        <span className="truncate" title={card.display_time}>
+          {card.display_time}
+        </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {isAudio && (
             <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
-              <Headphones className="w-2.5 h-2.5" /> AUDIO
+              <Headphones className="w-2.5 h-2.5" />
+              {card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}
             </span>
           )}
           {isPhoto && (
@@ -78,107 +130,123 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               <Camera className="w-2.5 h-2.5" /> PHOTO
             </span>
           )}
+          {isChat && (
+            <span className="px-2 py-0.5 rounded-full bg-sky-50/90 border border-sky-200/80 text-sky-700 font-semibold text-[10px] flex items-center gap-1">
+              <MessageSquare className="w-2.5 h-2.5" />
+              {card.is_session
+                ? `${card.message_count} MSGS`
+                : isSkype
+                ? 'SKYPE'
+                : 'IMESSAGE'}
+            </span>
+          )}
           {isEmail && (
-            <span className="px-2 py-0.5 rounded-full bg-blue-50/90 border border-blue-200/80 text-blue-700 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[10px] flex items-center gap-1">
               <Mail className="w-2.5 h-2.5" /> EMAIL
             </span>
           )}
           {isNews && (
             <span className="px-2 py-0.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-amber-800 font-semibold text-[10px] flex items-center gap-1">
-              <Newspaper className="w-2.5 h-2.5" /> ARTICLE
+              <Newspaper className="w-2.5 h-2.5" /> PRESS
             </span>
           )}
           {isAttachmentDoc && (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-700 font-semibold text-[10px] flex items-center gap-1">
-              <FileSpreadsheet className="w-2.5 h-2.5" /> ATTACHMENT
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 font-semibold text-[10px] flex items-center gap-1">
+              {isSpreadsheet ? (
+                <FileSpreadsheet className="w-2.5 h-2.5" />
+              ) : (
+                <Paperclip className="w-2.5 h-2.5" />
+              )}
+              {card.attachment?.type?.toUpperCase() || 'FILE'}
             </span>
           )}
-          {!isAudio && !isPhoto && !isEmail && !isNews && !isAttachmentDoc && !isChat && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold text-[10px] flex items-center gap-1">
-              <FileText className="w-2.5 h-2.5" /> DOCUMENT
+          {isDocument && !isAttachmentDoc && !isPhoto && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[10px] flex items-center gap-1">
+              <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
-          {isChat && card.is_session && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-medium text-[10px]">
-              {card.message_count} MSGS
-            </span>
-          )}
-          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase ${badgeBgClass}`}>
+          <span
+            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
+          >
             {card.provenance.exhibit}
           </span>
         </div>
       </div>
 
-      {/* Title */}
-      <h3 className="font-semibold text-slate-900 text-sm md:text-base mb-2.5 line-clamp-2">
+      {/* Main Title */}
+      <h3 className="font-semibold text-slate-900 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
         {card.title}
       </h3>
 
-      {/* Exhibit Photo Thumbnail Preview if present (loaded from Blob) */}
-      {isPhoto && resolvedImageUrl && (
-        <div className="my-3 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-950/5 relative group">
-          <img
-            src={resolvedImageUrl}
-            alt={card.title}
-            className="w-full h-44 object-contain bg-white/70 group-hover:scale-102 transition-transform duration-300"
-          />
-          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-mono">
-            {card.provenance.exhibit}
-          </div>
-        </div>
-      )}
-
-      {/* Audio Clip Preview Banner */}
+      {/* Embedded Audio Snippet Card (for Audio Exhibits) */}
       {isAudio && (
-        <div className="my-2.5 p-3 rounded-2xl bg-purple-50/70 border border-purple-200/60 flex items-center gap-3 shadow-inner">
-          <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+        <div className="flex items-center gap-3 p-3 my-3 rounded-xl bg-purple-50/70 border border-purple-200/70">
+          <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
             <Volume2 className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 truncate">
               {card.audio_file || 'Investor Call Audio Clip'}
             </div>
-            <div className="text-[10px] text-purple-700 mono font-medium">
-              Jury Deliberation Replay Exhibit • Dec 20, 2013
+            <div className="text-[10px] text-purple-700 mono font-medium truncate">
+              Jury Deliberation Replay • {card.provenance.bates || 'SEC-0000060'}
+              {card.audio_duration ? ` • ${card.audio_duration}` : ''}
             </div>
           </div>
         </div>
       )}
 
-      {/* Topics pills */}
-      {card.topics && card.topics.length > 0 && (
+      {/* Topics / Categorization Tags Pills */}
+      {pillItems.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2.5">
-          {card.topics.slice(0, 3).map((topic, i) => (
+          {pillItems.map((pill, i) => (
             <span
               key={i}
               className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 font-medium"
             >
-              {topic}
+              {pill}
             </span>
           ))}
         </div>
       )}
 
       {/* Content Preview based on Evidence Type */}
-      {isChat && card.messages.length > 0 ? (
-        /* Authentic iOS Chat Bubbles (for both 1-message and multi-message iMessage cards) */
+      {isChat && previewMessages.length > 0 ? (
+        /* Authentic iOS / Forensic Chat Bubbles (both single and multi-message) */
         <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner">
           <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium px-1 pb-1 border-b border-slate-100">
-            <span>{card.is_session ? 'iMessage Session' : 'iMessage'}</span>
-            <span className="mono">{card.provenance.exhibit}</span>
+            <span>
+              {isSkype
+                ? 'Skype Forensic Log'
+                : card.is_session
+                ? 'iMessage Session'
+                : 'iMessage Extract'}
+            </span>
+            <span className="mono">
+              {card.provenance.bates || card.provenance.exhibit}
+            </span>
           </div>
 
-          {card.messages.slice(0, 2).map((msg, idx) => {
-            const isSunny = msg.from.includes('Sunny') || msg.from.includes('Balwani');
+          {previewMessages.map((msg, idx) => {
+            const isSunny =
+              msg.from.includes('Sunny') || msg.from.includes('Balwani');
+            const timeShort =
+              msg.display_time.split(/[•\u2022]/)[1]?.trim() || msg.display_time;
+            const cleanedMsgText = cleanEvidenceQuote(msg.text, 'imessage') || msg.text;
+
             return (
               <div
-                key={idx}
+                key={`${msg.timestamp_utc}_${idx}`}
                 className={`flex flex-col relative ${
-                  isSunny ? 'items-start max-w-[88%]' : 'items-end max-w-[88%] ml-auto'
+                  isSunny
+                    ? 'items-start max-w-[88%]'
+                    : 'items-end max-w-[88%] ml-auto'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">
-                  {msg.from.split(' ')[0]} • {msg.display_time.split('•')[1] || msg.display_time}
+                <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium flex items-center gap-1">
+                  <span>{msg.from.split(' ')[0]}</span>
+                  <span className="text-slate-300">•</span>
+                  <span>{timeShort}</span>
                 </span>
 
                 <div
@@ -188,7 +256,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                       : 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
                   }`}
                 >
-                  {msg.text}
+                  {cleanedMsgText}
 
                   {/* Mini Apple Tail */}
                   {isSunny ? (
@@ -224,81 +292,82 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             {card.anchor_quote}
           </p>
         )
-      ) : isEmail ? (
-        /* Email Preview Box */
-        card.anchor_quote && (
-          <div className="my-2.5 p-3 rounded-xl bg-white/75 border border-slate-200/70 text-xs space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] mono text-slate-400 border-b border-slate-100 pb-1">
-              <span className="truncate">From: {card.anchor_actor}</span>
-              <span>Email</span>
-            </div>
-            <p className="text-slate-700 leading-relaxed line-clamp-3">
-              {card.anchor_quote}
-            </p>
-          </div>
-        )
       ) : (
-        /* News Article / Audio / Standalone Report Quote */
+        /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
         card.anchor_quote && (
-          <p className="text-xs text-slate-700 leading-relaxed italic mb-4 line-clamp-4 pl-3 border-l-2 border-slate-300">
+          <blockquote className="text-xs text-slate-600 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 line-clamp-4">
             "{card.anchor_quote}"
-          </p>
+          </blockquote>
         )
       )}
 
-      {/* File Attachment Badge if present (e.g. spreadsheets on 0143, 5206, 5172) */}
-      {card.attachment && (
-        <div className="my-2.5 flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            {isSpreadsheet ? (
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <Paperclip className="w-4 h-4 text-blue-600 shrink-0" />
-            )}
-            <span className="text-slate-800 font-medium truncate text-[11px]">
-              {card.attachment.filename}
-            </span>
-          </div>
-          {card.attachment.size && (
-            <span className="text-[10px] mono text-emerald-700 font-semibold ml-2 shrink-0">
-              {card.attachment.size}
-            </span>
-          )}
+      {/* Photo Thumbnail Preview (Courtroom Evidence Photos) */}
+      {isPhoto && (
+        <div className="relative mb-3.5 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-900/5 aspect-video flex items-center justify-center">
+          <img
+            src={resolvedImageUrl}
+            alt={card.title}
+            className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60"></div>
+          <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs flex items-center gap-1">
+            <Camera className="w-3 h-3" /> Court Photo Evidence
+          </span>
         </div>
       )}
 
-      {/* Footer Metadata Row with Matched Avatar Circles */}
-      <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center -space-x-1.5 flex-shrink-0 h-6">
-            {card.participants.slice(0, 3).map((person, idx) => {
+      {/* Spreadsheets & Attachment File Previews */}
+      {isAttachmentDoc && card.attachment && (
+        <div className="flex items-center gap-3 p-3 mb-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
+          <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            {isSpreadsheet ? (
+              <FileSpreadsheet className="w-4 h-4" />
+            ) : (
+              <Paperclip className="w-4 h-4" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-slate-900 truncate">
+              {card.attachment.filename}
+            </div>
+            <div className="text-[10px] mono text-emerald-800">
+              {card.attachment.size ? `Size: ${card.attachment.size} • ` : ''}
+              Admitted Financial Attachment
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer / Actors Row */}
+      <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+        <div className="flex items-center gap-2 min-w-0 pr-2">
+          <div className="flex -space-x-1.5 flex-shrink-0">
+            {uniqueParticipants.slice(0, 3).map((person, i) => {
               const isSelected = selectedActors.includes(person);
               return (
                 <button
-                  key={person}
                   type="button"
-                  style={{ zIndex: 10 - idx }}
+                  key={i}
                   onClick={(e) => {
-                    if (onToggleActor) {
-                      e.stopPropagation();
-                      onToggleActor(person);
-                    }
+                    e.stopPropagation();
+                    if (onToggleActor) onToggleActor(person);
                   }}
+                  className="rounded-full transition-transform hover:scale-110 focus:outline-hidden"
                   title={`Filter by ${person}`}
-                  className="w-6 h-6 min-w-[24px] min-h-[24px] rounded-full transition-transform hover:scale-110 hover:!z-20 cursor-pointer flex items-center justify-center p-0 border-0 bg-transparent flex-shrink-0 overflow-visible leading-none"
                 >
-                  <ActorAvatar
-                    name={person}
-                    size="xs"
-                    active={isSelected}
-                  />
+                  <ActorAvatar name={person} size="xs" active={isSelected} />
                 </button>
               );
             })}
           </div>
           <span className="truncate pr-1 text-slate-500">
-            {card.participants.slice(0, 2).join(' ↔ ')}
-            {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
+            {uniqueParticipants.length === 1
+              ? `${uniqueParticipants[0]} (Self-Note)`
+              : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')}
+            {uniqueParticipants.length > 2
+              ? ` (+${uniqueParticipants.length - 2})`
+              : ''}
           </span>
         </div>
 

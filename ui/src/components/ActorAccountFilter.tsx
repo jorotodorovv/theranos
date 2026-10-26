@@ -73,7 +73,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-full transition-all border shadow-2xs cursor-pointer select-none ${
+        className={`flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-full transition-all border shadow-sm cursor-pointer select-none ${
           isMultiActive
             ? 'bg-slate-900 text-white border-slate-900 shadow-sm ring-2 ring-slate-900/15'
             : 'glass-card text-slate-800 border-white/90 hover:bg-white hover:border-slate-300'
@@ -105,7 +105,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
               : `${selectedActors.length} People Selected`}
           </span>
           {isMultiActive && (
-            <span className="text-[10px] mono px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 font-semibold">
+            <span className="text-[10px] mono px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 font-semibold">
               {selectedActors.length}
             </span>
           )}
@@ -165,13 +165,13 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name, role, or institution..."
-                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-300 placeholder-slate-400 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-2xs"
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-300 placeholder-slate-400 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-sm"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -209,7 +209,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                         !isMultiActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
-                      Entire trial evidence stream ({totalRecords} records)
+                      Entire trial evidence stream ({(totalRecords || 1552).toLocaleString()} records)
                     </div>
                   </div>
                 </div>
@@ -217,7 +217,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
               </button>
             )}
 
-            {/* Individual People Options (Larger, High-Res Avatars, Roles, Checkboxes) */}
+            {/* Individual People Options */}
             {filtered.map((actor) => {
               const prof = getActorProfile(actor.name);
               const isSelected = selectedActors.includes(actor.name);
@@ -234,7 +234,6 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
-                    {/* Larger Circle Avatar */}
                     <ActorAvatar name={actor.name} size="md" active={isSelected} />
 
                     <div className="min-w-0">
@@ -263,7 +262,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                           isSelected ? 'text-slate-400' : 'text-slate-500'
                         }`}
                       >
-                        {prof.organization} • {actor.totalCount} exhibits
+                        {prof.organization} • {actor.totalCount}{' '}
+                        {actor.totalCount === 1 ? 'record' : 'records'}
                       </div>
                     </div>
                   </div>
@@ -273,7 +273,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center border-2 transition-all ${
                         isSelected
-                          ? 'bg-emerald-500 border-emerald-400 text-white shadow-2xs'
+                          ? 'bg-emerald-500 border-emerald-400 text-white shadow-sm'
                           : 'border-slate-300 bg-white group-hover:border-slate-400'
                       }`}
                     >
