@@ -7,27 +7,28 @@ interface MessengerViewProps {
   rawItems: RawEvidenceItem[];
   onSelectExhibit: (exhibit: string, page: number, title: string, text: string, from: string, to: string) => void;
   searchQuery: string;
-  selectedActor?: string | null;
+  selectedActors?: string[];
 }
 
 export const MessengerView: React.FC<MessengerViewProps> = ({
   rawItems,
   onSelectExhibit,
   searchQuery,
-  selectedActor,
+  selectedActors = [],
 }) => {
-  // Filter for chat messages (defaults to Holmes <-> Balwani or selectedActor)
+  // Filter for chat messages
   const chatMessages = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const activeSet = new Set(selectedActors.map((a) => a.toLowerCase()));
+
     return rawItems.filter((item) => {
       const isChat = item.channel === 'imessage';
       if (!isChat) return false;
 
-      if (selectedActor) {
-        const matchActor =
-          item.actors.from.toLowerCase() === selectedActor.toLowerCase() ||
-          item.actors.to.some((t) => t.toLowerCase() === selectedActor.toLowerCase());
-        if (!matchActor) return false;
+      if (activeSet.size > 0) {
+        const fromMatch = activeSet.has(item.actors.from.toLowerCase());
+        const toMatch = item.actors.to.some((t) => activeSet.has(t.toLowerCase()));
+        if (!fromMatch && !toMatch) return false;
       } else {
         const isPair =
           (item.actors.from === 'Elizabeth Holmes' && item.actors.to.includes('Sunny Balwani')) ||
@@ -44,7 +45,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
       }
       return true;
     });
-  }, [rawItems, searchQuery, selectedActor]);
+  }, [rawItems, searchQuery, selectedActors]);
 
   // Group by calendar day
   const groupedByDay = useMemo(() => {
@@ -66,9 +67,9 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
           <span>FORENSIC IMESSAGE TRANSCRIPT STREAM</span>
         </div>
         <div className="flex items-center justify-center gap-3 mb-2">
-          <ActorAvatar name="Elizabeth Holmes" size="md" showStatusDot={true} />
+          <ActorAvatar name="Elizabeth Holmes" size="md" />
           <span className="text-xs mono text-slate-400">↔</span>
-          <ActorAvatar name="Sunny Balwani" size="md" showStatusDot={true} />
+          <ActorAvatar name="Sunny Balwani" size="md" />
         </div>
         <h2 className="text-xl font-semibold text-slate-900 tracking-tight mb-1">
           Elizabeth Holmes & Ramesh "Sunny" Balwani
@@ -80,7 +81,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
       {groupedByDay.length === 0 ? (
         <div className="glass-card rounded-2xl p-12 text-center text-xs mono text-slate-400">
-          No iMessage transcripts match current search or account filter.
+          No iMessage transcripts match current search or person filter.
         </div>
       ) : (
         groupedByDay.map(([day, msgs]) => {
@@ -130,7 +131,6 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                         <ActorAvatar
                           name={item.actors.from}
                           size="xs"
-                          showStatusDot={false}
                           className="mb-1"
                         />
                       )}
@@ -149,7 +149,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
                         {/* Bubble */}
                         <div
-                          className={`p-3.5 text-xs sm:text-sm leading-relaxed rounded-2xl shadow-xs transition-all group-hover:shadow-md ${
+                          className={`p-3.5 text-xs sm:text-sm leading-relaxed rounded-2xl shadow-2xs transition-all group-hover:shadow-md ${
                             isSunny
                               ? 'bubble-sunny text-slate-800 group-hover:border-slate-300'
                               : 'bubble-elizabeth text-slate-900 group-hover:bg-slate-900/10'
@@ -163,7 +163,6 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                         <ActorAvatar
                           name={item.actors.from}
                           size="xs"
-                          showStatusDot={false}
                           className="mb-1"
                         />
                       )}

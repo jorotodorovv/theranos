@@ -8,8 +8,9 @@ interface NavbarProps {
   setSearchQuery: (q: string) => void;
   viewMode: 'deck' | 'messenger';
   setViewMode: (v: 'deck' | 'messenger') => void;
-  selectedActor: string | null;
-  setSelectedActor: (a: string | null) => void;
+  selectedActors: string[];
+  onToggleActor: (actor: string) => void;
+  onClearActors: () => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
@@ -22,8 +23,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   setSearchQuery,
   viewMode,
   setViewMode,
-  selectedActor,
-  setSelectedActor,
+  selectedActors,
+  onToggleActor,
+  onClearActors,
+  selectedTrack,
   setSelectedTrack,
   actorProfiles,
   totalRecords,
@@ -39,7 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer"
             onClick={() => {
               setSearchQuery('');
-              setSelectedActor(null);
+              onClearActors();
               setSelectedTrack('all');
             }}
           >
@@ -75,8 +78,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Clean Modern Account Switcher Pill */}
           <ActorAccountSwitcherTrigger
             actors={actorProfiles}
-            selectedActor={selectedActor}
-            onSelectActor={setSelectedActor}
+            selectedActors={selectedActors}
+            onToggleActor={onToggleActor}
+            onClearActors={onClearActors}
+            totalRecords={totalRecords}
           />
         </div>
 

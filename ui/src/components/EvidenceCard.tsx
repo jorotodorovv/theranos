@@ -6,15 +6,15 @@ import { ActorAvatar } from './ActorAvatar';
 interface EvidenceCardProps {
   card: TimelineCard;
   onSelect: (card: TimelineCard) => void;
-  selectedActor?: string | null;
-  onSelectActor?: (actor: string | null) => void;
+  selectedActors?: string[];
+  onToggleActor?: (actor: string) => void;
 }
 
 export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   card,
   onSelect,
-  selectedActor,
-  onSelectActor,
+  selectedActors = [],
+  onToggleActor,
 }) => {
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
@@ -71,7 +71,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                   {msg.from.split(' ')[0]} • {msg.display_time.split('•')[1] || msg.display_time}
                 </span>
                 <div
-                  className={`p-2.5 text-xs rounded-xl shadow-xs leading-relaxed ${
+                  className={`p-2.5 text-xs rounded-xl shadow-2xs leading-relaxed ${
                     isSunny ? 'bubble-sunny text-slate-800' : 'bubble-elizabeth text-slate-900'
                   }`}
                 >
@@ -95,30 +95,29 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         )
       )}
 
-      {/* Footer Metadata Row with Clickable Mini Account Avatars */}
+      {/* Footer Metadata Row with Perfectly Matched Avatar Circles */}
       <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center -space-x-1.5 flex-shrink-0">
             {card.participants.slice(0, 3).map((person) => {
-              const isSelected = selectedActor === person;
+              const isSelected = selectedActors.includes(person);
               return (
                 <button
                   key={person}
                   type="button"
                   onClick={(e) => {
-                    if (onSelectActor) {
+                    if (onToggleActor) {
                       e.stopPropagation();
-                      onSelectActor(isSelected ? null : person);
+                      onToggleActor(person);
                     }
                   }}
                   title={`Filter by ${person}`}
-                  className="rounded-full transition-transform hover:scale-110 hover:z-10 cursor-pointer"
+                  className="rounded-full transition-transform hover:scale-110 hover:z-10 cursor-pointer block p-0 border-0 bg-transparent flex-shrink-0"
                 >
                   <ActorAvatar
                     name={person}
                     size="xs"
                     active={isSelected}
-                    showStatusDot={false}
                   />
                 </button>
               );

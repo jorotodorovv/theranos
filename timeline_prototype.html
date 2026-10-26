@@ -79,7 +79,7 @@
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       
       <!-- Brand & Title -->
-      <div class="flex items-center gap-3 cursor-pointer" onclick="selectAccount(null)">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="clearSelectedActors()">
         <div class="flex items-center gap-1.5 font-medium tracking-tight text-xl text-slate-900">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]"></span>
           <span class="font-semibold">theranos</span>
@@ -97,27 +97,35 @@
             class="w-full pl-10 pr-4 py-2 text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40">
         </div>
 
-        <!-- Account Switcher Dropdown Trigger -->
+        <!-- Large Multi-Select Account Switcher Dropdown Trigger -->
         <div class="relative" id="accountSwitcherContainer">
           <button onclick="toggleAccountMenu()" id="accountTriggerBtn"
             class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full glass-card border border-white/90 text-slate-800 hover:bg-white/90 transition-all shadow-xs cursor-pointer">
-            <div id="triggerAvatarArea" class="flex items-center">
-              <!-- Populated by JS -->
+            <div id="triggerAvatarArea" class="flex items-center -space-x-1.5">
+              <span class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">👥</span>
             </div>
-            <span id="triggerAccountName" class="text-xs font-semibold tracking-tight">All People</span>
+            <span id="triggerAccountName" class="text-xs font-semibold tracking-tight">Filter People</span>
             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
             </svg>
           </button>
 
-          <!-- Account Switcher Popover Menu -->
-          <div id="accountPopoverMenu" class="hidden absolute right-0 mt-2.5 w-72 rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden">
-            <div class="p-3 bg-white/70 border-b border-slate-200/70">
-              <input type="text" oninput="renderAccountMenuList(this.value)" placeholder="Search person..."
-                class="w-full px-3 py-1.5 text-xs rounded-xl bg-white border border-slate-200/90 placeholder-slate-400 text-slate-800 focus:outline-none">
+          <!-- Account Switcher Popover Menu (Larger Options, Multi-Select) -->
+          <div id="accountPopoverMenu" class="hidden absolute right-0 mt-2.5 w-[380px] max-w-[90vw] rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden">
+            <div class="p-3.5 bg-white/70 border-b border-slate-200/70">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-900">Custodian Accounts</span>
+                <button onclick="clearSelectedActors()" class="text-[11px] mono text-rose-600 hover:text-rose-800 font-semibold">Clear</button>
+              </div>
+              <input type="text" oninput="renderAccountMenuList(this.value)" placeholder="Search by name, role, or institution..."
+                class="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 placeholder-slate-400 text-slate-800 focus:outline-none">
             </div>
-            <div id="accountMenuList" class="max-h-72 overflow-y-auto p-1.5 space-y-0.5 bg-white/50">
+            <div id="accountMenuList" class="max-h-[380px] overflow-y-auto p-2 space-y-1 bg-white/50">
               <!-- Populated by JS -->
+            </div>
+            <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex justify-between text-[11px] mono text-slate-500">
+              <span>Multiple selection enabled</span>
+              <span id="activeCountLabel">0 active</span>
             </div>
           </div>
         </div>
@@ -139,28 +147,12 @@
   <!-- Main Container -->
   <main class="max-w-[1600px] mx-auto px-8 pb-16">
 
-    <!-- Clean Circular Avatar Profile Dock -->
-    <section class="glass-panel rounded-2xl p-4 sm:p-5 mb-6 border border-white/80 shadow-xs">
-      <div class="flex items-center justify-between mb-3.5 px-0.5">
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-slate-900"></span>
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-800 mono">Filter by Person</span>
-          <span class="text-xs text-slate-400 hidden sm:inline">•</span>
-          <span class="text-xs text-slate-500 hidden sm:inline">Select an account to view their trial exhibits</span>
-        </div>
-        <div id="activeFilterStatusChip" class="hidden items-center gap-2">
-          <button onclick="selectAccount(null)" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors shadow-xs">
-            <span id="activeFilterLabel"></span>
-            <span class="text-slate-300">✕</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Horizontal Avatar Circle Strip -->
-      <div id="avatarDockStrip" class="flex items-center gap-3 overflow-x-auto pb-2 pt-1 px-1 no-scrollbar">
-        <!-- Populated dynamically by JS -->
-      </div>
-    </section>
+    <!-- Active People Filter Strip (Replaces large dock) -->
+    <div id="activePillsContainer" class="hidden items-center gap-2 mb-4 flex-wrap">
+      <span class="text-xs mono text-slate-500 font-semibold mr-1">Filtering by:</span>
+      <div id="activePillsList" class="flex items-center gap-1.5 flex-wrap"></div>
+      <button onclick="clearSelectedActors()" class="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2">Clear all</button>
+    </div>
 
     <!-- Timeline Scrubber Glass Bar -->
     <div class="glass-panel rounded-2xl p-5 mb-8">
@@ -220,7 +212,7 @@
           <span class="text-xs mono text-slate-400">44 verified</span>
         </div>
 
-        <div data-actors="Elizabeth Holmes" class="evidence-card glass-card track-public rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 1106', 1, 'John Carreyrou / The Wall Street Journal', 'Elizabeth Holmes', 'A Prized Startup\'s Rapid Rise Meets Questions Over Testing')">
+        <div data-actors="Elizabeth Holmes,John Carreyrou" class="evidence-card glass-card track-public rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 1106', 1, 'John Carreyrou', 'Elizabeth Holmes', 'A Prized Startup\'s Rapid Rise Meets Questions Over Testing')">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Oct 15, 2015 • 07:00 AM</span>
             <span class="px-2 py-0.5 rounded-full bg-teal-50/80 border border-teal-200/60 text-teal-700 font-medium">WSJ Front Page</span>
@@ -230,7 +222,13 @@
             "A prized startup's rapid rise encounters skepticism over its proprietary blood tests as former employees raise questions."
           </p>
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>From: The Wall Street Journal</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <img src="/avatars/john_carreyrou.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+                <img src="/avatars/elizabeth_holmes.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+              </div>
+              <span class="truncate">John Carreyrou ↔ Elizabeth Holmes</span>
+            </div>
             <span class="text-teal-600 font-medium">TX 1106 • p. 1 ↗</span>
           </div>
         </div>
@@ -245,7 +243,13 @@
             "Please see attached presentation for the Safeway Board of Directors meeting. Looking forward to this."
           </p>
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>To: Steve Burd (Safeway CEO)</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <img src="/avatars/elizabeth_holmes.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+                <img src="/avatars/steve_burd.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+              </div>
+              <span class="truncate">Elizabeth Holmes ↔ Steve Burd</span>
+            </div>
             <span class="text-teal-600 font-medium">TX 0423 • p. 1 ↗</span>
           </div>
         </div>
@@ -271,12 +275,18 @@
             "CLIA inspection review of patient dilution and daily QC flags indicates multiple analyzer deficiencies."
           </p>
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>From: Dr. Kingshuk Das</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <span class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full bg-teal-700 text-white flex items-center justify-center text-[9px] font-bold">KD</span>
+                <span class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full bg-orange-700 text-white flex items-center justify-center text-[9px] font-bold">DT</span>
+              </div>
+              <span class="truncate">Dr. Kingshuk Das ↔ Dr. Donald Tschirhart</span>
+            </div>
             <span class="text-amber-600 font-medium">TX 10666 • p. 1 ↗</span>
           </div>
         </div>
 
-        <div data-actors="Daniel Young,Elizabeth Holmes" class="evidence-card glass-card track-regulatory rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 0259', 1, 'Theranos Assay Systems', 'Schering-Plough', 'Multiplexed Assay Validation Report')">
+        <div data-actors="Daniel Young,Elizabeth Holmes,Channing Robertson" class="evidence-card glass-card track-regulatory rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 0259', 1, 'Daniel Young', 'Channing Robertson', 'Multiplexed Assay Validation Report')">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Dec 03, 2009 • 02:29 PM</span>
             <span class="px-2 py-0.5 rounded-full bg-amber-50/80 border border-amber-200/60 text-amber-700 font-medium">Validation Report</span>
@@ -286,7 +296,13 @@
             "Theranos Multiplexed Assay Validation Report provided to pharmaceutical partners with altered CV methodology."
           </p>
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>To: Constance Cullen</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <span class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full bg-violet-700 text-white flex items-center justify-center text-[9px] font-bold">DY</span>
+                <img src="/avatars/channing_robertson.png" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+              </div>
+              <span class="truncate">Daniel Young ↔ Channing Robertson</span>
+            </div>
             <span class="text-amber-600 font-medium">TX 0259 • p. 1 ↗</span>
           </div>
         </div>
@@ -302,7 +318,6 @@
           <span class="text-xs mono text-slate-400">1,527 verified</span>
         </div>
 
-        <!-- THREAD CAPSULE 1: Post-WSJ Panic Exchange (101 Messages Chunk) -->
         <div data-actors="Elizabeth Holmes,Sunny Balwani" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openChatSession('Oct 17, 2015', 'Trial Exh. 5387G', 7, 101)">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Oct 17, 2015 • All Day</span>
@@ -310,12 +325,11 @@
           </div>
           <h3 class="font-semibold text-slate-900 text-base mb-2">Holmes & Balwani: Response to WSJ Expose</h3>
           
-          <!-- Embedded Frosted Chat Bubbles -->
           <div class="space-y-2.5 my-3 p-3 rounded-xl bg-slate-50/50 border border-slate-200/50 text-xs">
             <div class="flex flex-col items-start max-w-[85%]">
               <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 7:07 PM</span>
               <div class="bubble-sunny p-2.5 text-slate-800 shadow-sm">
-                The amazing thing to me is this is exactly what we experienced at US Healthcare. We cut the cost... and yet the papers in the beginning ripped us.
+                The amazing thing to me is this is exactly what we experienced at US Healthcare.
               </div>
             </div>
             <div class="flex flex-col items-end max-w-[85%] ml-auto">
@@ -327,41 +341,17 @@
           </div>
 
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>Holmes ↔ Balwani Session</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <img src="/avatars/elizabeth_holmes.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+                <img src="/avatars/sunny_balwani.png" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+              </div>
+              <span>Holmes ↔ Balwani Session</span>
+            </div>
             <span class="text-rose-600 font-medium">TX 5387G • View all 101 ↗</span>
           </div>
         </div>
 
-        <!-- THREAD CAPSULE 2: Normandy Lab Meltdown (Nov 28, 2014) -->
-        <div data-actors="Elizabeth Holmes,Sunny Balwani,Sandhya Kaippa" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openChatSession('Nov 28, 2014', 'Trial Exh. 5387D', 29, 6)">
-          <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
-            <span>Nov 28, 2014 • 11:12 PM – 11:34 PM</span>
-            <span class="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">6 MESSAGES</span>
-          </div>
-          <h3 class="font-semibold text-slate-900 text-base mb-2">Balwani: Normandy Lab Disaster</h3>
-          
-          <div class="space-y-2.5 my-3 p-3 rounded-xl bg-slate-50/50 border border-slate-200/50 text-xs">
-            <div class="flex flex-col items-start max-w-[85%]">
-              <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 11:12 PM</span>
-              <div class="bubble-sunny p-2.5 text-slate-800 shadow-sm">
-                Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this... Between Tina and Max we have a mess.
-              </div>
-            </div>
-            <div class="flex flex-col items-end max-w-[85%] ml-auto">
-              <span class="text-[10px] mono text-slate-400 mb-1">Elizabeth Holmes • 11:13 PM</span>
-              <div class="bubble-elizabeth p-2.5 text-slate-900 shadow-sm">
-                Meant to be that you're there apparently .. What happened
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>Holmes ↔ Balwani Session</span>
-            <span class="text-rose-600 font-medium">TX 5387D • p. 29 ↗</span>
-          </div>
-        </div>
-
-        <!-- Single Whistleblower Email -->
         <div data-actors="Tyler Shultz,Sunny Balwani,Elizabeth Holmes" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 1675', 1, 'Tyler Shultz', 'Sunny Balwani', 'Consider this my two week notice')">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Apr 15, 2014 • 03:42 PM</span>
@@ -372,7 +362,13 @@
             "Theranos is clearly not the place for me. Consider this my two week notice. If you prefer I leave today that's fine with me too."
           </p>
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
-            <span>Tyler Shultz → Balwani & Holmes</span>
+            <div class="flex items-center gap-2">
+              <div class="flex items-center -space-x-1.5 flex-shrink-0">
+                <img src="/avatars/tyler_shultz.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+                <img src="/avatars/sunny_balwani.png" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+              </div>
+              <span>Tyler Shultz → Balwani & Holmes</span>
+            </div>
             <span class="text-rose-600 font-medium">TX 1675 • p. 1 ↗</span>
           </div>
         </div>
@@ -383,10 +379,10 @@
 
   </main>
 
-  <!-- Slide-Over Forensic Drawer -->
+  <!-- Slide-Over Forensic Drawer with Profile Cards (No Truncation) -->
   <aside id="inspectorDrawer" class="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/70 p-8 z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto">
     <div>
-      <div class="flex items-center justify-between pb-4 border-b border-slate-200/60 mb-6">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200/60 mb-5">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
           <h3 id="drawerHeaderTitle" class="font-semibold text-slate-900 text-sm mono">FORENSIC TRANSCRIPT INSPECTOR</h3>
@@ -397,7 +393,7 @@
       </div>
 
       <!-- Exhibit Metadata Card -->
-      <div class="glass-card rounded-2xl p-5 mb-6 space-y-3 text-xs mono">
+      <div class="glass-card rounded-2xl p-5 mb-5 space-y-2.5 text-xs mono">
         <div class="flex justify-between text-slate-500">
           <span>EXHIBIT ID:</span>
           <span id="drawerExhibit" class="font-semibold text-slate-900">Trial Exh. 5387D</span>
@@ -406,16 +402,16 @@
           <span>PAGE REFERENCE:</span>
           <span id="drawerPage" class="font-semibold text-slate-900">Page 29</span>
         </div>
-        <div class="flex justify-between text-slate-500">
-          <span>SOURCE FILE:</span>
-          <span id="drawerSource" class="font-semibold text-slate-900">Holmes iPhone Cellebrite Extraction</span>
-        </div>
+      </div>
+
+      <!-- Involved People Profile Cards (No Truncation) -->
+      <div class="glass-card rounded-2xl p-5 mb-5 space-y-3">
+        <div class="text-[10px] mono text-slate-400 uppercase tracking-wider font-semibold">INVOLVED CUSTODIANS</div>
+        <div id="drawerProfilesContainer" class="space-y-2"></div>
       </div>
 
       <!-- Transcript Body Area -->
-      <div id="drawerTranscriptContainer" class="glass-card rounded-2xl p-6 mb-6 border border-white/90 space-y-4">
-        <!-- Will be populated dynamically by JS -->
-      </div>
+      <div id="drawerTranscriptContainer" class="glass-card rounded-2xl p-6 mb-6 border border-white/90 space-y-4"></div>
     </div>
 
     <!-- Direct Blob Storage Action Button -->
@@ -427,119 +423,48 @@
     </div>
   </aside>
 
-  <!-- Prototype Account Switcher & Drawer Script -->
+  <!-- Prototype Multi-Select Script -->
   <script>
     const CUSTODIAN_ACCOUNTS = [
-      { name: 'Elizabeth Holmes', short: 'Elizabeth', initials: 'EH', role: 'CEO', photo: 'avatars/elizabeth_holmes.jpg' },
-      { name: 'Sunny Balwani', short: 'Sunny', initials: 'SB', role: 'COO', photo: 'avatars/sunny_balwani.png' },
-      { name: 'Tyler Shultz', short: 'Tyler', initials: 'TS', role: 'Whistleblower', photo: 'avatars/tyler_shultz.jpg' },
-      { name: 'Steve Burd', short: 'Steve Burd', initials: 'SB', role: 'Safeway CEO', photo: 'avatars/steve_burd.jpg' },
-      { name: 'Gary Roughead', short: 'Adm. Roughead', initials: 'GR', role: 'Board', photo: 'avatars/gary_roughead.jpg' },
-      { name: 'John Carreyrou', short: 'Carreyrou', initials: 'JC', role: 'Reporter', photo: 'avatars/john_carreyrou.jpg' },
-      { name: 'Danise Yam', short: 'Danise Yam', initials: 'DY', role: 'Finance', gradient: 'from-indigo-700 to-slate-900' },
-      { name: 'Daniel Edlin', short: 'Daniel Edlin', initials: 'DE', role: 'CEO Office', gradient: 'from-sky-700 to-slate-900' },
-      { name: 'Dr. Kingshuk Das', short: 'Dr. Das', initials: 'KD', role: 'CLIA Lab', gradient: 'from-teal-700 to-slate-900' },
-      { name: 'Daniel Young', short: 'Daniel Young', initials: 'DY', role: 'R&D', gradient: 'from-violet-700 to-slate-900' },
-      { name: 'Sandhya Kaippa', short: 'Sandhya K.', initials: 'SK', role: 'Lab Scientist', gradient: 'from-fuchsia-700 to-slate-900' },
-      { name: 'Heather King', short: 'Heather King', initials: 'HK', role: 'Legal Counsel', gradient: 'from-amber-700 to-slate-900' },
-      { name: 'Dr. Donald Tschirhart', short: 'Dr. Tschirhart', initials: 'DT', role: 'Lab Director', gradient: 'from-orange-700 to-slate-900' }
+      { name: 'Elizabeth Holmes', short: 'Elizabeth Holmes', initials: 'EH', role: 'Founder & CEO', org: 'Theranos', photo: '/avatars/elizabeth_holmes.jpg', importance: 1 },
+      { name: 'Sunny Balwani', short: 'Sunny Balwani', initials: 'SB', role: 'President & COO', org: 'Theranos', photo: '/avatars/sunny_balwani.png', importance: 2 },
+      { name: 'Tyler Shultz', short: 'Tyler Shultz', initials: 'TS', role: 'Assay R&D • Whistleblower', org: 'Key Witness', photo: '/avatars/tyler_shultz.jpg', importance: 3 },
+      { name: 'John Carreyrou', short: 'John Carreyrou', initials: 'JC', role: 'Investigative Reporter', org: 'Wall Street Journal', photo: '/avatars/john_carreyrou.jpg', importance: 4 },
+      { name: 'Steve Burd', short: 'Steve Burd', initials: 'SB', role: 'Safeway CEO', org: 'Retail Partner', photo: '/avatars/steve_burd.jpg', importance: 5 },
+      { name: 'Dick M Kovacevich', short: 'Dick Kovacevich', initials: 'DK', role: 'Board Member • Former Wells Fargo CEO', org: 'Theranos Board', photo: '/avatars/dick_kovacevich.jpg', importance: 6 },
+      { name: 'Gary Roughead', short: 'Adm. Gary Roughead', initials: 'GR', role: 'Board Member • Ret. US Navy Admiral', org: 'Theranos Board', photo: '/avatars/gary_roughead.jpg', importance: 7 },
+      { name: 'James Mattis', short: 'Gen. James Mattis', initials: 'JM', role: 'Board Member • Gen. USMC', org: 'Theranos Board', photo: '/avatars/james_mattis.jpg', importance: 8 },
+      { name: 'David Boies', short: 'David Boies', initials: 'DB', role: 'Special Counsel & Board Member', org: 'Boies Schiller', photo: '/avatars/david_boies.jpg', importance: 9 },
+      { name: 'George Shultz', short: 'George Shultz', initials: 'GS', role: 'Board Member • Former SecState', org: 'Theranos Board', photo: '/avatars/george_shultz.jpg', importance: 10 },
+      { name: 'William J. Perry', short: 'William J. Perry', initials: 'WP', role: 'Board Member • Former SecDefense', org: 'Theranos Board', photo: '/avatars/william_perry.jpg', importance: 11 },
+      { name: 'Henry Kissinger', short: 'Henry Kissinger', initials: 'HK', role: 'Board Member • Former SecState', org: 'Theranos Board', photo: '/avatars/henry_kissinger.jpg', importance: 12 },
+      { name: 'Sam Nunn', short: 'Sam Nunn', initials: 'SN', role: 'Board Member • Former US Senator', org: 'Theranos Board', photo: '/avatars/sam_nunn.jpg', importance: 13 },
+      { name: 'William Foege', short: 'Dr. William Foege', initials: 'WF', role: 'Board Member • Former CDC Director', org: 'Theranos Board', photo: '/avatars/william_foege.jpg', importance: 14 },
+      { name: 'Channing Robertson', short: 'Dr. Channing Robertson', initials: 'CR', role: 'Board Member • Stanford ChE Prof', org: 'Theranos Board', photo: '/avatars/channing_robertson.png', importance: 15 },
+      { name: 'Dr. Kingshuk Das', short: 'Dr. Kingshuk Das', initials: 'KD', role: 'CLIA Lab Director', org: 'Normandy Lab', gradient: 'from-teal-700 to-slate-900', importance: 16 },
+      { name: 'Danise Yam', short: 'Danise Yam', initials: 'DY', role: 'Corporate Controller', org: 'Theranos Finance', gradient: 'from-indigo-700 to-slate-900', importance: 17 },
+      { name: 'Daniel Edlin', short: 'Daniel Edlin', initials: 'DE', role: 'Project Manager • CEO Office', org: 'CEO Office', gradient: 'from-sky-700 to-slate-900', importance: 18 },
+      { name: 'Daniel Young', short: 'Daniel Young', initials: 'DY', role: 'VP • Assay Systems & R&D', org: 'Assay Systems', gradient: 'from-violet-700 to-slate-900', importance: 19 },
+      { name: 'Sandhya Kaippa', short: 'Sandhya Kaippa', initials: 'SK', role: 'Clinical Lab Scientist', org: 'Normandy Lab', gradient: 'from-fuchsia-700 to-slate-900', importance: 20 },
+      { name: 'Heather King', short: 'Heather King', initials: 'HK', role: 'General Counsel', org: 'Theranos Legal', gradient: 'from-amber-700 to-slate-900', importance: 21 },
+      { name: 'Dr. Donald Tschirhart', short: 'Dr. Donald Tschirhart', initials: 'DT', role: 'Interim Lab Director', org: 'Normandy Lab', gradient: 'from-orange-700 to-slate-900', importance: 22 }
     ];
 
-    let activeAccount = null;
+    let selectedActors = [];
 
-    function renderAvatar(acc, sizeClass = 'w-12 h-12', isSel = false) {
-      const ring = isSel ? 'ring-2 ring-slate-900 ring-offset-2 scale-105 shadow-md' : 'ring-1 ring-slate-200/90 shadow-xs hover:ring-2 hover:ring-slate-400';
+    function renderAvatarCircle(acc, sizeClass = 'w-10 h-10 min-w-[40px] max-w-[40px] min-h-[40px] max-h-[40px]') {
       if (acc.photo) {
         return `
-          <div class="${sizeClass} rounded-full overflow-hidden transition-all ${ring} bg-slate-100 flex-shrink-0">
+          <div class="${sizeClass} rounded-full overflow-hidden ring-1 ring-slate-200 bg-slate-100 flex-shrink-0">
             <img src="${acc.photo}" alt="${acc.name}" class="w-full h-full object-cover object-center select-none" />
           </div>
         `;
       }
       return `
-        <div class="${sizeClass} rounded-full bg-gradient-to-br ${acc.gradient || 'from-slate-700 to-slate-900'} text-white font-semibold mono flex items-center justify-center transition-all ${ring} text-xs flex-shrink-0">
+        <div class="${sizeClass} rounded-full bg-gradient-to-br ${acc.gradient || 'from-slate-700 to-slate-900'} text-white font-semibold mono flex items-center justify-center ring-1 ring-slate-200 text-xs flex-shrink-0">
           ${acc.initials}
         </div>
       `;
-    }
-
-    function renderAvatarDock() {
-      const strip = document.getElementById('avatarDockStrip');
-      const allBtn = `
-        <button onclick="selectAccount(null)" class="flex flex-col items-center justify-center min-w-[68px] group cursor-pointer">
-          <div class="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 mb-1.5 ${activeAccount === null ? 'bg-slate-900 text-white ring-2 ring-slate-900 ring-offset-2 shadow-md scale-105' : 'glass-card border border-white/90 text-slate-700 hover:border-slate-400 hover:bg-white'}">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-          </div>
-          <span class="text-xs truncate max-w-[68px] text-center ${activeAccount === null ? 'font-semibold text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}">All</span>
-        </button>
-      `;
-
-      const items = CUSTODIAN_ACCOUNTS.map(acc => {
-        const isSel = activeAccount === acc.name;
-        return `
-          <button onclick="selectAccount('${acc.name}')" class="flex flex-col items-center justify-center min-w-[72px] max-w-[80px] group cursor-pointer transition-transform hover:-translate-y-0.5">
-            <div class="mb-1.5">${renderAvatar(acc, 'w-12 h-12', isSel)}</div>
-            <span class="text-xs truncate w-full text-center ${isSel ? 'font-semibold text-slate-900' : 'text-slate-700 group-hover:text-slate-900'}">${acc.short}</span>
-            <span class="text-[10px] mono text-slate-400 truncate w-full text-center leading-none mt-0.5">${acc.role}</span>
-          </button>
-        `;
-      }).join('');
-
-      strip.innerHTML = allBtn + items;
-
-      const triggerAvatarArea = document.getElementById('triggerAvatarArea');
-      const triggerName = document.getElementById('triggerAccountName');
-      const chip = document.getElementById('activeFilterStatusChip');
-      const chipLabel = document.getElementById('activeFilterLabel');
-
-      if (!activeAccount) {
-        triggerAvatarArea.innerHTML = `<span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] mr-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>`;
-        triggerName.innerText = 'All People';
-        chip.classList.add('hidden');
-        chip.classList.remove('flex');
-      } else {
-        const acc = CUSTODIAN_ACCOUNTS.find(a => a.name === activeAccount) || CUSTODIAN_ACCOUNTS[0];
-        triggerAvatarArea.innerHTML = `<div class="mr-1">${renderAvatar(acc, 'w-5 h-5', false)}</div>`;
-        triggerName.innerText = acc.short;
-        chip.classList.remove('hidden');
-        chip.classList.add('flex');
-        chipLabel.innerText = acc.name;
-      }
-    }
-
-    function renderAccountMenuList(q = '') {
-      const listEl = document.getElementById('accountMenuList');
-      const query = q.trim().toLowerCase();
-      const filtered = CUSTODIAN_ACCOUNTS.filter(a =>
-        !query || a.name.toLowerCase().includes(query) || a.role.toLowerCase().includes(query)
-      );
-      const allItem = `
-        <button onclick="selectAccount(null); toggleAccountMenu(false);"
-          class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${activeAccount === null ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'}">
-          <div class="flex items-center gap-2.5">
-            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${activeAccount === null ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}">All</span>
-            <span class="text-xs font-semibold">All People</span>
-          </div>
-          ${activeAccount === null ? '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>' : ''}
-        </button>
-      `;
-
-      listEl.innerHTML = allItem + filtered.map(acc => {
-        const isSel = activeAccount === acc.name;
-        return `
-          <button onclick="selectAccount('${acc.name}'); toggleAccountMenu(false);"
-            class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${isSel ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'}">
-            <div class="flex items-center gap-2.5 min-w-0 pr-2">
-              ${renderAvatar(acc, 'w-7 h-7', isSel)}
-              <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${acc.name}</div>
-                <div class="text-[10px] truncate ${isSel ? 'text-slate-300' : 'text-slate-500'}">${acc.role}</div>
-              </div>
-            </div>
-            ${isSel ? '<svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>' : ''}
-          </button>
-        `;
-      }).join('');
     }
 
     function toggleAccountMenu(force) {
@@ -553,17 +478,91 @@
       }
     }
 
-    function selectAccount(name) {
-      activeAccount = activeAccount === name ? null : name;
-      renderAvatarDock();
+    function toggleActor(name) {
+      if (selectedActors.includes(name)) {
+        selectedActors = selectedActors.filter(a => a !== name);
+      } else {
+        selectedActors.push(name);
+      }
+      updateFilters();
+      renderAccountMenuList();
+    }
+
+    function clearSelectedActors() {
+      selectedActors = [];
+      updateFilters();
+      renderAccountMenuList();
+    }
+
+    function updateFilters() {
+      const triggerAvatarArea = document.getElementById('triggerAvatarArea');
+      const triggerName = document.getElementById('triggerAccountName');
+      const activeCountLabel = document.getElementById('activeCountLabel');
+      const activePillsContainer = document.getElementById('activePillsContainer');
+      const activePillsList = document.getElementById('activePillsList');
+
+      activeCountLabel.innerText = `${selectedActors.length} active`;
+
+      if (selectedActors.length === 0) {
+        triggerAvatarArea.innerHTML = `<span class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">👥</span>`;
+        triggerName.innerText = 'Filter People';
+        activePillsContainer.classList.add('hidden');
+        activePillsContainer.classList.remove('flex');
+      } else {
+        triggerAvatarArea.innerHTML = selectedActors.slice(0, 3).map(name => {
+          const acc = CUSTODIAN_ACCOUNTS.find(a => a.name === name) || { name, initials: name.slice(0,2).toUpperCase() };
+          return renderAvatarCircle(acc, 'w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px]');
+        }).join('');
+        triggerName.innerText = selectedActors.length === 1 ? selectedActors[0] : `${selectedActors.length} Selected`;
+
+        activePillsContainer.classList.remove('hidden');
+        activePillsContainer.classList.add('flex');
+        activePillsList.innerHTML = selectedActors.map(name => `
+          <span class="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-2xs">
+            <span>${name}</span>
+            <button onclick="toggleActor('${name}')" class="hover:text-rose-300">✕</button>
+          </span>
+        `).join('');
+      }
+
+      // Filter cards
       document.querySelectorAll('.evidence-card').forEach(card => {
-        if (!activeAccount) {
+        if (selectedActors.length === 0) {
           card.style.display = '';
         } else {
           const actors = (card.getAttribute('data-actors') || '').split(',');
-          card.style.display = actors.includes(activeAccount) ? '' : 'none';
+          const match = selectedActors.some(sel => actors.includes(sel));
+          card.style.display = match ? '' : 'none';
         }
       });
+    }
+
+    function renderAccountMenuList(q = '') {
+      const listEl = document.getElementById('accountMenuList');
+      const query = q.trim().toLowerCase();
+      const filtered = CUSTODIAN_ACCOUNTS.filter(a =>
+        !query || a.name.toLowerCase().includes(query) || a.role.toLowerCase().includes(query) || a.org.toLowerCase().includes(query)
+      );
+
+      listEl.innerHTML = filtered.map(acc => {
+        const isSel = selectedActors.includes(acc.name);
+        return `
+          <button onclick="toggleActor('${acc.name}')"
+            class="w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer ${isSel ? 'bg-slate-900 text-white shadow-sm' : 'hover:bg-white/90 text-slate-800'}">
+            <div class="flex items-center gap-3 min-w-0 pr-2">
+              ${renderAvatarCircle(acc, 'w-10 h-10 min-w-[40px] max-w-[40px] min-h-[40px] max-h-[40px]')}
+              <div class="min-w-0">
+                <div class="text-sm font-semibold truncate leading-tight">${acc.name}</div>
+                <div class="text-xs truncate ${isSel ? 'text-slate-300' : 'text-slate-500'}">${acc.role}</div>
+                <div class="text-[10px] mono ${isSel ? 'text-slate-400' : 'text-slate-400'}">${acc.org}</div>
+              </div>
+            </div>
+            <div class="w-5 h-5 rounded-md flex items-center justify-center border transition-all ${isSel ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-300 bg-white'}">
+              ${isSel ? '<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
     }
 
     function handleSearch(val) {
@@ -578,8 +577,22 @@
       document.getElementById('drawerHeaderTitle').innerText = 'FORENSIC INSPECTOR';
       document.getElementById('drawerExhibit').innerText = exhibit;
       document.getElementById('drawerPage').innerText = 'Page ' + page;
-      document.getElementById('drawerSource').innerText = sender + ' → ' + recipient;
       
+      const people = [sender, ...recipient.split(',').map(s=>s.trim())].filter(Boolean);
+      const profilesContainer = document.getElementById('drawerProfilesContainer');
+      profilesContainer.innerHTML = people.map(p => {
+        const acc = CUSTODIAN_ACCOUNTS.find(a => a.name === p) || { name: p, role: 'Trial Custodian', org: 'Theranos Admitted Exhibit', initials: p.slice(0,2).toUpperCase() };
+        return `
+          <div class="flex items-center gap-3 p-2 rounded-xl bg-white/60 border border-slate-200">
+            ${renderAvatarCircle(acc, 'w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px]')}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-900">${acc.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${acc.role}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
       const container = document.getElementById('drawerTranscriptContainer');
       container.innerHTML = `
         <div class="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200">
@@ -600,8 +613,22 @@
       document.getElementById('drawerHeaderTitle').innerText = 'HOLMES ↔ BALWANI CHAT';
       document.getElementById('drawerExhibit').innerText = exhibit;
       document.getElementById('drawerPage').innerText = 'Page ' + page + ' (' + count + ' messages)';
-      document.getElementById('drawerSource').innerText = 'Cellebrite iMessage Extraction';
       
+      const people = ['Elizabeth Holmes', 'Sunny Balwani'];
+      const profilesContainer = document.getElementById('drawerProfilesContainer');
+      profilesContainer.innerHTML = people.map(p => {
+        const acc = CUSTODIAN_ACCOUNTS.find(a => a.name === p);
+        return `
+          <div class="flex items-center gap-3 p-2 rounded-xl bg-white/60 border border-slate-200">
+            ${renderAvatarCircle(acc, 'w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px]')}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-900">${acc.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${acc.role}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
       const container = document.getElementById('drawerTranscriptContainer');
       container.innerHTML = `
         <div class="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200 mb-2">
@@ -621,24 +648,6 @@
               Meant to be that you're there apparently .. What happened
             </div>
           </div>
-          <div class="flex flex-col items-start max-w-[90%]">
-            <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 11:14:10 PM</span>
-            <div class="bubble-sunny p-3 text-xs text-slate-800 shadow-sm">
-              Between Tina and Max we have a mess.
-            </div>
-          </div>
-          <div class="flex flex-col items-end max-w-[90%] ml-auto">
-            <span class="text-[10px] mono text-slate-400 mb-1">Elizabeth Holmes • 11:33:23 PM</span>
-            <div class="bubble-elizabeth p-3 text-xs text-slate-900 shadow-sm">
-              I could not agree more.
-            </div>
-          </div>
-          <div class="flex flex-col items-start max-w-[90%]">
-            <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 11:34:24 PM</span>
-            <div class="bubble-sunny p-3 text-xs text-slate-800 shadow-sm">
-              We built software to remove human error and human judgment. All day I saw these people use their judgments to work around our processes.
-            </div>
-          </div>
         </div>
       `;
 
@@ -650,8 +659,7 @@
       document.getElementById('inspectorDrawer').classList.add('translate-x-full');
     }
 
-    // Initialize on load
-    renderAvatarDock();
+    updateFilters();
   </script>
 
 </body>

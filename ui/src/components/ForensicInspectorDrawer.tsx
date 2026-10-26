@@ -1,6 +1,7 @@
 import React from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
-import { X, ExternalLink, ShieldCheck, FileText, CornerDownRight } from 'lucide-react';
+import { X, ExternalLink, ShieldCheck, ArrowRight } from 'lucide-react';
+import { ActorAvatar, getActorProfile } from './ActorAvatar';
 
 interface SelectedInspectorData {
   exhibit: string;
@@ -29,37 +30,45 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   const blobUrl = `${blobBaseUrl}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
 
+  // Split recipients list without truncation
+  const recipients = data.to
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const senderProfile = getActorProfile(data.from);
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/20 backdrop-blur-xs transition-opacity"
+        className="absolute inset-0 bg-slate-900/25 backdrop-blur-2xs transition-opacity"
       />
 
       <aside className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-6 sm:p-8 flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-200">
         <div>
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-6">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-900 shadow-xs"></span>
+              <span className="w-2.5 h-2.5 rounded-full bg-slate-900 shadow-2xs"></span>
               <h3 className="font-semibold text-slate-900 text-sm mono">
                 FORENSIC EVIDENCE INSPECTOR
               </h3>
             </div>
             <button
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors"
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Exhibit Metadata Grid */}
-          <div className="glass-card rounded-2xl p-5 mb-6 space-y-2.5 text-xs mono border border-white/90">
+          <div className="glass-card rounded-2xl p-5 mb-5 space-y-3 text-xs mono border border-white/90">
             <div className="flex justify-between items-center text-slate-500">
               <span>EXHIBIT ID:</span>
-              <span className="font-semibold text-slate-900 bg-slate-100/80 px-2 py-0.5 rounded">
+              <span className="font-semibold text-slate-900 bg-slate-100/90 px-2.5 py-0.5 rounded-md border border-slate-200">
                 {data.exhibit}
               </span>
             </div>
@@ -67,16 +76,64 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               <span>PAGE REFERENCE:</span>
               <span className="font-semibold text-slate-900">Page {data.page}</span>
             </div>
-            <div className="flex justify-between items-center text-slate-500">
-              <span>ACTORS:</span>
-              <span className="font-semibold text-slate-900 text-right truncate max-w-[280px]">
-                {data.from} → {data.to}
-              </span>
-            </div>
             {data.timestamp && (
               <div className="flex justify-between items-center text-slate-500">
                 <span>TIMESTAMP:</span>
                 <span className="text-slate-700">{data.timestamp}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Full Expanded Profile Cards for Involved People (No Truncation) */}
+          <div className="glass-card rounded-2xl p-5 mb-5 space-y-3 border border-white/90">
+            <div className="text-[10px] mono text-slate-400 uppercase tracking-wider font-semibold">
+              INVOLVED CUSTODIANS & WITNESSES
+            </div>
+
+            {/* Sender / Primary Author Card */}
+            <div className="space-y-1">
+              <span className="text-[10px] mono text-slate-400">FROM / PRIMARY:</span>
+              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/70 border border-slate-200/70 shadow-2xs">
+                <ActorAvatar name={data.from} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-900 leading-tight">
+                    {data.from}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate leading-snug">
+                    {senderProfile.role}
+                  </div>
+                  <div className="text-[10px] mono text-slate-400 leading-none mt-0.5">
+                    {senderProfile.organization}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recipients Profile Cards (Expanded, No Truncation) */}
+            {recipients.length > 0 && recipients[0] !== 'All' && (
+              <div className="space-y-1 pt-1">
+                <span className="text-[10px] mono text-slate-400">TO / PARTICIPANTS:</span>
+                <div className="space-y-1.5">
+                  {recipients.map((rec) => {
+                    const prof = getActorProfile(rec);
+                    return (
+                      <div
+                        key={rec}
+                        className="flex items-center gap-3 p-2 rounded-xl bg-white/50 border border-slate-200/60 shadow-2xs"
+                      >
+                        <ActorAvatar name={rec} size="xs" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-slate-900 leading-tight">
+                            {rec}
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate leading-snug">
+                            {prof.role}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -110,7 +167,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                         {msg.from} • {msg.display_time.split('•')[1] || msg.display_time}
                       </span>
                       <div
-                        className={`p-3 text-xs rounded-xl shadow-xs leading-relaxed ${
+                        className={`p-3 text-xs rounded-xl shadow-2xs leading-relaxed ${
                           isSunny ? 'bubble-sunny text-slate-800' : 'bubble-elizabeth text-slate-900'
                         }`}
                       >

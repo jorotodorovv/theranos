@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { RawEvidenceItem, TimelineCard, DeckFilterOptions, ActorAccountSummary } from '../types';
+import { getActorProfile } from '../components/ActorAvatar';
 
 const PRIORITY_KEYWORDS = [
   'disaster', 'fucking', 'fuck', 'dilut', 'siemens', 'advia', 'normandy',
@@ -16,6 +17,7 @@ export function groupTimelineEvents(
     searchQuery = '',
     selectedYear = null,
     selectedActor = null,
+    selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
     inactivityThresholdHours = 4,
@@ -23,17 +25,25 @@ export function groupTimelineEvents(
 
   const thresholdMs = inactivityThresholdHours * 60 * 60 * 1000;
 
+  // Active actors set: either multi-select list or single selection
+  const activeActors = new Set<string>();
+  if (selectedActors && selectedActors.length > 0) {
+    selectedActors.forEach((a) => activeActors.add(a.toLowerCase()));
+  } else if (selectedActor) {
+    activeActors.add(selectedActor.toLowerCase());
+  }
+
   const query = searchQuery.trim().toLowerCase();
   const filtered = rawItems.filter((item) => {
     if (selectedTrack !== 'all' && item.track !== selectedTrack) return false;
     if (selectedYear && !item.timestamp_utc.startsWith(String(selectedYear))) return false;
     if (selectedTag && !item.tags.includes(selectedTag)) return false;
 
-    if (selectedActor) {
-      const matchActor =
-        item.actors.from.toLowerCase() === selectedActor.toLowerCase() ||
-        item.actors.to.some((t) => t.toLowerCase() === selectedActor.toLowerCase());
-      if (!matchActor) return false;
+    if (activeActors.size > 0) {
+      const fromLower = item.actors.from.toLowerCase();
+      const matchFrom = activeActors.has(fromLower);
+      const matchTo = item.actors.to.some((t) => activeActors.has(t.toLowerCase()));
+      if (!matchFrom && !matchTo) return false;
     }
 
     if (query) {
@@ -207,18 +217,24 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     return counts;
   }, [rawItems]);
 
-  // Rich actor profiles & counts for the Account Switcher and Avatar Dock
+  // Rich actor profiles sorted by:
+  // 1. Availability of real image (hasPhoto)
+  // 2. Importance hierarchy (Holmes -> Balwani -> Shultz -> Carreyrou -> Burd -> Board -> Execs)
+  // 3. Total record count
   const actorProfiles = useMemo<ActorAccountSummary[]>(() => {
     const map = new Map<string, ActorAccountSummary>();
 
     const ensure = (name: string): ActorAccountSummary => {
       let entry = map.get(name);
       if (!entry) {
+        const meta = getActorProfile(name);
         entry = {
           name,
           totalCount: 0,
           sentCount: 0,
           receivedCount: 0,
+          hasPhoto: !!meta.photo,
+          importance: meta.importance,
           tracks: {
             public_representation: 0,
             regulatory: 0,
@@ -234,13 +250,13 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
       const sender = ensure(item.actors.from);
       sender.sentCount++;
 
-      const uniqueParticipants = new Set<string>([item.actors.from, ...item.actors.to]);
       for (const to of item.actors.to) {
         if (to !== item.actors.from) {
           ensure(to).receivedCount++;
         }
       }
 
+      const uniqueParticipants = new Set<string>([item.actors.from, ...item.actors.to]);
       for (const actor of uniqueParticipants) {
         const entry = ensure(actor);
         entry.totalCount++;
@@ -249,8 +265,21 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     }
 
     return Array.from(map.values())
-      .filter((a) => a.totalCount >= 3)
-      .sort((a, b) => b.totalCount - a.totalCount);
+      .filter((a) => a.totalCount >= 2)
+      .sort((a, b) => {
+        // Priority 1: Has photo first
+        const aPhoto = a.hasPhoto ? 1 : 0;
+        const bPhoto = b.hasPhoto ? 1 : 0;
+        if (aPhoto !== bPhoto) return bPhoto - aPhoto;
+
+        // Priority 2: Importance index
+        const aImp = a.importance || 99;
+        const bImp = b.importance || 99;
+        if (aImp !== bImp) return aImp - bImp;
+
+        // Priority 3: Total record frequency
+        return b.totalCount - a.totalCount;
+      });
   }, [rawItems]);
 
   const actorsList = useMemo(() => actorProfiles.map((a) => a.name), [actorProfiles]);

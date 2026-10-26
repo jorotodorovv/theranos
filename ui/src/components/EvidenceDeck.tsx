@@ -6,16 +6,16 @@ interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  selectedActor?: string | null;
-  onSelectActor?: (actor: string | null) => void;
+  selectedActors?: string[];
+  onToggleActor?: (actor: string) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
   selectedTrack,
-  selectedActor,
-  onSelectActor,
+  selectedActors = [],
+  onToggleActor,
 }) => {
   const publicCards = useMemo(
     () => cards.filter((c) => c.track === 'public_representation'),
@@ -57,8 +57,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 key={card.id}
                 card={card}
                 onSelect={onSelectCard}
-                selectedActor={selectedActor}
-                onSelectActor={onSelectActor}
+                selectedActors={selectedActors}
+                onToggleActor={onToggleActor}
               />
             ))
           )}
@@ -90,8 +90,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 key={card.id}
                 card={card}
                 onSelect={onSelectCard}
-                selectedActor={selectedActor}
-                onSelectActor={onSelectActor}
+                selectedActors={selectedActors}
+                onToggleActor={onToggleActor}
               />
             ))
           )}
@@ -123,8 +123,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 key={card.id}
                 card={card}
                 onSelect={onSelectCard}
-                selectedActor={selectedActor}
-                onSelectActor={onSelectActor}
+                selectedActors={selectedActors}
+                onToggleActor={onToggleActor}
               />
             ))
           )}

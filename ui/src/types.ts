@@ -54,6 +54,8 @@ export interface ActorAccountSummary {
   totalCount: number;
   sentCount: number;
   receivedCount: number;
+  hasPhoto?: boolean;
+  importance?: number;
   tracks: {
     public_representation: number;
     regulatory: number;
@@ -64,7 +66,8 @@ export interface ActorAccountSummary {
 export interface DeckFilterOptions {
   searchQuery?: string;
   selectedYear?: number | null;
-  selectedActor?: string | null;
+  selectedActor?: string | null; // Backward compatibility
+  selectedActors?: string[]; // Multiple selection
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedTag?: string | null;
   inactivityThresholdHours?: number;

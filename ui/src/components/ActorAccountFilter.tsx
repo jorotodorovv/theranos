@@ -3,274 +3,291 @@ import type { ActorAccountSummary } from '../types';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { Users, Search, Check, ChevronDown, X } from 'lucide-react';
 
-interface ActorAccountFilterProps {
+interface ActorAccountSwitcherTriggerProps {
   actors: ActorAccountSummary[];
-  selectedActor: string | null;
-  onSelectActor: (actor: string | null) => void;
+  selectedActors: string[];
+  onToggleActor: (actor: string) => void;
+  onClearActors: () => void;
   totalRecords: number;
 }
 
 /**
- * Modern, clean horizontal avatar profile filter strip.
- * Features real portrait photos, clean typography, and zero data clutter.
+ * Large, modern account switcher dropdown for the top navigation bar.
+ * - Ordered by photo availability & importance hierarchy
+ * - Multi-selection support with clear checkboxes & active pills
+ * - Larger options with high-res avatars, full names, roles, and organizations
  */
-export const ActorProfileDock: React.FC<ActorAccountFilterProps> = ({
+export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerProps> = ({
   actors,
-  selectedActor,
-  onSelectActor,
+  selectedActors,
+  onToggleActor,
+  onClearActors,
+  totalRecords,
 }) => {
-  if (!actors.length) return null;
-
-  return (
-    <section className="glass-panel rounded-2xl p-4 sm:p-5 mb-6 border border-white/80 shadow-xs">
-      {/* Header Row: Minimal title & optional active filter dismiss pill */}
-      <div className="flex items-center justify-between mb-3.5 px-0.5">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-slate-900"></span>
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-800 mono">
-            Filter by Person
-          </span>
-          <span className="text-xs text-slate-400 hidden sm:inline">•</span>
-          <span className="text-xs text-slate-500 hidden sm:inline">
-            Select an account to view their trial exhibits
-          </span>
-        </div>
-
-        {selectedActor && (
-          <button
-            type="button"
-            onClick={() => onSelectActor(null)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors cursor-pointer shadow-xs"
-          >
-            <span>{selectedActor}</span>
-            <X className="w-3 h-3 text-slate-300 hover:text-white" />
-          </button>
-        )}
-      </div>
-
-      {/* Horizontal Avatar Circles Carousel */}
-      <div className="flex items-center gap-3 overflow-x-auto pb-2 pt-1 px-1 no-scrollbar">
-        {/* "All" Master Circle */}
-        <button
-          type="button"
-          onClick={() => onSelectActor(null)}
-          className="flex flex-col items-center justify-center min-w-[68px] group cursor-pointer"
-        >
-          <div
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 mb-1.5 ${
-              selectedActor === null
-                ? 'bg-slate-900 text-white ring-2 ring-slate-900 ring-offset-2 shadow-md scale-105'
-                : 'glass-card border border-white/90 text-slate-700 hover:border-slate-400/80 hover:bg-white'
-            }`}
-          >
-            <Users className="w-5 h-5" />
-          </div>
-          <span
-            className={`text-xs truncate max-w-[68px] text-center transition-colors ${
-              selectedActor === null ? 'font-semibold text-slate-900' : 'text-slate-600 group-hover:text-slate-900'
-            }`}
-          >
-            All
-          </span>
-        </button>
-
-        {/* Profile Avatar Circles */}
-        {actors.map((actor) => {
-          const profile = getActorProfile(actor.name);
-          const isSelected = selectedActor === actor.name;
-
-          return (
-            <button
-              key={actor.name}
-              type="button"
-              onClick={() => onSelectActor(isSelected ? null : actor.name)}
-              className="flex flex-col items-center justify-center min-w-[72px] max-w-[80px] group cursor-pointer transition-transform hover:-translate-y-0.5"
-              title={`${actor.name} • ${profile.role}`}
-            >
-              <div className="mb-1.5">
-                <ActorAvatar
-                  name={actor.name}
-                  size="lg"
-                  active={isSelected}
-                />
-              </div>
-              <span
-                className={`text-xs truncate w-full text-center transition-colors ${
-                  isSelected ? 'font-semibold text-slate-900' : 'text-slate-700 group-hover:text-slate-900'
-                }`}
-              >
-                {profile.shortName}
-              </span>
-              <span className="text-[10px] mono text-slate-400 truncate w-full text-center leading-none mt-0.5">
-                {profile.role.split('•')[0].trim()}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-};
-
-/**
- * Sleek, modern account switcher dropdown for the top navigation bar.
- */
-export const ActorAccountSwitcherTrigger: React.FC<{
-  actors: ActorAccountSummary[];
-  selectedActor: string | null;
-  onSelectActor: (actor: string | null) => void;
-}> = ({ actors, selectedActor, onSelectActor }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const selectedProfile = selectedActor ? getActorProfile(selectedActor) : null;
-
+  // Close on outside click or Escape
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     if (open) {
       document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('keydown', handleKey);
       setTimeout(() => inputRef.current?.focus(), 40);
     }
-    return () => document.removeEventListener('mousedown', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, [open]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return actors;
-    return actors.filter(
-      (a) =>
+    return actors.filter((a) => {
+      const prof = getActorProfile(a.name);
+      return (
         a.name.toLowerCase().includes(q) ||
-        getActorProfile(a.name).role.toLowerCase().includes(q)
-    );
+        prof.shortName.toLowerCase().includes(q) ||
+        prof.role.toLowerCase().includes(q) ||
+        prof.organization.toLowerCase().includes(q)
+      );
+    });
   }, [actors, search]);
+
+  const isMultiActive = selectedActors.length > 0;
 
   return (
     <div ref={popoverRef} className="relative">
-      {/* Navbar Account Selector Pill */}
+      {/* Navbar Trigger Button */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full transition-all border shadow-xs cursor-pointer ${
-          selectedActor
-            ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+        className={`flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-full transition-all border shadow-2xs cursor-pointer select-none ${
+          isMultiActive
+            ? 'bg-slate-900 text-white border-slate-900 shadow-sm ring-2 ring-slate-900/15'
             : 'glass-card text-slate-800 border-white/90 hover:bg-white hover:border-slate-300'
         }`}
       >
-        {selectedActor ? (
-          <ActorAvatar name={selectedActor} size="xs" active={false} />
+        {isMultiActive ? (
+          <div className="flex items-center -space-x-1.5">
+            {selectedActors.slice(0, 3).map((name) => (
+              <ActorAvatar key={name} name={name} size="xs" active={false} />
+            ))}
+            {selectedActors.length > 3 && (
+              <span className="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-900 text-[10px] text-white flex items-center justify-center font-bold">
+                +{selectedActors.length - 3}
+              </span>
+            )}
+          </div>
         ) : (
-          <span className="w-5 h-5 rounded-full bg-slate-200/90 text-slate-700 flex items-center justify-center text-[10px]">
-            <Users className="w-3 h-3" />
+          <span className="w-6 h-6 rounded-full bg-slate-200/90 text-slate-700 flex items-center justify-center text-xs">
+            <Users className="w-3.5 h-3.5" />
           </span>
         )}
 
-        <span className="text-xs font-semibold truncate max-w-[130px]">
-          {selectedActor ? selectedProfile?.shortName : 'All People'}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-semibold tracking-tight">
+            {!isMultiActive
+              ? 'Filter People'
+              : selectedActors.length === 1
+              ? getActorProfile(selectedActors[0]).shortName
+              : `${selectedActors.length} People Selected`}
+          </span>
+          {isMultiActive && (
+            <span className="text-[10px] mono px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 font-semibold">
+              {selectedActors.length}
+            </span>
+          )}
+        </div>
 
-        {selectedActor ? (
+        {isMultiActive ? (
           <span
             onClick={(e) => {
               e.stopPropagation();
-              onSelectActor(null);
+              onClearActors();
             }}
-            className="p-0.5 rounded-full hover:bg-white/20 text-slate-300 hover:text-white transition-colors"
+            title="Clear all person filters"
+            className="p-0.5 rounded-full hover:bg-white/20 text-slate-300 hover:text-white transition-colors ml-0.5"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
           </span>
         ) : (
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+            className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
               open ? 'rotate-180' : ''
             }`}
           />
         )}
       </button>
 
-      {/* Popover Dropdown Menu */}
+      {/* Large Modern Popover Dropdown Menu */}
       {open && (
-        <div className="absolute right-0 mt-2 w-72 rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          <div className="p-3 bg-white/70 border-b border-slate-200/70">
+        <div className="absolute right-0 mt-2.5 w-[380px] max-w-[90vw] rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          {/* Header */}
+          <div className="p-3.5 bg-white/70 border-b border-slate-200/70">
+            <div className="flex items-center justify-between mb-2.5">
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 tracking-tight">
+                  Custodian Accounts
+                </h4>
+                <p className="text-[10px] mono text-slate-500">
+                  Select one or more people to isolate their exhibits & chats
+                </p>
+              </div>
+              {isMultiActive && (
+                <button
+                  type="button"
+                  onClick={onClearActors}
+                  className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100/80 transition-colors cursor-pointer"
+                >
+                  Clear ({selectedActors.length})
+                </button>
+              )}
+            </div>
+
+            {/* Search Input */}
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 ref={inputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search person or role..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white border border-slate-200/90 placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                placeholder="Search by name, role, or institution..."
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-200 placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5 bg-white/50">
-            {/* All People Option */}
-            <button
-              type="button"
-              onClick={() => {
-                onSelectActor(null);
-                setOpen(false);
-              }}
-              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                selectedActor === null
-                  ? 'bg-slate-900 text-white'
-                  : 'hover:bg-white/90 text-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs ${
-                    selectedActor === null ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <Users className="w-3.5 h-3.5" />
-                </span>
-                <span className="text-xs font-semibold">All People</span>
-              </div>
-              {selectedActor === null && <Check className="w-4 h-4 text-emerald-400" />}
-            </button>
+          {/* Account Options List (Larger Options) */}
+          <div className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white/50">
+            {/* "All People" Option */}
+            {!search && (
+              <button
+                type="button"
+                onClick={onClearActors}
+                className={`w-full flex items-center justify-between p-3 rounded-xl text-left transition-all cursor-pointer ${
+                  !isMultiActive
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'hover:bg-white/90 text-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold ${
+                      !isMultiActive
+                        ? 'bg-slate-800 text-white ring-1 ring-white/20'
+                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                    }`}
+                  >
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold">All People</div>
+                    <div
+                      className={`text-[11px] ${
+                        !isMultiActive ? 'text-slate-300' : 'text-slate-500'
+                      }`}
+                    >
+                      Entire trial evidence stream ({totalRecords} records)
+                    </div>
+                  </div>
+                </div>
+                {!isMultiActive && <Check className="w-5 h-5 text-emerald-400" />}
+              </button>
+            )}
 
-            {/* Individual Actors */}
+            {/* Individual People Options (Larger, High-Res Avatars, Roles, Checkboxes) */}
             {filtered.map((actor) => {
               const prof = getActorProfile(actor.name);
-              const isSel = selectedActor === actor.name;
+              const isSelected = selectedActors.includes(actor.name);
 
               return (
                 <button
                   key={actor.name}
                   type="button"
-                  onClick={() => {
-                    onSelectActor(isSel ? null : actor.name);
-                    setOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                    isSel ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'
+                  onClick={() => onToggleActor(actor.name)}
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer group ${
+                    isSelected
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'hover:bg-white/90 text-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                    <ActorAvatar name={actor.name} size="sm" active={false} />
+                  <div className="flex items-center gap-3 min-w-0 pr-2">
+                    {/* Larger Circle Avatar */}
+                    <ActorAvatar name={actor.name} size="md" active={isSelected} />
+
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{actor.name}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold truncate leading-tight">
+                          {prof.shortName}
+                        </span>
+                        {prof.photo && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isSelected ? 'bg-emerald-400' : 'bg-emerald-500'
+                            }`}
+                            title="Verified portrait available"
+                          />
+                        )}
+                      </div>
                       <div
-                        className={`text-[10px] truncate ${
-                          isSel ? 'text-slate-300' : 'text-slate-500'
+                        className={`text-xs truncate leading-snug ${
+                          isSelected ? 'text-slate-300' : 'text-slate-500'
                         }`}
                       >
                         {prof.role}
                       </div>
+                      <div
+                        className={`text-[10px] mono truncate leading-tight mt-0.5 ${
+                          isSelected ? 'text-slate-400' : 'text-slate-400'
+                        }`}
+                      >
+                        {prof.organization} • {actor.totalCount} exhibits
+                      </div>
                     </div>
                   </div>
-                  {isSel && <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
+
+                  {/* Multi-Select Checkbox Pill */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <div
+                      className={`w-5 h-5 rounded-md flex items-center justify-center border transition-all ${
+                        isSelected
+                          ? 'bg-emerald-500 border-emerald-400 text-white shadow-2xs'
+                          : 'border-slate-300 bg-white group-hover:border-slate-400'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                    </div>
+                  </div>
                 </button>
               );
             })}
+          </div>
+
+          {/* Footer */}
+          <div className="px-3.5 py-2 bg-slate-50/90 border-t border-slate-200/70 flex items-center justify-between text-[11px] mono text-slate-500">
+            <span>Multiple selection supported</span>
+            <span>{selectedActors.length} active</span>
           </div>
         </div>
       )}
