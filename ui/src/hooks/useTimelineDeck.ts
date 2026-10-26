@@ -120,8 +120,8 @@ function formatSessionDisplayTime(first: RawEvidenceItem, last: RawEvidenceItem)
   if (first.display_time === last.display_time) {
     return first.display_time;
   }
-  const firstParts = first.display_time.split('•').map((s) => s.trim());
-  const lastParts = last.display_time.split('•').map((s) => s.trim());
+  const firstParts = first.display_time.split('\u2022').map((s) => s.trim());
+  const lastParts = last.display_time.split('\u2022').map((s) => s.trim());
   const firstDate = firstParts[0] || '';
   const lastDate = lastParts[0] || '';
   const lastTime = lastParts[1] || last.display_time;
@@ -129,10 +129,10 @@ function formatSessionDisplayTime(first: RawEvidenceItem, last: RawEvidenceItem)
   if (firstDate && lastDate && firstDate !== lastDate) {
     // Strip year from second date if same year for compact display
     const lastDateShort = lastDate.replace(/,\s*\d{4}$/, '');
-    return `${first.display_time} – ${lastDateShort}, ${lastTime}`;
+    return `${first.display_time} \u2013 ${lastDateShort}, ${lastTime}`;
   }
 
-  return `${first.display_time} – ${lastTime}`;
+  return `${first.display_time} \u2013 ${lastTime}`;
 }
 
 export function groupTimelineEvents(

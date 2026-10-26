@@ -11,11 +11,14 @@ import {
   Volume2,
   Sparkles,
   FileText,
+  Download,
+  FileSpreadsheet,
+  Paperclip,
   Mail,
   Newspaper,
+  Camera,
   MessageSquare,
   Info,
-  Paperclip,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import {
@@ -24,6 +27,9 @@ import {
   filterDisplayTags,
   formatTagLabel,
 } from '../utils/formatters';
+import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
+
+export type { SelectedInspectorData };
 
 interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
@@ -52,8 +58,7 @@ const TRACK_META: Record<
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
-  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) ||
-    'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/',
+  blobBaseUrl = DEFAULT_BLOB_BASE_URL,
 }) => {
   const [audioError, setAudioError] = useState(false);
 
@@ -82,34 +87,47 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   if (!data) return null;
 
+  const base = data.blobBaseUrl || blobBaseUrl;
+
+  // Determine exact evidence category
   const isAudioExhibit =
     data.channel === 'audio' ||
     Boolean(data.audio_file) ||
     data.exhibit.includes('1348') ||
     data.exhibit.includes('1349');
 
+  const isPhotoExhibit = Boolean(data.image);
   const isCellebriteChat =
     !isAudioExhibit &&
+    !isPhotoExhibit &&
     (data.channel === 'imessage' ||
       (!data.channel && data.exhibit.includes('5387')));
-
   const isEmailExhibit =
-    !isAudioExhibit && !isCellebriteChat && data.channel === 'email';
-
-  const isNewsExhibit =
-    !isAudioExhibit && !isCellebriteChat && data.channel === 'news';
+    !isAudioExhibit && !isPhotoExhibit && !isCellebriteChat && data.channel === 'email';
+  const isArticleExhibit =
+    !isAudioExhibit && !isPhotoExhibit && !isCellebriteChat && data.channel === 'news';
+  const isAttachmentExhibit =
+    !isAudioExhibit &&
+    !isPhotoExhibit &&
+    !isCellebriteChat &&
+    data.channel === 'document' &&
+    Boolean(data.attachment);
 
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
 
-  const rawBase = data.blobBaseUrl || blobBaseUrl;
   const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
     exhibit: data.exhibit,
     page: data.page,
-    baseUrl: rawBase,
+    baseUrl: base,
     audioFile: data.audio_file,
     audioUrl: data.audio_url,
     filename: data.filename,
   });
+
+  const attachmentBlobUrl = data.attachment?.url
+    ? resolveBlobUrl(data.attachment.url, base)
+    : '';
+  const imageBlobUrl = data.image ? resolveBlobUrl(data.image, base) : '';
 
   const senderProfile = getActorProfile(data.from);
   const recipients =
@@ -143,6 +161,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   const trackInfo = data.track ? TRACK_META[data.track] : null;
 
+  const isSpreadsheet =
+    data.attachment?.type === 'xls' ||
+    data.attachment?.type === 'xlsx' ||
+    data.attachment?.type === 'xlsm';
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden ios-font">
       {/* Backdrop */}
@@ -157,14 +180,14 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full shadow-sm ${
+                className={`w-2.5 h-2.5 rounded-full shadow-xs ${
                   isAudioExhibit
                     ? 'bg-purple-600'
-                    : isCellebriteChat
+                    : isPhotoExhibit || isCellebriteChat
                     ? 'bg-sky-600'
                     : isEmailExhibit
                     ? 'bg-indigo-600'
-                    : isNewsExhibit
+                    : isArticleExhibit
                     ? 'bg-amber-600'
                     : 'bg-emerald-600'
                 }`}
@@ -172,11 +195,15 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               <h3 className="font-semibold text-slate-900 text-sm mono">
                 {isAudioExhibit
                   ? 'AUDIO EVIDENCE INSPECTOR'
+                  : isPhotoExhibit
+                  ? 'PHOTO EXHIBIT INSPECTOR'
+                  : isAttachmentExhibit
+                  ? 'SPREADSHEET EVIDENCE INSPECTOR'
                   : isCellebriteChat
                   ? 'FORENSIC CHAT INSPECTOR'
                   : isEmailExhibit
                   ? 'FORENSIC EMAIL INSPECTOR'
-                  : isNewsExhibit
+                  : isArticleExhibit
                   ? 'PRESS EXHIBIT INSPECTOR'
                   : 'DOCUMENT EVIDENCE INSPECTOR'}
               </h3>
@@ -208,6 +235,27 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
             </div>
 
+            <div className="flex justify-between items-center text-slate-500">
+              <span>EVIDENCE FORMAT:</span>
+              <span className="font-semibold text-slate-900 uppercase">
+                {isAudioExhibit
+                  ? 'Audio Recording (.WAV)'
+                  : isPhotoExhibit
+                  ? 'Court Photograph (PDF w/ Image)'
+                  : isAttachmentExhibit
+                  ? `Spreadsheet (${data.attachment?.type?.toUpperCase() || 'XLS'})`
+                  : isEmailExhibit
+                  ? 'Email Communication'
+                  : isArticleExhibit
+                  ? 'Published Media Article'
+                  : isCellebriteChat
+                  ? isSkypeChat
+                    ? 'Skype Forensic Extraction'
+                    : 'Cellebrite iMessage Extraction'
+                  : `Court Document (Page ${data.page})`}
+              </span>
+            </div>
+
             {data.bates && (
               <div className="flex justify-between items-center text-slate-500">
                 <span>BATES STAMP:</span>
@@ -235,16 +283,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
             )}
 
-            <div className="flex justify-between items-center text-slate-500">
-              <span>ACTORS:</span>
-              <span
-                className="font-semibold text-slate-900 text-right truncate max-w-[280px]"
-                title={`${data.from} → ${data.to}`}
-              >
-                {data.from} → {data.to}
-              </span>
-            </div>
-
             {data.timestamp && (
               <div className="flex justify-between items-center text-slate-500">
                 <span>TIMESTAMP:</span>
@@ -269,53 +307,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Primary Attachment Card (if present) */}
-          {data.attachment && (
-            <div className="glass-card rounded-2xl p-4 mb-5 border border-white/90 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center flex-shrink-0 text-slate-600">
-                  <Paperclip className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 truncate">
-                    {data.attachment.filename}
-                  </div>
-                  <div className="text-[10px] mono text-slate-500">
-                    {[
-                      data.attachment.type ? data.attachment.type.toUpperCase() : 'ATTACHMENT',
-                      data.attachment.size,
-                    ]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </div>
-                </div>
-              </div>
-              {data.attachment.url && (
-                <a
-                  href={data.attachment.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] mono font-medium flex items-center gap-1.5 hover:bg-slate-800 transition-colors flex-shrink-0"
-                >
-                  <span>OPEN</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
-          )}
-
-          {/* Exhibit Image Preview (if present) */}
-          {data.image && (
-            <div className="glass-card rounded-2xl p-3 mb-5 border border-white/90 overflow-hidden">
-              <img
-                src={data.image}
-                alt={data.title}
-                className="w-full h-auto rounded-xl object-contain max-h-72 bg-slate-100"
-              />
-            </div>
-          )}
-
-          {/* Full Expanded Profile Cards for Involved People */}
+          {/* Involved Custodians Profile Cards */}
           <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
             <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
               INVOLVED CUSTODIANS & WITNESSES
@@ -376,9 +368,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Body: Audio vs Chat vs Email vs News vs Document */}
+          {/* =========================================================
+              EVIDENCE TYPE-SPECIFIC BODY RENDERERS
+             ========================================================= */}
+
+          {/* 1. AUDIO EXHIBIT VIEW */}
           {isAudioExhibit ? (
-            /* 1. Audio Exhibit Inspector View */
             <div className="glass-card rounded-2xl p-5 mb-5 border border-purple-200/80 space-y-4">
               <div className="flex justify-between items-center text-[10px] mono text-purple-700 pb-3 border-b border-purple-100">
                 <span className="flex items-center gap-1.5 font-medium">
@@ -390,7 +385,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
               <h4 className="font-semibold text-slate-900 text-sm">{data.title}</h4>
 
-              {/* Jury deliberation note badge */}
               <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2.5">
                 <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div className="leading-snug">
@@ -398,7 +392,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               </div>
 
-              {/* Audio player card */}
               <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200/70 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-purple-950 flex items-center gap-1.5">
@@ -434,7 +427,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               </div>
 
-              {/* Key Topics */}
               {data.topics && data.topics.length > 0 && (
                 <div className="space-y-1.5 pt-1">
                   <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
@@ -453,7 +445,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               )}
 
-              {/* Damning Representation Excerpt */}
               <div className="space-y-1.5 pt-1">
                 <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
                   Key Representation Excerpt
@@ -491,7 +482,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                               {spProf.shortName}
                             </span>
                             <span className="text-[10px] mono text-slate-400">
-                              • {spProf.role}
+                              \u2022 {spProf.role}
                             </span>
                           </div>
                           <div className="space-y-2 pl-8">
@@ -511,8 +502,215 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               )}
             </div>
+          ) : isPhotoExhibit ? (
+            /* 2. COURTROOM PHOTOGRAPH / PDF WITH IMAGE VIEW */
+            <div className="glass-card rounded-2xl p-5 mb-5 border border-white/90 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-500 pb-3 border-b border-slate-200/70">
+                <span className="flex items-center gap-1.5 font-semibold text-sky-700">
+                  <Camera className="w-3.5 h-3.5 text-sky-600" />
+                  ADMITTED COURT PHOTOGRAPH
+                </span>
+                <span>{data.exhibit} \u2022 U.S. v. HOLMES</span>
+              </div>
+
+              <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{data.title}</h4>
+
+              <div className="rounded-2xl overflow-hidden border border-slate-200/90 bg-white shadow-inner">
+                <img
+                  src={imageBlobUrl}
+                  alt={data.title}
+                  className="w-full max-h-96 object-contain p-3 bg-slate-900/5"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/70 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                {data.text}
+              </div>
+
+              <div className="text-[10px] mono text-slate-400 flex items-center justify-between pt-2 border-t border-slate-200/60">
+                <span>Source: Blob Storage Asset</span>
+                <span className="truncate max-w-[260px]">{imageBlobUrl}</span>
+              </div>
+            </div>
+          ) : isAttachmentExhibit && data.attachment ? (
+            /* 3. SPREADSHEET / FILE ATTACHMENT VIEW */
+            <div className="glass-card rounded-2xl p-5 mb-5 border border-emerald-200/80 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-emerald-800 pb-3 border-b border-emerald-100">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                  ADMITTED SPREADSHEET / DATA EXHIBIT
+                </span>
+                <span className="uppercase font-bold">
+                  {data.attachment.type || 'FILE'} \u2022 U.S. v. HOLMES
+                </span>
+              </div>
+
+              <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{data.title}</h4>
+
+              {/* Forensic Summary Box */}
+              <div className="p-4 rounded-xl bg-white border border-slate-200/90 space-y-1.5 shadow-xs">
+                <div className="text-[10px] mono uppercase font-semibold text-slate-400">
+                  Forensic Data Summary
+                </div>
+                <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                  {data.text}
+                </p>
+              </div>
+
+              {/* File Download Card */}
+              <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 shadow-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    {isSpreadsheet ? (
+                      <FileSpreadsheet className="w-5 h-5" />
+                    ) : (
+                      <Paperclip className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {data.attachment.filename}
+                    </div>
+                    <div className="text-[11px] mono text-emerald-800">
+                      {data.attachment.size ? `Size: ${data.attachment.size} \u2022 ` : ''}
+                      Excel Workbook
+                    </div>
+                  </div>
+                </div>
+
+                <a
+                  href={attachmentBlobUrl}
+                  download={data.attachment.filename}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download</span>
+                </a>
+              </div>
+            </div>
+          ) : isEmailExhibit ? (
+            /* 4. EMAIL COMMUNICATION VIEW */
+            <div className="bg-white rounded-2xl p-5 sm:p-6 mb-5 border border-slate-200/90 shadow-sm space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-100">
+                <span className="flex items-center gap-1.5 font-semibold text-blue-700">
+                  <Mail className="w-3.5 h-3.5 text-blue-600" />
+                  ADMITTED EMAIL COMMUNICATION
+                </span>
+                <span>{data.exhibit} (p. {data.page})</span>
+              </div>
+
+              {/* Email Envelope Header */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5 text-xs">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
+                    Subject:
+                  </span>
+                  <span className="font-bold text-slate-900">{data.title}</span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
+                    From:
+                  </span>
+                  <span className="font-medium text-slate-800">{data.from}</span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
+                    To:
+                  </span>
+                  <span className="text-slate-700">
+                    {recipients.length > 0 ? recipients.join('; ') : data.to}
+                  </span>
+                </div>
+                {data.timestamp && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
+                      Date:
+                    </span>
+                    <span className="mono text-[11px] text-slate-500">{data.timestamp}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Email Body / Excerpt */}
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                  Key Admitted Email Excerpt (Page {data.page})
+                </span>
+                <div className="p-4 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm whitespace-pre-wrap font-sans">
+                  {data.body || data.text}
+                </div>
+              </div>
+
+              {/* Linked Email Attachment if present (e.g. Trial Exh. 0143 email -> .xls attachment) */}
+              {data.attachment && (
+                <div className="pt-2">
+                  <div className="text-[10px] mono uppercase text-slate-400 font-semibold mb-1.5">
+                    Attached File in Email
+                  </div>
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 truncate">
+                          {data.attachment.filename}
+                        </div>
+                        {data.attachment.size && (
+                          <div className="text-[10px] mono text-slate-500">
+                            {data.attachment.size}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <a
+                      href={attachmentBlobUrl}
+                      download={data.attachment.filename}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Download</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
+                Extracted from official trial email exhibit ({data.exhibit}, Page {data.page}). Open the raw PDF exhibit below to inspect the complete multi-page email chain and attachments.
+              </div>
+            </div>
+          ) : isArticleExhibit ? (
+            /* 5. PUBLISHED NEWS / PRESS ARTICLE VIEW */
+            <div className="bg-white rounded-2xl p-6 mb-5 border border-amber-200/80 shadow-sm space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-amber-800 pb-3 border-b border-amber-100">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Newspaper className="w-3.5 h-3.5 text-amber-600" />
+                  PUBLISHED PRESS / MEDIA ARTICLE
+                </span>
+                <span>PUBLIC RECORD \u2022 {data.exhibit}</span>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-900 text-base sm:text-lg leading-snug">
+                  {data.title}
+                </h4>
+                <div className="text-[11px] mono text-slate-500 mt-1">
+                  By {data.from} {data.timestamp ? `\u2022 ${data.timestamp}` : ''}
+                </div>
+              </div>
+
+              <blockquote className="text-xs sm:text-sm text-slate-800 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 border-l-4 border-l-amber-600">
+                "{data.text}"
+              </blockquote>
+
+              <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+                Admitted media publication exhibit ({data.exhibit}) demonstrating public representations made regarding fingerstick blood testing technology.
+              </div>
+            </div>
           ) : isCellebriteChat ? (
-            /* 2. Authentic iOS / Skype Forensic Chat Transcript View */
+            /* 6. AUTHENTIC iOS / SKYPE FORENSIC CHAT TRANSCRIPT VIEW */
             <div className="bg-white rounded-3xl p-5 mb-5 border border-slate-200/80 shadow-md flex flex-col space-y-4">
               {/* Mini iOS / Chat Nav Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -525,8 +723,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     </div>
                     <span className="text-[10px] text-slate-400 font-medium">
                       {isSkypeChat
-                        ? 'Skype • Forensic Extraction'
-                        : 'iMessage • Cellebrite Extraction'}
+                        ? 'Skype \u2022 Forensic Extraction'
+                        : 'iMessage \u2022 Cellebrite Extraction'}
                     </span>
                   </div>
                 </div>
@@ -560,7 +758,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     Boolean(data.text) &&
                     msg.text === data.text;
                   const timePart =
-                    msg.display_time.split('•')[1]?.trim() || msg.display_time;
+                    msg.display_time.split('\u2022')[1]?.trim() || msg.display_time;
 
                   return (
                     <div
@@ -573,10 +771,10 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     >
                       <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1">
                         <span>{msg.from.split(' ')[0]}</span>
-                        <span>•</span>
+                        <span>\u2022</span>
                         <span>{timePart}</span>
                         {msg.page && (
-                          <span className="text-slate-300">• p.{msg.page}</span>
+                          <span className="text-slate-300">\u2022 p.{msg.page}</span>
                         )}
                       </span>
 
@@ -622,7 +820,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 })}
               </div>
 
-              {/* Provenance note */}
               <div className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 flex items-center justify-between mono">
                 <span>
                   {isSkypeChat
@@ -632,97 +829,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 <span>U.S. v. HOLMES</span>
               </div>
             </div>
-          ) : isEmailExhibit ? (
-            /* 3. Forensic Email Thread Inspector View */
-            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-500 pb-3 border-b border-slate-200/70">
-                <span className="flex items-center gap-1.5 font-semibold text-indigo-700">
-                  <Mail className="w-3.5 h-3.5 text-indigo-600" />
-                  ADMITTED EMAIL THREAD EXHIBIT
-                </span>
-                <span>U.S. v. HOLMES</span>
-              </div>
-
-              {/* Structured Email Header Box */}
-              <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3.5 space-y-1.5 text-xs">
-                <div className="flex items-start gap-2">
-                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
-                    Subject:
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {data.title}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
-                    From:
-                  </span>
-                  <span className="text-slate-800 font-medium">{data.from}</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
-                    To:
-                  </span>
-                  <span className="text-slate-700">
-                    {recipients.length > 0 ? recipients.join('; ') : data.to}
-                  </span>
-                </div>
-                {data.timestamp && (
-                  <div className="flex items-start gap-2">
-                    <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
-                      Sent:
-                    </span>
-                    <span className="mono text-[11px] text-slate-600">
-                      {data.timestamp}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Extracted Key Email Body / Quote */}
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
-                  Key Admitted Email Excerpt (Page {data.page})
-                </span>
-                <div className="p-4 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm">
-                  "{data.text}"
-                </div>
-              </div>
-
-              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
-                Extracted from official trial email exhibit ({data.exhibit}, Page {data.page}). Open the raw PDF exhibit below to inspect the complete multi-page email chain and attachments.
-              </div>
-            </div>
-          ) : isNewsExhibit ? (
-            /* 4. Press & Media Article Exhibit Inspector View */
-            <div className="glass-card rounded-2xl p-6 mb-5 border border-amber-200/80 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-amber-800 pb-3 border-b border-amber-200/60">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <Newspaper className="w-3.5 h-3.5 text-amber-700" />
-                  PUBLISHED MEDIA EXHIBIT • THE WALL STREET JOURNAL
-                </span>
-                <span>U.S. v. HOLMES</span>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-900 text-base leading-snug">
-                  {data.title}
-                </h4>
-                <div className="text-xs text-slate-500 mono mt-1">
-                  By {data.from} • {data.timestamp}
-                </div>
-              </div>
-
-              <blockquote className="text-xs sm:text-sm text-slate-800 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 border-l-4 border-l-amber-600">
-                "{data.text}"
-              </blockquote>
-
-              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
-                Admitted media publication exhibit ({data.exhibit}) demonstrating public representations made regarding fingerstick blood testing technology.
-              </div>
-            </div>
           ) : (
-            /* 5. Standalone Official Document / Report Excerpt View */
+            /* 7. STANDALONE COURT DOCUMENT / REPORT VIEW */
             <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
               <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200/70">
                 <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
@@ -747,44 +855,79 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           )}
         </div>
 
-        {/* Direct Blob Action Buttons */}
-        <div className="pt-4 border-t border-slate-200/70 space-y-2">
-          {isAudioExhibit ? (
-            <>
-              <a
-                href={blobAudioUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 px-4 rounded-xl bg-purple-700 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-purple-800 transition-colors shadow-sm"
-              >
-                <span>OPEN RAW AUDIO IN BLOB STORAGE</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={blobPdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
-              >
-                <span>OPEN TRANSCRIPT PDF</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </>
-          ) : (
-            <a
-              href={blobPdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
-            >
-              <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
-          <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-            Target blob URL: {isAudioExhibit ? blobAudioUrl : blobPdfUrl}
-          </p>
-        </div>
+        {/* Bottom Action Footer (Contextual to Evidence Type) */}
+        {!isPhotoExhibit && (
+          <div className="pt-4 border-t border-slate-200/70 space-y-2">
+            {isAudioExhibit ? (
+              <>
+                <a
+                  href={blobAudioUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-4 rounded-xl bg-purple-700 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-purple-800 transition-colors shadow-sm"
+                >
+                  <span>OPEN RAW AUDIO IN BLOB STORAGE</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={blobPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
+                >
+                  <span>OPEN TRANSCRIPT PDF</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                  Target blob URL: {blobAudioUrl}
+                </p>
+              </>
+            ) : isAttachmentExhibit && data.attachment ? (
+              <>
+                <a
+                  href={attachmentBlobUrl}
+                  download={data.attachment.filename}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
+                </a>
+                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                  Target blob URL: {attachmentBlobUrl}
+                </p>
+              </>
+            ) : (
+              <>
+                {data.attachment && (
+                  <a
+                    href={attachmentBlobUrl}
+                    download={data.attachment.filename}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>DOWNLOAD EMAIL ATTACHMENT ({data.attachment.filename})</span>
+                  </a>
+                )}
+                <a
+                  href={blobPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
+                >
+                  <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                  Target blob URL: {blobPdfUrl}
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </aside>
     </div>
   );

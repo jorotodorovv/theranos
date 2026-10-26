@@ -53,7 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </div>
 
-        {/* Search & Filter Bar */}
+        {/* Search & Account Switcher Bar */}
         <div className="flex items-center gap-3 flex-1 max-w-2xl w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
