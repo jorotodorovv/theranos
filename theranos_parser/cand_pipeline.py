@@ -673,6 +673,8 @@ def filter_exhibits(
     batch_num: Optional[int] = None,
     range_str: Optional[str] = None,
     exhibits_filter: Optional[List[str]] = None,
+    search_query: Optional[str] = None,
+    file_type: Optional[str] = None,
     only_unuploaded: bool = False,
     blob_storage: Optional[R2BlobStorage] = None,
 ) -> List[Dict[str, Any]]:
@@ -681,7 +683,27 @@ def filter_exhibits(
 
     if exhibits_filter:
         norm_filter = {normalize_exhibit_name(e).lower() for e in exhibits_filter}
-        return [e for e in items if normalize_exhibit_name(e["exhibit_id"]).lower() in norm_filter]
+        items = [e for e in items if normalize_exhibit_name(e["exhibit_id"]).lower() in norm_filter]
+
+    if search_query:
+        terms = [t.lower() for t in search_query.split()]
+        matched = []
+        for e in items:
+            searchable_text = (e["exhibit_id"] + " " + " ".join(f["filename"] for f in e.get("files", []))).lower()
+            if all(t in searchable_text for t in terms):
+                matched.append(e)
+        items = matched
+
+    if file_type:
+        ft_clean = file_type.lower().lstrip(".")
+        items = [
+            e
+            for e in items
+            if any(
+                f.get("file_type", "").lower() == ft_clean or f["filename"].lower().endswith(f".{ft_clean}")
+                for f in e.get("files", [])
+            )
+        ]
 
     if only_unuploaded and blob_storage and blob_storage.is_configured():
         items = [e for e in items if not blob_storage.is_exhibit_uploaded(e)]
@@ -698,6 +720,26 @@ def filter_exhibits(
         return items[start:end]
 
     return items[:batch_size]
+
+
+def handle_find(args: argparse.Namespace) -> None:
+    manifest = load_manifest_or_exit(Path(args.manifest))
+    blob = get_blob_storage_from_args(args)
+    matched = filter_exhibits(
+        manifest.get("exhibits", {}),
+        batch_size=args.limit,
+        search_query=args.query,
+        file_type=args.type,
+        only_unuploaded=args.only_unuploaded,
+        blob_storage=blob,
+    )
+    print("=" * 70)
+    print(f" CAND Exhibit Search: '{args.query or '*'}' ({len(matched)} matches, limit {args.limit})")
+    print("=" * 70)
+    for idx, e in enumerate(matched, 1):
+        files_desc = ", ".join(f"{f['filename']} ({f['size']:,} B)" for f in e.get("files", []))
+        print(f"[{idx:2d}] {e['exhibit_id']}: {files_desc}")
+    print("=" * 70)
 
 
 def handle_status(args: argparse.Namespace) -> None:
@@ -764,6 +806,8 @@ def handle_download(args: argparse.Namespace) -> None:
         batch_num=args.batch,
         range_str=args.range,
         exhibits_filter=args.exhibits,
+        search_query=getattr(args, "search", None),
+        file_type=getattr(args, "type", None),
         only_unuploaded=args.only_unuploaded,
         blob_storage=blob,
     )
@@ -833,6 +877,8 @@ def handle_upload(args: argparse.Namespace) -> None:
         batch_num=args.batch,
         range_str=args.range,
         exhibits_filter=args.exhibits,
+        search_query=getattr(args, "search", None),
+        file_type=getattr(args, "type", None),
         only_unuploaded=False,
         blob_storage=blob,
     )
@@ -892,6 +938,8 @@ def handle_ingest(args: argparse.Namespace) -> None:
         batch_num=args.batch,
         range_str=args.range,
         exhibits_filter=args.exhibits,
+        search_query=getattr(args, "search", None),
+        file_type=getattr(args, "type", None),
         only_unuploaded=False,
         blob_storage=blob,
     )
@@ -969,15 +1017,25 @@ def main() -> None:
     p_status = subparsers.add_parser("status", help="Show current sync and remote blob storage status")
     p_status.set_defaults(func=handle_status)
 
+    # 3. find
+    p_find = subparsers.add_parser("find", help="Search and inspect exhibits by keyword, title, or file type")
+    p_find.add_argument("query", nargs="?", default="", help="Search query (e.g. 'agreement', 'Danise', 'PowerPoint', 'xlsx')")
+    p_find.add_argument("--type", default=None, help="File type filter (e.g. 'xlsx', 'pdf', 'wav')")
+    p_find.add_argument("--limit", type=int, default=50, help="Maximum number of results to display")
+    p_find.add_argument("--only-unuploaded", action="store_true", help="Only select exhibits not yet in remote blob storage")
+    p_find.set_defaults(func=handle_find)
+
     # Common batch arguments helper
     def add_batch_args(p):
         p.add_argument("--batch-size", type=int, default=25, help="Number of exhibits per batch (default: 25)")
         p.add_argument("--batch", type=int, default=None, help="Specific 1-indexed batch number to run")
         p.add_argument("--range", type=str, default=None, help="Index range e.g. '0-25'")
         p.add_argument("--exhibits", nargs="*", default=None, help="Explicit exhibit IDs to process")
+        p.add_argument("--search", type=str, default=None, help="Filter exhibits by search terms (e.g. 'PowerPoint', 'Agreement')")
+        p.add_argument("--type", type=str, default=None, help="Filter exhibits by file extension (e.g. 'xlsx', 'pdf', 'wav')")
         p.add_argument("--only-unuploaded", action="store_true", help="Only select exhibits not yet in remote blob storage")
 
-    # 3. download
+    # 4. download
     p_dl = subparsers.add_parser("download", help="Download a batch of exhibits to staged_exhibits/")
     add_batch_args(p_dl)
     p_dl.add_argument("--force", action="store_true", help="Re-download files even if they already exist")
@@ -985,27 +1043,27 @@ def main() -> None:
     p_dl.add_argument("--folder", default=None, help="Folder in blob: root, attachments, assets, audio, or custom folder")
     p_dl.set_defaults(func=handle_download)
 
-    # 4. upload
+    # 5. upload
     p_up = subparsers.add_parser("upload", help="Upload files or staged exhibits to Cloudflare R2")
     p_up.add_argument("files", nargs="*", default=None, help="Explicit file(s) to upload directly")
     add_batch_args(p_up)
     p_up.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or a new custom folder")
     p_up.set_defaults(func=handle_upload)
 
-    # 5. upload-file (dedicated single file upload)
+    # 6. upload-file (dedicated single file upload)
     p_up_file = subparsers.add_parser("upload-file", help="Upload an individual file directly to blob")
     p_up_file.add_argument("file", help="Path to file to upload")
     p_up_file.add_argument("--folder", default=None, help="Target folder: root, attachments, assets, audio, or a new custom folder")
     p_up_file.add_argument("--key", default=None, help="Explicit S3 key destination")
     p_up_file.set_defaults(func=handle_upload_file)
 
-    # 6. ingest
+    # 7. ingest
     p_ing = subparsers.add_parser("ingest", help="Parse downloaded files and merge into timeline JSON")
     add_batch_args(p_ing)
     p_ing.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
     p_ing.set_defaults(func=handle_ingest)
 
-    # 7. run
+    # 8. run
     p_run = subparsers.add_parser("run", help="Run full pipeline (download -> upload -> ingest) for a batch")
     p_run.add_argument("--url", default=DEFAULT_CAND_ROOT_URL, help="Court root directory URL")
     p_run.add_argument("--workers", type=int, default=8, help="Concurrent workers for directory indexing")
