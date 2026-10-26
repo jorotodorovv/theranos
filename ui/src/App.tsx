@@ -114,13 +114,12 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Circular Profile Account Switcher Dock */}
+            {/* Clean Circular Avatar Profile Filter Dock */}
             <ActorProfileDock
               actors={actorProfiles}
               selectedActor={selectedActor}
               onSelectActor={setSelectedActor}
               totalRecords={totalRecords}
-              visibleCards={visibleCards}
             />
 
             {/* Timeline Scrubber */}

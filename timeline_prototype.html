@@ -51,7 +51,6 @@
     .track-regulatory:hover { border-color: rgba(217, 119, 6, 0.5); }
     .track-private:hover { border-color: rgba(225, 29, 72, 0.5); }
 
-    /* Frosted Chat Bubble Styles */
     .bubble-sunny {
       background: rgba(255, 255, 255, 0.88);
       border: 1px solid rgba(226, 232, 240, 0.95);
@@ -101,38 +100,23 @@
         <!-- Account Switcher Dropdown Trigger -->
         <div class="relative" id="accountSwitcherContainer">
           <button onclick="toggleAccountMenu()" id="accountTriggerBtn"
-            class="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full glass-card border border-white/90 text-slate-800 hover:bg-white/90 transition-all shadow-sm">
-            <div id="triggerAvatarArea" class="flex items-center -space-x-1.5 pl-0.5">
+            class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full glass-card border border-white/90 text-slate-800 hover:bg-white/90 transition-all shadow-xs cursor-pointer">
+            <div id="triggerAvatarArea" class="flex items-center">
               <!-- Populated by JS -->
             </div>
-            <div class="flex flex-col items-start text-left leading-tight">
-              <div class="flex items-center gap-1.5">
-                <span id="triggerAccountName" class="text-xs font-semibold tracking-tight">All Accounts</span>
-                <span id="triggerAccountBadge" class="text-[10px] mono px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-700 font-medium">26</span>
-              </div>
-              <span id="triggerAccountRole" class="text-[9px] mono text-slate-400">Switch Custodian</span>
-            </div>
+            <span id="triggerAccountName" class="text-xs font-semibold tracking-tight">All People</span>
             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
             </svg>
           </button>
 
           <!-- Account Switcher Popover Menu -->
-          <div id="accountPopoverMenu" class="hidden absolute right-0 mt-2.5 w-[390px] rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden">
-            <div class="p-3.5 bg-white/70 border-b border-slate-200/70">
-              <div class="flex items-center justify-between mb-2">
-                <div>
-                  <h4 class="text-xs font-semibold text-slate-900">Custodian Account Switcher</h4>
-                  <p class="text-[10px] mono text-slate-500">Select a person to isolate their exhibits & chats</p>
-                </div>
-                <button onclick="selectAccount(null); toggleAccountMenu(false);" class="text-[10px] mono font-medium text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded bg-rose-50">
-                  Reset All
-                </button>
-              </div>
-              <input type="text" oninput="renderAccountMenuList(this.value)" placeholder="Filter custodian accounts by name or role..."
-                class="w-full px-3 py-1.5 text-xs rounded-xl bg-white/90 border border-slate-200/90 placeholder-slate-400 text-slate-800 focus:outline-none">
+          <div id="accountPopoverMenu" class="hidden absolute right-0 mt-2.5 w-72 rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden">
+            <div class="p-3 bg-white/70 border-b border-slate-200/70">
+              <input type="text" oninput="renderAccountMenuList(this.value)" placeholder="Search person..."
+                class="w-full px-3 py-1.5 text-xs rounded-xl bg-white border border-slate-200/90 placeholder-slate-400 text-slate-800 focus:outline-none">
             </div>
-            <div id="accountMenuList" class="max-h-[340px] overflow-y-auto p-2 space-y-1 bg-white/50">
+            <div id="accountMenuList" class="max-h-72 overflow-y-auto p-1.5 space-y-0.5 bg-white/50">
               <!-- Populated by JS -->
             </div>
           </div>
@@ -145,7 +129,7 @@
           3-Column Deck
         </button>
         <button class="px-3.5 py-1.5 rounded-full glass-card text-slate-600 text-xs font-medium hover:text-slate-900">
-          Holmes ↔ Balwani Chat (1,582)
+          Holmes ↔ Balwani Chat
         </button>
       </div>
 
@@ -155,26 +139,25 @@
   <!-- Main Container -->
   <main class="max-w-[1600px] mx-auto px-8 pb-16">
 
-    <!-- Circular Avatar Profile Account Switcher Dock -->
-    <section class="glass-panel rounded-2xl p-5 mb-6 border border-white/85">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-slate-200/60">
-        <div class="flex items-center gap-2.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"></span>
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-800 mono">Custodian Account Filter</h2>
-          <span class="text-[11px] mono px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-600 font-medium">26 Profiles</span>
+    <!-- Clean Circular Avatar Profile Dock -->
+    <section class="glass-panel rounded-2xl p-4 sm:p-5 mb-6 border border-white/80 shadow-xs">
+      <div class="flex items-center justify-between mb-3.5 px-0.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-slate-900"></span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-800 mono">Filter by Person</span>
           <span class="text-xs text-slate-400 hidden sm:inline">•</span>
-          <span class="text-xs text-slate-500 hidden sm:inline">Click a profile avatar circle to switch custodian perspective</span>
+          <span class="text-xs text-slate-500 hidden sm:inline">Select an account to view their trial exhibits</span>
         </div>
         <div id="activeFilterStatusChip" class="hidden items-center gap-2">
-          <span id="activeFilterLabel" class="text-xs font-semibold text-slate-800"></span>
-          <button onclick="selectAccount(null)" class="text-[11px] mono px-2.5 py-1 rounded-full bg-slate-900 text-white hover:bg-slate-800 transition-colors">
-            Clear Filter ✕
+          <button onclick="selectAccount(null)" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors shadow-xs">
+            <span id="activeFilterLabel"></span>
+            <span class="text-slate-300">✕</span>
           </button>
         </div>
       </div>
 
       <!-- Horizontal Avatar Circle Strip -->
-      <div id="avatarDockStrip" class="flex items-stretch gap-3 overflow-x-auto pb-1.5 pt-0.5">
+      <div id="avatarDockStrip" class="flex items-center gap-3 overflow-x-auto pb-2 pt-1 px-1 no-scrollbar">
         <!-- Populated dynamically by JS -->
       </div>
     </section>
@@ -400,7 +383,7 @@
 
   </main>
 
-  <!-- Slide-Over Forensic Drawer (Glassmorphic Inspector & Transcript Reader) -->
+  <!-- Slide-Over Forensic Drawer -->
   <aside id="inspectorDrawer" class="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/70 p-8 z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto">
     <div>
       <div class="flex items-center justify-between pb-4 border-b border-slate-200/60 mb-6">
@@ -447,40 +430,35 @@
   <!-- Prototype Account Switcher & Drawer Script -->
   <script>
     const CUSTODIAN_ACCOUNTS = [
-      { name: 'Elizabeth Holmes', short: 'Holmes', initials: 'EH', role: 'Founder & CEO', count: 1493, gradient: 'from-slate-900 via-slate-800 to-emerald-950', dot: 'bg-emerald-500' },
-      { name: 'Sunny Balwani', short: 'Balwani', initials: 'SB', role: 'President & COO', count: 1470, gradient: 'from-rose-700 via-rose-800 to-slate-900', dot: 'bg-rose-500' },
-      { name: 'Daniel Edlin', short: 'Daniel E.', initials: 'DE', role: 'Project Manager • CEO Office', count: 24, gradient: 'from-indigo-600 via-indigo-700 to-slate-900', dot: 'bg-indigo-500' },
-      { name: 'Danise Yam', short: 'Danise Y.', initials: 'DY', role: 'Corporate Controller', count: 17, gradient: 'from-teal-600 via-emerald-700 to-slate-900', dot: 'bg-teal-500' },
-      { name: 'Sandhya Kaippa', short: 'Sandhya K.', initials: 'SK', role: 'Clinical Lab Scientist', count: 11, gradient: 'from-fuchsia-600 via-pink-700 to-slate-900', dot: 'bg-fuchsia-500' },
-      { name: 'Daniel Young', short: 'Daniel Y.', initials: 'DY', role: 'VP • R&D Systems', count: 11, gradient: 'from-violet-600 via-purple-800 to-slate-900', dot: 'bg-violet-500' },
-      { name: 'Arun Mantena', short: 'Arun M.', initials: 'AM', role: 'Financial Analyst', count: 7, gradient: 'from-cyan-600 via-sky-700 to-slate-900', dot: 'bg-cyan-500' },
-      { name: 'Heather King', short: 'Heather K.', initials: 'HK', role: 'General Counsel', count: 7, gradient: 'from-amber-600 via-orange-700 to-slate-900', dot: 'bg-amber-500' },
-      { name: 'Tyler Shultz', short: 'Tyler S.', initials: 'TS', role: 'Whistleblower • Assay R&D', count: 6, gradient: 'from-rose-500 via-orange-600 to-amber-700', dot: 'bg-rose-500' },
-      { name: 'Sukhdev Bainiwal', short: 'Sukhdev B.', initials: 'SB', role: 'Lead Software Engineer', count: 6, gradient: 'from-blue-600 via-indigo-800 to-slate-900', dot: 'bg-blue-500' },
-      { name: 'Steve Burd', short: 'Steve B.', initials: 'SB', role: 'Safeway CEO', count: 5, gradient: 'from-emerald-600 via-teal-800 to-slate-900', dot: 'bg-emerald-500' },
-      { name: 'Christian Holmes', short: 'Christian H.', initials: 'CH', role: 'Director • Clinical Ops', count: 5, gradient: 'from-sky-600 via-blue-800 to-slate-900', dot: 'bg-sky-500' },
-      { name: 'Dr. Kingshuk Das', short: 'Dr. Das', initials: 'KD', role: 'CLIA Lab Director', count: 5, gradient: 'from-amber-500 via-amber-700 to-slate-900', dot: 'bg-amber-500' },
-      { name: 'Dr. Donald Tschirhart', short: 'Dr. Tschirhart', initials: 'DT', role: 'Interim CLIA Lab Director', count: 4, gradient: 'from-orange-600 via-amber-800 to-slate-900', dot: 'bg-orange-500' }
+      { name: 'Elizabeth Holmes', short: 'Elizabeth', initials: 'EH', role: 'CEO', photo: 'avatars/elizabeth_holmes.jpg' },
+      { name: 'Sunny Balwani', short: 'Sunny', initials: 'SB', role: 'COO', photo: 'avatars/sunny_balwani.png' },
+      { name: 'Tyler Shultz', short: 'Tyler', initials: 'TS', role: 'Whistleblower', photo: 'avatars/tyler_shultz.jpg' },
+      { name: 'Steve Burd', short: 'Steve Burd', initials: 'SB', role: 'Safeway CEO', photo: 'avatars/steve_burd.jpg' },
+      { name: 'Gary Roughead', short: 'Adm. Roughead', initials: 'GR', role: 'Board', photo: 'avatars/gary_roughead.jpg' },
+      { name: 'John Carreyrou', short: 'Carreyrou', initials: 'JC', role: 'Reporter', photo: 'avatars/john_carreyrou.jpg' },
+      { name: 'Danise Yam', short: 'Danise Yam', initials: 'DY', role: 'Finance', gradient: 'from-indigo-700 to-slate-900' },
+      { name: 'Daniel Edlin', short: 'Daniel Edlin', initials: 'DE', role: 'CEO Office', gradient: 'from-sky-700 to-slate-900' },
+      { name: 'Dr. Kingshuk Das', short: 'Dr. Das', initials: 'KD', role: 'CLIA Lab', gradient: 'from-teal-700 to-slate-900' },
+      { name: 'Daniel Young', short: 'Daniel Young', initials: 'DY', role: 'R&D', gradient: 'from-violet-700 to-slate-900' },
+      { name: 'Sandhya Kaippa', short: 'Sandhya K.', initials: 'SK', role: 'Lab Scientist', gradient: 'from-fuchsia-700 to-slate-900' },
+      { name: 'Heather King', short: 'Heather King', initials: 'HK', role: 'Legal Counsel', gradient: 'from-amber-700 to-slate-900' },
+      { name: 'Dr. Donald Tschirhart', short: 'Dr. Tschirhart', initials: 'DT', role: 'Lab Director', gradient: 'from-orange-700 to-slate-900' }
     ];
 
     let activeAccount = null;
 
-    function createAvatarHTML(acc, sizeClass = 'w-11 h-11 text-xs', isActive = false, showCount = true) {
-      const ring = isActive ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-900 scale-105' : 'ring-1 ring-white/90 shadow-sm';
-      const badge = showCount
-        ? `<span class="absolute -top-1 -right-1.5 text-[9px] px-1.5 py-0.2 rounded-full font-semibold mono leading-none border ${isActive ? 'bg-slate-900 text-white border-white' : 'bg-white text-slate-700 border-slate-200'}">${acc.count > 999 ? (acc.count/1000).toFixed(1)+'k' : acc.count}</span>`
-        : '';
-      return `
-        <div class="relative inline-flex items-center justify-center select-none">
-          <div class="${sizeClass} rounded-full bg-gradient-to-br ${acc.gradient} relative overflow-hidden flex items-center justify-center transition-all ${ring}">
-            <svg viewBox="0 0 64 64" class="absolute inset-0 w-full h-full opacity-30 pointer-events-none" fill="none">
-              <circle cx="32" cy="23" r="10.5" fill="white" fill-opacity="0.6" />
-              <path d="M12 58C12 45 20 39 32 39C44 39 52 45 52 58" fill="white" fill-opacity="0.5" />
-            </svg>
-            <span class="relative z-10 font-bold text-white mono">${acc.initials}</span>
+    function renderAvatar(acc, sizeClass = 'w-12 h-12', isSel = false) {
+      const ring = isSel ? 'ring-2 ring-slate-900 ring-offset-2 scale-105 shadow-md' : 'ring-1 ring-slate-200/90 shadow-xs hover:ring-2 hover:ring-slate-400';
+      if (acc.photo) {
+        return `
+          <div class="${sizeClass} rounded-full overflow-hidden transition-all ${ring} bg-slate-100 flex-shrink-0">
+            <img src="${acc.photo}" alt="${acc.name}" class="w-full h-full object-cover object-center select-none" />
           </div>
-          <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${acc.dot}"></span>
-          ${badge}
+        `;
+      }
+      return `
+        <div class="${sizeClass} rounded-full bg-gradient-to-br ${acc.gradient || 'from-slate-700 to-slate-900'} text-white font-semibold mono flex items-center justify-center transition-all ${ring} text-xs flex-shrink-0">
+          ${acc.initials}
         </div>
       `;
     }
@@ -488,54 +466,44 @@
     function renderAvatarDock() {
       const strip = document.getElementById('avatarDockStrip');
       const allBtn = `
-        <button onclick="selectAccount(null)" class="flex flex-col items-center justify-start min-w-[82px] p-2 rounded-2xl transition-all border ${activeAccount === null ? 'bg-slate-900 text-white border-slate-900 shadow-md -translate-y-0.5' : 'glass-card border-white/80 text-slate-700 hover:bg-white/90'}">
-          <div class="relative mb-1.5">
-            <div class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-bold text-xs mono ring-1 ring-white/90">ALL</div>
+        <button onclick="selectAccount(null)" class="flex flex-col items-center justify-center min-w-[68px] group cursor-pointer">
+          <div class="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 mb-1.5 ${activeAccount === null ? 'bg-slate-900 text-white ring-2 ring-slate-900 ring-offset-2 shadow-md scale-105' : 'glass-card border border-white/90 text-slate-700 hover:border-slate-400 hover:bg-white'}">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
           </div>
-          <span class="text-[11px] font-semibold truncate w-full text-center">All Accounts</span>
-          <span class="text-[9px] mono ${activeAccount === null ? 'text-emerald-300' : 'text-slate-400'}">1,666 items</span>
+          <span class="text-xs truncate max-w-[68px] text-center ${activeAccount === null ? 'font-semibold text-slate-900' : 'text-slate-600 group-hover:text-slate-900'}">All</span>
         </button>
       `;
 
       const items = CUSTODIAN_ACCOUNTS.map(acc => {
         const isSel = activeAccount === acc.name;
         return `
-          <button onclick="selectAccount('${acc.name}')" class="flex flex-col items-center justify-start min-w-[84px] p-2 rounded-2xl transition-all border ${isSel ? 'bg-slate-900 text-white border-slate-900 shadow-md -translate-y-0.5' : 'glass-card border-white/80 text-slate-700 hover:bg-white/90'}">
-            <div class="mb-1.5">${createAvatarHTML(acc, 'w-11 h-11 text-xs', isSel, true)}</div>
-            <span class="text-[11px] font-semibold truncate w-full text-center">${acc.short}</span>
-            <span class="text-[9px] mono truncate w-full text-center ${isSel ? 'text-slate-300' : 'text-slate-400'}">${acc.role.split('•')[0]}</span>
+          <button onclick="selectAccount('${acc.name}')" class="flex flex-col items-center justify-center min-w-[72px] max-w-[80px] group cursor-pointer transition-transform hover:-translate-y-0.5">
+            <div class="mb-1.5">${renderAvatar(acc, 'w-12 h-12', isSel)}</div>
+            <span class="text-xs truncate w-full text-center ${isSel ? 'font-semibold text-slate-900' : 'text-slate-700 group-hover:text-slate-900'}">${acc.short}</span>
+            <span class="text-[10px] mono text-slate-400 truncate w-full text-center leading-none mt-0.5">${acc.role}</span>
           </button>
         `;
       }).join('');
 
       strip.innerHTML = allBtn + items;
 
-      // Update trigger bar
       const triggerAvatarArea = document.getElementById('triggerAvatarArea');
       const triggerName = document.getElementById('triggerAccountName');
-      const triggerBadge = document.getElementById('triggerAccountBadge');
-      const triggerRole = document.getElementById('triggerAccountRole');
       const chip = document.getElementById('activeFilterStatusChip');
       const chipLabel = document.getElementById('activeFilterLabel');
 
       if (!activeAccount) {
-        triggerAvatarArea.innerHTML = CUSTODIAN_ACCOUNTS.slice(0, 3).map(a =>
-          `<div class="w-6 h-6 rounded-full bg-gradient-to-br ${a.gradient} text-[9px] font-bold text-white mono flex items-center justify-center ring-1 ring-white">${a.initials}</div>`
-        ).join('');
-        triggerName.innerText = 'All Accounts';
-        triggerBadge.innerText = '26';
-        triggerRole.innerText = 'Switch Custodian';
+        triggerAvatarArea.innerHTML = `<span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] mr-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>`;
+        triggerName.innerText = 'All People';
         chip.classList.add('hidden');
         chip.classList.remove('flex');
       } else {
         const acc = CUSTODIAN_ACCOUNTS.find(a => a.name === activeAccount) || CUSTODIAN_ACCOUNTS[0];
-        triggerAvatarArea.innerHTML = `<div class="w-6 h-6 rounded-full bg-gradient-to-br ${acc.gradient} text-[9px] font-bold text-white mono flex items-center justify-center ring-1 ring-white">${acc.initials}</div>`;
+        triggerAvatarArea.innerHTML = `<div class="mr-1">${renderAvatar(acc, 'w-5 h-5', false)}</div>`;
         triggerName.innerText = acc.short;
-        triggerBadge.innerText = acc.count;
-        triggerRole.innerText = acc.role;
         chip.classList.remove('hidden');
         chip.classList.add('flex');
-        chipLabel.innerText = `${acc.name} (${acc.role})`;
+        chipLabel.innerText = acc.name;
       }
     }
 
@@ -545,19 +513,30 @@
       const filtered = CUSTODIAN_ACCOUNTS.filter(a =>
         !query || a.name.toLowerCase().includes(query) || a.role.toLowerCase().includes(query)
       );
-      listEl.innerHTML = filtered.map(acc => {
+      const allItem = `
+        <button onclick="selectAccount(null); toggleAccountMenu(false);"
+          class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${activeAccount === null ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'}">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${activeAccount === null ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}">All</span>
+            <span class="text-xs font-semibold">All People</span>
+          </div>
+          ${activeAccount === null ? '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>' : ''}
+        </button>
+      `;
+
+      listEl.innerHTML = allItem + filtered.map(acc => {
         const isSel = activeAccount === acc.name;
         return `
           <button onclick="selectAccount('${acc.name}'); toggleAccountMenu(false);"
-            class="w-full flex items-center justify-between p-2 rounded-xl transition-all text-left ${isSel ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'}">
-            <div class="flex items-center gap-3">
-              ${createAvatarHTML(acc, 'w-9 h-9 text-[11px]', isSel, false)}
-              <div>
-                <div class="text-xs font-semibold">${acc.name}</div>
-                <div class="text-[10px] ${isSel ? 'text-slate-300' : 'text-slate-500'}">${acc.role}</div>
+            class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${isSel ? 'bg-slate-900 text-white' : 'hover:bg-white/90 text-slate-800'}">
+            <div class="flex items-center gap-2.5 min-w-0 pr-2">
+              ${renderAvatar(acc, 'w-7 h-7', isSel)}
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">${acc.name}</div>
+                <div class="text-[10px] truncate ${isSel ? 'text-slate-300' : 'text-slate-500'}">${acc.role}</div>
               </div>
             </div>
-            <span class="text-[11px] mono px-2 py-0.5 rounded-full ${isSel ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-100 text-slate-600'}">${acc.count}</span>
+            ${isSel ? '<svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>' : ''}
           </button>
         `;
       }).join('');
@@ -671,7 +650,7 @@
       document.getElementById('inspectorDrawer').classList.add('translate-x-full');
     }
 
-    // Initialize Avatar Dock on load
+    // Initialize on load
     renderAvatarDock();
   </script>
 

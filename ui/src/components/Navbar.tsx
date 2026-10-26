@@ -72,12 +72,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Account Switcher Popover Filter */}
+          {/* Clean Modern Account Switcher Pill */}
           <ActorAccountSwitcherTrigger
             actors={actorProfiles}
             selectedActor={selectedActor}
             onSelectActor={setSelectedActor}
-            totalRecords={totalRecords}
           />
         </div>
 
