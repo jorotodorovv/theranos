@@ -1,22 +1,23 @@
 export interface Provenance {
   exhibit: string;
   page: number;
-  filename?: string;
-  bates?: string;
-  audio_file?: string;
-  audio_url?: string;
+  filename?: string | null;
+  bates?: string | null;
+  audio_file?: string | null;
+  audio_url?: string | null;
 }
 
 export interface Actors {
   from: string;
   to: string[];
+  cc?: string[];
 }
 
 export interface EvidenceAttachment {
   filename: string;
   url: string;
-  type?: string;
-  size?: string;
+  type?: string | null;
+  size?: string | null;
 }
 
 export interface RawEvidenceItem {
@@ -29,12 +30,16 @@ export interface RawEvidenceItem {
   quote: string | null;
   provenance: Provenance;
   tags: string[];
-  audio_file?: string;
-  audio_url?: string;
-  transcript?: string;
+  audio_file?: string | null;
+  audio_url?: string | null;
+  audio_duration?: string | null;
+  transcript?: string | null;
   topics?: string[];
-  image?: string;
-  attachment?: EvidenceAttachment;
+  image?: string | null;
+  attachment?: EvidenceAttachment | null;
+  body?: string | null;
+  subject?: string | null;
+  attachments?: string[];
 }
 
 export interface SessionMessage {
@@ -44,6 +49,7 @@ export interface SessionMessage {
   display_time: string;
   text: string;
   page: number;
+  exhibit?: string;
 }
 
 export interface TimelineCard {
@@ -57,17 +63,53 @@ export interface TimelineCard {
   title: string;
   anchor_quote: string | null;
   anchor_actor: string;
+  to_actors?: string[];
   participants: string[];
   message_count: number;
   provenance: Provenance;
+  bates?: string | null;
+  filename?: string | null;
   tags: string[];
   messages: SessionMessage[];
-  audio_file?: string;
-  audio_url?: string;
-  transcript?: string;
+  audio_file?: string | null;
+  audio_url?: string | null;
+  audio_duration?: string | null;
+  transcript?: string | null;
   topics?: string[];
-  image?: string;
-  attachment?: EvidenceAttachment;
+  image?: string | null;
+  attachment?: EvidenceAttachment | null;
+  body?: string | null;
+  subject?: string | null;
+  attachments?: string[];
+}
+
+export interface SelectedInspectorData {
+  exhibit: string;
+  page: number;
+  title: string;
+  text: string;
+  from: string;
+  to: string;
+  toList?: string[];
+  participants?: string[];
+  messages?: SessionMessage[];
+  timestamp?: string;
+  blobBaseUrl?: string;
+  channel?: 'imessage' | 'email' | 'document' | 'news' | 'audio' | string;
+  track?: 'private_reality' | 'public_representation' | 'regulatory';
+  tags?: string[];
+  bates?: string | null;
+  filename?: string | null;
+  is_session?: boolean;
+  message_count?: number;
+  audio_file?: string | null;
+  audio_url?: string | null;
+  audio_duration?: string | null;
+  transcript?: string | null;
+  topics?: string[];
+  image?: string | null;
+  attachment?: EvidenceAttachment | null;
+  body?: string | null;
 }
 
 export interface ActorAccountSummary {

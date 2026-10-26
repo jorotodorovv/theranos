@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 import urllib.parse
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
 from theranos_parser.parsers.base import BaseParser
 from theranos_parser.models import (
@@ -15,11 +16,14 @@ from theranos_parser.models import (
     Provenance,
 )
 
+DEFAULT_BLOB_BASE_URL = "https://blob.yourdomain.com"
+
 # Known canonical exhibits and their specific trial significance & soundbites
 EXHIBIT_METADATA = {
     "1348-1": {
         "title": "Holmes Pitch: Micro-sampling & Pharma/Military Contracts",
         "time_offset_min": 0,
+        "duration": "02:48",
         "quote": (
             "when I started the company we knew that it would take us a long time to be able to "
             "establish an infrastructure that could uh do any lab test that is run in a traditional "
@@ -30,6 +34,7 @@ EXHIBIT_METADATA = {
     "1348-2": {
         "title": "Holmes Pitch: 60% Lab Variance vs <5% Theranos Accuracy Claim",
         "time_offset_min": 5,
+        "duration": "03:34",
         "quote": (
             "centralized lab variance is about 60%... and so by reducing the variance we've built the "
             "capability to catch the beginning of the disease... in our framework our variance is less than 5%"
@@ -39,6 +44,7 @@ EXHIBIT_METADATA = {
     "1348-3": {
         "title": "Holmes Pitch: Retail Rollout & $75 Share Price History",
         "time_offset_min": 10,
+        "duration": "04:15",
         "quote": (
             "We have launched our retail infrastructure. We are operating now in California and in Arizona... "
             "when we started the company we set the share price at 82 cents a share and we had executed "
@@ -49,6 +55,7 @@ EXHIBIT_METADATA = {
     "1348-4": {
         "title": "Holmes Pitch: $7B Valuation & Series B Capitalization",
         "time_offset_min": 15,
+        "duration": "02:40",
         "quote": (
             "The pre-money valuation was a little over $7 billion. Our share price is $75... "
             "we'll be rolling out in Walgreens stores through California and Arizona throughout 2014."
@@ -58,6 +65,7 @@ EXHIBIT_METADATA = {
     "1348-5": {
         "title": "Holmes Pitch: $100M+ Equity Raise & Partner Valuations",
         "time_offset_min": 20,
+        "duration": "02:48",
         "quote": (
             "We're in the middle of a transaction now where we're raising in the $100 million range... "
             "we've had valuations that are north of $75 a share."
@@ -67,6 +75,7 @@ EXHIBIT_METADATA = {
     "1348-6": {
         "title": "Holmes Pitch: Claimed Military Medevac & Special Ops Deployment",
         "time_offset_min": 25,
+        "duration": "06:09",
         "quote": (
             "work in the Middle East and specifically in Afghanistan... the ability to take a technology like this "
             "and put it in flight specifically on a medevac has the potential to change survival rates... "
@@ -77,6 +86,7 @@ EXHIBIT_METADATA = {
     "1348-7": {
         "title": "Holmes Pitch: Stealth Strategy & Market Share Preservation",
         "time_offset_min": 35,
+        "duration": "00:26",
         "quote": (
             "exactly the reason that we were so aggressive about being in stealth mode was to uh "
             "preserve the window for capturing as much market share as possible without direct competition."
@@ -86,6 +96,7 @@ EXHIBIT_METADATA = {
     "1349-1": {
         "title": "Holmes Pitch: $30 Pricing, Boies IP Defense & $160B Medicare Savings Claim",
         "time_offset_min": 40,
+        "duration": "08:30",
         "quote": (
             "We have a great lawyer, David Boies, who joins us at all of our board meetings who also does "
             "our IP litigation... We're taking the same tests and making them available for $30... savings to Medicare "
@@ -117,6 +128,103 @@ class AudioTranscriptParser(BaseParser):
         )
         return bool(has_transcript_header)
 
+    @staticmethod
+    def _format_transcript(raw_transcript: str) -> str:
+        """
+        Cleans page headers/footers across page boundaries, unwraps hard PDF line breaks
+        within paragraphs, normalizes speaker turn labels, and repairs split-word artifacts.
+        """
+        t = raw_transcript.replace("\x0c", "\n")
+
+        # Join mid-sentence page breaks seamlessly where footer + next page header appear consecutively
+        t = re.sub(
+            r"\n?\s*United\s+States\s+v\.\s+Elizabeth\s+A\.\s+Holmes,\s+et\s+al\.\s+Page\s+\d+\s*"
+            r"(?:THERANOS\s+INVESTOR\s+UPDATE\s+CALL\s*—\s*OFFICIAL\s+TRIAL\s+EXHIBIT\s+TRANSCRIPT[^\n]*\s*)?"
+            r"(?:TRIAL\s+EXHIBIT\s+[0-9]+-[0-9]+\s*)?",
+            "\n",
+            t,
+            flags=re.IGNORECASE,
+        )
+
+        # Strip any remaining standalone headers/footers
+        t = re.sub(
+            r"THERANOS\s+INVESTOR\s+UPDATE\s+CALL\s*—\s*OFFICIAL\s+TRIAL\s+EXHIBIT\s+TRANSCRIPT[^\n]*",
+            "",
+            t,
+            flags=re.IGNORECASE,
+        )
+        t = re.sub(r"TRIAL\s+EXHIBIT\s+[0-9]+-[0-9]+", "", t, flags=re.IGNORECASE)
+        t = re.sub(
+            r"United\s+States\s+v\.\s+Elizabeth\s+A\.\s+Holmes,\s+et\s+al\.\s+Page\s+\d+",
+            "",
+            t,
+            flags=re.IGNORECASE,
+        )
+
+        # Repair transcription/OCR split words and typos
+        repairs = [
+            (r"\bexec\s+ution\b", "execution"),
+            (r"\bmarket\s+owner\s+ship\b", "market ownership"),
+            (r"\bexecute\s+ing\b", "executing"),
+            (r"\btechnologydriven\b", "technology-driven"),
+            (r"\bout-ofpocket\b", "out-of-pocket"),
+            (r"\bPaloAlto\b", "Palo Alto"),
+            (r"\bsix-w\s+week\b", "six-week"),
+            (r"\bclinical\s+decisionm\b", "clinical decisions"),
+            (r"\bceue\s+up\b", "queue up"),
+            (r"\bDavid\s+Boy\b", "David Boies"),
+            (r"\bdoes\s+um\s+RIP\s+litigation\b", "does um our IP litigation"),
+            (r"\bTheronos\b", "Theranos"),
+        ]
+        for pat, repl in repairs:
+            t = re.sub(pat, repl, t)
+
+        # Group lines into speaker turns / paragraphs while unwrapping PDF hard line wraps
+        speaker_re = re.compile(
+            r"^(Questioner|Larry\s+Gertis|Operator\s*/\s*Elizabeth\s+Holmes|Elizabeth\s+Holmes|Operator)\s*:\s*",
+            re.IGNORECASE,
+        )
+        paragraphs: List[str] = []
+        current_lines: List[str] = []
+
+        for raw_line in t.splitlines():
+            line = raw_line.strip()
+            if not line:
+                if current_lines:
+                    paragraphs.append(" ".join(current_lines))
+                    current_lines = []
+                continue
+
+            if speaker_re.match(line):
+                if current_lines:
+                    paragraphs.append(" ".join(current_lines))
+                    current_lines = []
+                current_lines.append(line)
+            elif re.match(r"^(?:We\s+do\s+have\s+offers|Uh\s+in\s+so\s+far|Uh\s+the\s+potential|In\s+terms\s+of\s+the\s+military|But\s+as\s+we\s+get|And\s+there\s+are\s+additional|And\s+because\s+we've\s+made)", line):
+                # Natural paragraph break inside a long monologue
+                if current_lines:
+                    paragraphs.append(" ".join(current_lines))
+                    current_lines = []
+                current_lines.append(line)
+            else:
+                current_lines.append(line)
+
+        if current_lines:
+            paragraphs.append(" ".join(current_lines))
+
+        cleaned_paragraphs = [re.sub(r"\s+", " ", p).strip() for p in paragraphs if p.strip()]
+        if not cleaned_paragraphs:
+            return ""
+
+        # Ensure the opening turn has an explicit speaker label if it starts directly with a quote/monologue
+        if not speaker_re.match(cleaned_paragraphs[0]):
+            first_p = cleaned_paragraphs[0]
+            if not first_p.startswith('"'):
+                first_p = f'"{first_p}"'
+            cleaned_paragraphs[0] = f"Elizabeth Holmes: {first_p}"
+
+        return "\n\n".join(cleaned_paragraphs)
+
     def parse(
         self,
         text: str,
@@ -124,7 +232,7 @@ class AudioTranscriptParser(BaseParser):
         provenance_info: Dict[str, Any],
     ) -> List[TrialEvidenceItem]:
         """Parses audio transcript text into normalized TrialEvidenceItem records."""
-        if not text:
+        if not text or not self.can_parse(text, tables):
             return []
 
         # Extract Audio File Source
@@ -136,7 +244,6 @@ class AudioTranscriptParser(BaseParser):
         if exhibit_match:
             exhibit_raw = exhibit_match.group(1).strip()
         else:
-            # Fallback to header or provenance
             header_exhibit = re.search(r"TRIAL\s+EXHIBIT\s+([0-9]+-[0-9]+)", text, re.IGNORECASE)
             if header_exhibit:
                 exhibit_raw = f"Trial Exhibit {header_exhibit.group(1).strip()}"
@@ -168,26 +275,8 @@ class AudioTranscriptParser(BaseParser):
             text,
             re.IGNORECASE,
         )
-        if transcript_match:
-            raw_transcript = transcript_match.group(1)
-        else:
-            raw_transcript = text
-
-        # Clean transcript: strip page headers/footers and form-feeds
-        cleaned_transcript = re.sub(
-            r"THERANOS\s+INVESTOR\s+UPDATE\s+CALL\s*—\s*OFFICIAL\s+TRIAL\s+EXHIBIT\s+TRANSCRIPT[^\n]*",
-            "",
-            raw_transcript,
-            flags=re.IGNORECASE,
-        )
-        cleaned_transcript = re.sub(r"TRIAL\s+EXHIBIT\s+[0-9]+-[0-9]+", "", cleaned_transcript, flags=re.IGNORECASE)
-        cleaned_transcript = re.sub(
-            r"United\s+States\s+v\.\s+Elizabeth\s+A\.\s+Holmes,\s+et\s+al\.\s+Page\s+\d+",
-            "",
-            cleaned_transcript,
-            flags=re.IGNORECASE,
-        )
-        cleaned_transcript = cleaned_transcript.replace("\x0c", "\n").strip()
+        raw_transcript = transcript_match.group(1) if transcript_match else text
+        cleaned_transcript = self._format_transcript(raw_transcript)
 
         # Identify clip key (e.g. "1348-6")
         clip_key_match = re.search(r"(1348-[1-7]|1349-1)", exhibit_norm)
@@ -204,11 +293,16 @@ class AudioTranscriptParser(BaseParser):
         pst_hour = 9 + (offset_min // 60)
         display_time = f"Dec 20, 2013 • {pst_hour:02d}:{minute:02d} AM"
 
-        # Actors
-        from_actor = primary_speakers[0] if primary_speakers else "Elizabeth Holmes"
-        to_actors = [s for s in primary_speakers[1:] if s]
+        # Actors: Elizabeth Holmes is always the primary speaker making the representations on the call
+        has_holmes = any("holmes" in s.lower() for s in primary_speakers)
+        if has_holmes or not primary_speakers:
+            from_actor = "Elizabeth Holmes"
+            to_actors = [s for s in primary_speakers if "holmes" not in s.lower()]
+        else:
+            from_actor = primary_speakers[0]
+            to_actors = [s for s in primary_speakers[1:] if s]
+
         to_actors.extend(["Theranos Investors", "Bryan Tolbert"])
-        # Deduplicate
         seen = set()
         dedup_to = []
         for a in to_actors:
@@ -218,13 +312,12 @@ class AudioTranscriptParser(BaseParser):
 
         # Title
         title = clip_meta.get("title") or (
-            f"Holmes Investor Call: {topics[0]}" if topics else f"Holmes Investor Call {clip_key}"
+            f"Holmes Investor Call: {topics[0]}" if topics else f"Holmes Investor Call {clip_key}".strip()
         )
 
         # Key Quote
         quote = clip_meta.get("quote")
         if not quote:
-            # Fallback: extract first substantial sentence
             sentences = [s.strip() for s in re.split(r"[.!?]\s+", cleaned_transcript) if len(s.strip()) > 30]
             quote = sentences[0] if sentences else cleaned_transcript[:180]
 
@@ -237,9 +330,14 @@ class AudioTranscriptParser(BaseParser):
             if topic_tag and topic_tag not in base_tags:
                 base_tags.append(topic_tag)
 
-        # Audio URL placeholder
+        # Audio URL and duration
         audio_name = audio_file or (f"Trial Exh. {clip_key}.wav" if clip_key else "audio_recording.wav")
-        audio_url = f"https://blob.yourdomain.com/audio/{urllib.parse.quote(audio_name)}"
+        blob_base = os.getenv("THERANOS_AUDIO_BASE_URL", DEFAULT_BLOB_BASE_URL).rstrip("/")
+        if not blob_base.endswith("/audio"):
+            audio_url = f"{blob_base}/audio/{urllib.parse.quote(audio_name)}"
+        else:
+            audio_url = f"{blob_base}/{urllib.parse.quote(audio_name)}"
+        audio_duration = clip_meta.get("duration")
 
         provenance = Provenance(
             exhibit=exhibit_norm,
@@ -262,6 +360,7 @@ class AudioTranscriptParser(BaseParser):
             tags=list(dict.fromkeys(base_tags)),
             audio_file=audio_name,
             audio_url=audio_url,
+            audio_duration=audio_duration,
             transcript=cleaned_transcript,
             topics=topics,
         )

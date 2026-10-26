@@ -89,13 +89,16 @@ export function parseCardDateTime(card: TimelineCard): ParsedCardDateTime {
 }
 
 export function estimateCardHeight(card: TimelineCard): number {
-  if (card.is_session && card.messages.length > 1) {
-    return 290;
+  if (card.channel === 'audio') {
+    return 310;
+  }
+  if (card.channel === 'imessage') {
+    return card.messages.length > 1 ? 290 : 230;
   }
   if (card.anchor_quote) {
-    return 205;
+    return 210;
   }
-  return 155;
+  return 160;
 }
 
 export interface EraMarkerLayout {
@@ -150,7 +153,7 @@ export function calculateTimelineLayout(
   });
 
   const eraMarkers: EraMarkerLayout[] = [];
-  const seenYears = new Set<number>();
+  const seenEraYears = new Set<number>();
 
   const positions: Record<string, number> = {};
   const colBottom: Record<TimelineCard['track'], number> = {
@@ -176,11 +179,12 @@ export function calculateTimelineLayout(
 
     if (i === 0 || !prevParsed) {
       // First card: place the initial era marker with generous breathing room
-      seenYears.add(parsed.year);
+      const initialEra = getEraForYear(parsed.year);
+      seenEraYears.add(initialEra.year);
       const eraY = 16;
       eraMarkers.push({
-        year: parsed.year,
-        era: getEraForYear(parsed.year),
+        year: initialEra.year,
+        era: initialEra,
         y: eraY,
       });
 
@@ -206,18 +210,22 @@ export function calculateTimelineLayout(
     } else {
       // New date, month, or year: advance below all cards from earlier dates
       maxBottomBeforeCurrentDate = overallMaxBottom;
+      const cardEra = getEraForYear(parsed.year);
+      const prevEra = getEraForYear(prevParsed.year);
 
-      if (parsed.year !== prevParsed.year) {
+      if (cardEra.year !== prevEra.year) {
         const eraY = maxBottomBeforeCurrentDate + 36;
-        if (!seenYears.has(parsed.year)) {
-          seenYears.add(parsed.year);
+        if (!seenEraYears.has(cardEra.year)) {
+          seenEraYears.add(cardEra.year);
           eraMarkers.push({
-            year: parsed.year,
-            era: getEraForYear(parsed.year),
+            year: cardEra.year,
+            era: cardEra,
             y: eraY,
           });
+          currentDateGap = 96; // Generous spacing for era marker banner and margins
+        } else {
+          currentDateGap = 24;
         }
-        currentDateGap = 96; // Generous spacing for era marker banner and margins
       } else if (parsed.month !== prevParsed.month) {
         currentDateGap = 24;
       } else {

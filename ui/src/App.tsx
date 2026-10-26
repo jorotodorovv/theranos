@@ -3,8 +3,8 @@ import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
-import { ForensicInspectorDrawer, type SelectedInspectorData } from './components/ForensicInspectorDrawer';
-import type { TimelineCard } from './types';
+import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import type { TimelineCard, SelectedInspectorData } from './types';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
@@ -43,22 +43,37 @@ export default function App() {
   };
 
   const handleSelectCard = (card: TimelineCard) => {
+    const distinctRecipients =
+      card.to_actors && card.to_actors.length > 0
+        ? card.to_actors
+        : card.participants.filter((p) => p !== card.anchor_actor);
+
     setInspectorData({
       exhibit: card.provenance.exhibit,
       page: card.provenance.page,
       title: card.title,
       text: card.anchor_quote || card.title,
       from: card.anchor_actor,
-      to: card.participants.filter((p) => p !== card.anchor_actor).join(', ') || 'All',
+      to: distinctRecipients.join(', ') || card.anchor_actor,
+      toList: distinctRecipients,
+      participants: card.participants,
       messages: card.messages,
       timestamp: card.display_time,
       channel: card.channel,
+      track: card.track,
+      tags: card.tags,
+      bates: card.bates || card.provenance.bates,
+      filename: card.filename || card.provenance.filename,
+      is_session: card.is_session,
+      message_count: card.message_count,
       audio_file: card.audio_file,
       audio_url: card.audio_url,
+      audio_duration: card.audio_duration,
       transcript: card.transcript,
       topics: card.topics,
       image: card.image,
       attachment: card.attachment,
+      body: card.body,
     });
   };
 
@@ -76,6 +91,7 @@ export default function App() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
+        onResetAll={() => setSelectedDateRange(null)}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -86,12 +102,14 @@ export default function App() {
           <div className="flex flex-col items-center justify-center py-32 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
             <span className="text-xs mono text-slate-500">
-              Loading 1,666 trial exhibits into client memory...
+              Loading trial exhibits into client memory...
             </span>
           </div>
         ) : error ? (
           <div className="glass-card rounded-2xl p-8 max-w-md mx-auto text-center border-rose-300">
-            <h3 className="font-semibold text-rose-700 text-sm mb-1">Failed to load exhibits</h3>
+            <h3 className="font-semibold text-rose-700 text-sm mb-1">
+              Failed to load exhibits
+            </h3>
             <p className="text-xs text-slate-600 mono">{error}</p>
           </div>
         ) : (
@@ -107,7 +125,7 @@ export default function App() {
                   return (
                     <span
                       key={actor}
-                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-2xs"
+                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm"
                     >
                       <span>{prof.shortName}</span>
                       <button
@@ -137,6 +155,7 @@ export default function App() {
               setSelectedDateRange={setSelectedDateRange}
               monthDensity={monthDensity}
               yearDensity={yearDensity}
+              totalRecords={totalRecords}
             />
 
             {/* Main Content: 3-Column Evidence Deck */}

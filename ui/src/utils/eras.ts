@@ -12,6 +12,7 @@ export interface EraInfo {
 
 export const ERA_MILESTONES: Record<number, string> = {
   2008: 'Pharma Validations (GSK/Pfizer)',
+  2009: 'Pharma Validations (Pfizer/Schering-Plough)',
   2010: 'Edison Early Development',
   2011: 'Safeway Partnership Deck',
   2012: 'Retail Expansion & Device Delays',

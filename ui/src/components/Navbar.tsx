@@ -9,6 +9,9 @@ interface NavbarProps {
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
+  onResetAll?: () => void;
+  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
@@ -20,14 +23,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedActors,
   onToggleActor,
   onClearActors,
+  onResetAll,
+  setSelectedTrack,
   actorProfiles,
   totalRecords,
   visibleCards,
 }) => {
+  const formattedTotal = (totalRecords || 1552).toLocaleString();
+
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
       <div className="max-w-[1700px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-        
         {/* Brand & Identity */}
         <div className="flex items-center gap-3">
           <div
@@ -35,6 +41,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setSearchQuery('');
               onClearActors();
+              setSelectedTrack?.('all');
+              onResetAll?.();
             }}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
@@ -53,13 +61,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search 1,666 exhibits, quotes, actors, Bates numbers..."
+              placeholder={`Search ${formattedTotal} records, quotes, actors, transcripts, Bates...`}
               className="w-full pl-10 pr-9 py-2 text-xs md:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -78,14 +86,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Repository Stats */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-xs">
-            <span className="font-semibold text-slate-800">{visibleCards}</span>
+          <div className="flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm">
+            <span className="font-semibold text-slate-800">
+              {visibleCards.toLocaleString()}
+            </span>
             <span>cards</span>
             <span className="text-slate-300">/</span>
-            <span>{totalRecords} records</span>
+            <span>{formattedTotal} records</span>
           </div>
         </div>
-
       </div>
     </header>
   );
