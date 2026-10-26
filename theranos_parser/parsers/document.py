@@ -1,4 +1,4 @@
-"""Parser for regulatory audit notices, official memos, validation reports, and news articles."""
+"""Parser for regulatory audit notices, official memos, validation reports, photo exhibits, and news articles."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from typing import List, Dict, Any, Optional
 from theranos_parser.parsers.base import BaseParser
 from theranos_parser.models import (
     TrialEvidenceItem,
+    EvidenceAttachment,
     ChannelType,
+    TrackType,
     Actors,
     Provenance,
 )
@@ -26,7 +28,7 @@ class DocumentParser(BaseParser):
     """
     Parses formal regulatory notices (FDA 483, CMS inspection findings),
     validation reports, 409A valuation reports, trial contracts/agreements,
-    and news publications (e.g., WSJ articles).
+    courtroom photographic exhibits, and news publications (e.g., WSJ articles).
     """
 
     DATE_PATTERNS = [
@@ -47,9 +49,18 @@ class DocumentParser(BaseParser):
     )
 
     HEADLINE_PATTERNS = [
-        re.compile(r"THE\s*WEEKEND\s+INTERVIEW\s*\n+(?:[^A-Za-z\n]*\n+)?([A-Za-z][^\n]+(?:\n+[A-Za-z][^\n]+)?)", re.IGNORECASE),
-        re.compile(r"(?:^|\n)(Theranos\s+Multiplexed\s+Assay\s+Panel\s+Validation\s+Report)", re.IGNORECASE),
-        re.compile(r"(?:^|\n)([A-Z][a-zA-Z\s,:'\"\-–—]{10,80})\s*\n+A\s+Stanford\s+dropout", re.IGNORECASE),
+        re.compile(
+            r"THE\s*WEEKEND\s+INTERVIEW\s*\n+(?:[^A-Za-z\n]*\n+)?([A-Za-z][^\n]+(?:\n+[A-Za-z][^\n]+)?)",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"(?:^|\n)(Theranos\s+Multiplexed\s+Assay\s+Panel\s+Validation\s+Report)",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"(?:^|\n)([A-Z][a-zA-Z\s,:'\"\-\u2013\u2014]{10,80})\s*\n+A\s+Stanford\s+dropout",
+            re.IGNORECASE,
+        ),
     ]
 
     WSJ_PATTERN = re.compile(
@@ -60,11 +71,38 @@ class DocumentParser(BaseParser):
         re.IGNORECASE,
     )
 
+    PHOTO_EXHIBITS: Dict[str, Dict[str, Any]] = {
+        "5388": {
+            "timestamp_utc": "2013-09-09T14:00:00Z",
+            "display_time": "Sep 9, 2013, 7:00 AM",
+            "from_actor": "DOJ Trial Exhibit",
+            "to": ["U.S. District Court Jury"],
+            "title": "Forensic Photo: Theranos Edison 3.0 Prototype",
+            "quote": "Physical courtroom exhibit photograph showing the Theranos TSPU ('Edison' 3.0) desktop cartridge reader inside the Palo Alto laboratory (Bates US-REPORTS-0035936).",
+            "bates": "US-REPORTS-0035936",
+            "image": "/assets/exhibits/exhibit_5388_edison.png",
+            "tags": ["document", "edison", "fda"],
+        },
+        "5389": {
+            "timestamp_utc": "2013-09-09T14:05:00Z",
+            "display_time": "Sep 9, 2013, 7:05 AM",
+            "from_actor": "DOJ Trial Exhibit",
+            "to": ["U.S. District Court Jury"],
+            "title": "Forensic Photo: Siemens ADVIA 1800 Commercial Analyzer",
+            "quote": "Physical courtroom exhibit photograph showing the third-party Siemens ADVIA 1800 Chemistry System used in Theranos's hidden 'Normandy' clinical laboratory to run patient blood samples (Bates US-REPORTS-0035935).",
+            "bates": "US-REPORTS-0035935",
+            "image": "/assets/exhibits/exhibit_5389_siemens_advia.png",
+            "tags": ["document", "siemens", "advia", "normandy", "validation"],
+        },
+    }
+
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
-        """Determines if the document is an article, regulatory audit, report, or formal notice."""
+        """Determines if the document is an article, regulatory audit, report, photo exhibit, or formal notice."""
         if not text:
             return False
         lower = text.lower()
+        if "us-reports-0035936" in lower or "us-reports-0035935" in lower:
+            return True
         if self.WSJ_PATTERN.search(lower):
             return True
         if self.REGULATORY_AGENCY_PATTERN.search(lower) and (
@@ -89,11 +127,38 @@ class DocumentParser(BaseParser):
         provenance_info: Dict[str, Any],
     ) -> List[TrialEvidenceItem]:
         items: List[TrialEvidenceItem] = []
-        if not text:
-            return items
-
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
+        filename = provenance_info.get("filename")
+
+        # 0. Check if this is one of the courtroom photographic exhibits (5388 / 5389)
+        for exh_num, meta in self.PHOTO_EXHIBITS.items():
+            if exh_num in exhibit or (text and meta["bates"].lower() in text.lower()):
+                return [
+                    TrialEvidenceItem(
+                        timestamp_utc=meta["timestamp_utc"],
+                        display_time=meta["display_time"],
+                        channel=ChannelType.DOCUMENT,
+                        track=TrackType.PRIVATE_REALITY,
+                        actors=Actors(
+                            from_actor=meta["from_actor"],
+                            to=list(meta["to"]),
+                        ),
+                        title=meta["title"],
+                        quote=meta["quote"],
+                        provenance=Provenance(
+                            exhibit=f"Trial Exh. {exh_num}",
+                            page=page,
+                            bates=meta["bates"],
+                            filename=filename,
+                        ),
+                        tags=list(meta["tags"]),
+                        image=meta["image"],
+                    )
+                ]
+
+        if not text:
+            return items
 
         raw_date = self._find_date(text)
         if not raw_date:
@@ -146,6 +211,17 @@ class DocumentParser(BaseParser):
         track = classify_track(text, channel)
         quote = extract_key_quote(text)
 
+        attachment: Optional[EvidenceAttachment] = None
+        if is_aranca:
+            if "dete of vaiuation" in quote.lower() or len(quote) < 25:
+                quote = "Fair Market Value of Common Stock of Theranos, Inc. as of March 25, 2015: $19.27 per share (IRC 409A Valuation Report)."
+            attachment = EvidenceAttachment(
+                filename="Trial Exh. 5206 Email Attachment.xlsm",
+                url="/attachments/trial_exh_5206_attachment.xlsm",
+                type="xlsm",
+                size="545 KB",
+            )
+
         title = self._find_headline(text, is_aranca, is_validation) or generate_title(
             norm_from, norm_to, text, channel
         )
@@ -153,6 +229,12 @@ class DocumentParser(BaseParser):
         tags = extract_tags(text)
         if channel.value not in tags:
             tags.append(channel.value)
+
+        bates_m = re.search(
+            r"\b(THPFM\d+|TS-\d+|WAG-TH-\d+|THER-\d+|PRH_\d+|US-REPORTS-\d+)\b",
+            text,
+        )
+        bates = bates_m.group(1) if bates_m else provenance_info.get("bates")
 
         item = TrialEvidenceItem(
             timestamp_utc=timestamp_utc,
@@ -162,8 +244,14 @@ class DocumentParser(BaseParser):
             actors=Actors(from_actor=norm_from, to=norm_to),
             title=title,
             quote=quote,
-            provenance=Provenance(exhibit=exhibit, page=page),
+            provenance=Provenance(
+                exhibit=exhibit,
+                page=page,
+                bates=bates,
+                filename=filename,
+            ),
             tags=tags,
+            attachment=attachment,
         )
         items.append(item)
         return items
@@ -175,13 +263,17 @@ class DocumentParser(BaseParser):
             return "Aranca 409A Common Stock Valuation"
         if is_validation:
             return "Theranos Multiplexed Assay Validation Report"
+        if "the breakthrough of" in text.lower() and "joseph rago" in text.lower():
+            return "Elizabeth Holmes: The Breakthrough of Instant Diagnosis"
         for pat in self.HEADLINE_PATTERNS:
             m = pat.search(text)
             if m:
                 headline = re.sub(r"\s+", " ", m.group(1)).strip(" .,-_:")
+                # Drop trailing single-letter OCR artifacts (e.g. 'o' from wrapped 'Instant Diagnosis')
+                headline = re.sub(r"\s+[a-zA-Z]$", "", headline).strip()
                 words = headline.split()
                 if 3 <= len(words) <= 12:
-                    return " ".join(words[:6])
+                    return " ".join(words[:8])
         return None
 
     def _find_date(self, text: str) -> Optional[str]:

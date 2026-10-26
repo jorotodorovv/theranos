@@ -31,10 +31,10 @@ class CellebriteParser(BaseParser):
     Handles iPhone iMessage forensic table logs (e.g. Holmes iPhone iMessage logs).
     """
 
-    # Require actual MM/DD/YYYY or MM/DD/YY date before time, allowing OCR artifacts like $ for 9 or collapsed whitespace
+    # Require actual MM/DD/YYYY or MM/DD/YY date before time, allowing OCR artifacts like $ for 9, B for 8, C for 0, etc.
     TIMESTAMP_PATTERN = re.compile(
-        r"(\d{1,2}[/\s]\d{1,2}[/7](?:201\d|200\d|\d{2})\d?\s*[$0-9]{1,2}[:.][$0-9]{2}(?:[:.][$0-9]{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?(?:\(UTC[-+]?\d+\))?|"
-        r"\d{2}\d{2}[7/](?:201\d|200\d)\d?\s*[$0-9]{1,2}[:.][$0-9]{2}(?:[:.][$0-9]{2})?\s*(?:AM|PM|PV|PN|AV|P|M)?)",
+        r"([B\d]{1,2}[/,\s][\dCG]{1,3}[/7](?:201\d|200\d|\d{2})\d?\s*(?:[$0-9£]{1,2}\s+[0-9]{1,2}[:.;°][$0-9]{2}|[$0-9£]{1,2}[:.;°][$0-9CG]{2}(?:[:.;°][$0-9]{2})?)\s*(?:AM|PM|PV|PN|AV|AW|P|M)?(?:\(UTC[-+]?\d+\))?|"
+        r"\d{2}\d{2}[7/](?:201\d|200\d)\d?\s*[$0-9]{1,2}[:.;°][$0-9]{2}(?:[:.;°][$0-9]{2})?\s*(?:AM|PM|PV|PN|AV|AW|P|M)?)",
         re.IGNORECASE,
     )
 
@@ -46,28 +46,95 @@ class CellebriteParser(BaseParser):
         re.IGNORECASE,
     )
 
-    # Actor regexes for forensic table row detection
+    # Actor regexes for forensic table row detection (handling OCR variants across 5387A-H)
     HOLMES_RE = re.compile(
-        r"(?:\b|€)(?:[EB]l*i*z[a-z]*\s+H[a-z]+|eah2003|2h2003)\b", re.IGNORECASE
+        r"(?:\b|€|£)(?:[fEHB]l*i*z[a-z]*\s+[HA][a-z]+|E/izabeth\s+H[a-z]+|zabeth\s+[HA][a-z]+|eah\s*200[23]|2h2003|Sean2003)\b",
+        re.IGNORECASE,
     )
     SUNNY_RE = re.compile(
-        r"\b(?:S[a-z]+\s+[EB]al[a-z|!\\]+|sunnybal[a-z|!]+|sunnybai[a-z|!]+|isunnybal[a-z|!]+)\b",
+        r"(?:\b|\|)(?:S[a-z0-9|]{2,6}\s+[EBR][a-z|!\\]{3,8}|5ur\|ny\s+[EBR][a-z|!\\]+|SN\s+RAIWAN|sunnyba[a-z|!]+|sun[ntmh]yba[a-z|!]+|isunnyba[a-z|!]+|unnvh:l\\uani)\b",
+        re.IGNORECASE,
+    )
+    CHRISTIAN_RE = re.compile(
+        r"\bChristian\s+H[a-z]+\b",
         re.IGNORECASE,
     )
 
+    RECORD_ID_CONTINUATION_RE = re.compile(
+        r"(?:\b(?:MMS|MME|MMSE|MMS5|MM3|MMs|MAS|MiMS|MIVS|MVS|VMS|WMS|NIMS|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*[A-Z0-9]*[-_ \t]*\d+\b|^[|!\s]*[Q0]\d{3,4}\b|\b[0-9a-f]{10,14}\s*$)",
+        re.IGNORECASE,
+    )
+
+    GRID_NOISE_WORDS = {
+        "el",
+        "il",
+        "kl",
+        "ml",
+        "al",
+        "sr",
+        "pr",
+        "et",
+        "frosar",
+        "frostari",
+        "rrsam",
+        "enedmereaiy",
+        "pweeens",
+        "patmeemieveeny",
+        "nereteeeenn",
+        "sereemmnan",
+    }
+
+    @classmethod
+    def _strip_RightColumn_actors(cls, s: str) -> str:
+        """Truncates a continuation line at the first right-hand sender/recipient column match."""
+        positions = []
+        for pat in (cls.HOLMES_RE, cls.SUNNY_RE, cls.CHRISTIAN_RE):
+            m = pat.search(s)
+            if m:
+                positions.append(m.start())
+        if positions:
+            return s[: min(positions)]
+        return s
+
     @staticmethod
     def _clean_cellebrite_text(text: str) -> str:
-        """Strips record IDs, table borders, OCR noise words, and exhibit stamps."""
+        """Strips record IDs, Skype chat hashes, XML emoticons, table borders, OCR noise words, and exhibit stamps."""
+        # Strip XML emoticon tags e.g. <ss type="smile">:)</ss>
+        t = re.sub(r"<ss\b[^>]*>.*?</ss>", "", text, flags=re.I)
+        t = re.sub(r"</?ss\b[^>]*>", "", t, flags=re.I)
+
         # Strip forensic record IDs (e.g. MMS-SMS_027412, MME-5MS 027424, MMSE-5MS_027435, etc.)
         t = re.sub(
-            r"\b(?:MMS|MME|MMSE|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*[A-Z0-9]*[-_ \t]*\d+\b",
+            r"\b(?:Holmes_iPhone_iMessage[-_ \t]*)?(?:MMS|MME|MMSE|MMS5|MM3|MMs|MAS|MiMS|MIVS|MVS|VMS|WMS|NIMS|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*[A-Z0-9]*[-_ \t]*\d+\b",
             "",
-            text,
+            t,
             flags=re.I,
         )
+        t = re.sub(
+            r"\b(?:Holmes|Hoimes|Helmes)[-_ ]*(?:iPhone|iPhene|MacBookPro)[-_ ]*[A-Za-z0-9_-]*",
+            "",
+            t,
+            flags=re.I,
+        )
+
+        # Strip leading 4-5 digit Skype record numbers (e.g. 0009, 0179, 0203, 00165, Q206)
+        t = re.sub(r"^[|!\s~—–-]*[Q0]\d{3,4}\b", "", t)
+
+        # Strip Skype chat ID metadata (#sunnybalwani/$eah2003;..., chat52, trailing 10-14 char hex hashes)
+        t = re.sub(r"#?[a-z0-9_]+/\$[a-z0-9_]+;[0-9a-f]+", "", t, flags=re.I)
+        t = re.sub(r"\bchat\d+\b.*$", "", t, flags=re.I)
+        t = re.sub(r"\b[0-9a-f]{10,14}\b.*$", "", t, flags=re.I)
+
         # Strip exhibit stamps / Bates numbers / page numbers
         t = re.sub(
             r"\b(?:T[rn]ial\s+Exh\.|T[rn]al\s+Exh\.|DX|TX|Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+|Fed\.\s*R\.).*$",
+            "",
+            t,
+            flags=re.I,
+        )
+        # Strip trailing actor / phone number fragment artifacts from column 5-6 bleed
+        t = re.sub(
+            r"(?:\(\+\d[\d\s()-]*|\{\+\d[\d\s()-]*|\b8515\)|\b£515\b|\b55515\b|\b1\s*-5-15\b|-:li-lS|-Sié).*$",
             "",
             t,
             flags=re.I,
@@ -76,42 +143,56 @@ class CellebriteParser(BaseParser):
         t = re.sub(r"\[[A-Za-z\s|~_]+\]", "", t)
         # Strip table cell noise words
         t = re.sub(
-            r"\b(?:el|il|Kl|Ml|Al|SR|PR|FROSAR|FROSTARI|RRSAm|enedmereaiy|pweeens|patmeemieveeny)\b",
+            r"\b(?:el|il|Kl|Ml|Al|SR|PR|FROSAR|FROSTARI|RRSAm|enedmereaiy|pweeens|patmeemieveeny|nereteeeenn|sereemmnan)\b",
             "",
             t,
             flags=re.I,
         )
+        # Replace OCR pipe used as 'I' before space, and strip remaining table pipes/brackets
+        t = re.sub(r"(?:^|(?<=\s))\|(?=\s+[a-zA-Z])", "I", t)
+        t = re.sub(r"[|\[\]{}]", " ", t)
         # Clean extra whitespace and surrounding punctuation/table marks
         t = re.sub(r"\s+", " ", t).strip(" |[](){}-_~+=#.,;:")
         return t
 
-    @staticmethod
-    def _is_valid_continuation(line_str: str) -> bool:
-        """Determines if an OCR line is a valid continuation of an SMS/iMessage body."""
+    @classmethod
+    def _is_valid_continuation(cls, line_str: str) -> bool:
+        """
+        Determines if an OCR line is a valid continuation of an SMS/iMessage/Skype body.
+        Crucially cleans record IDs (e.g. 'MMS-SMS_009669' or '0179 ... 1d6bb6ed5ce2')
+        and right-hand column actor handles (e.g. '{sunnybalwanii') first, because in
+        Cellebrite PDF tables Column 1 wraps 'MMS-SMS_xxxxx' on the left and Column 6 wraps
+        'sunnybalwani'/'eah2003' on the right of the second line of the same row!
+        """
         s = line_str.strip()
-        if not s or len(s) < 4:
+        if not s or len(s) < 3:
             return False
-        # Cannot contain record IDs
-        if re.search(r"\b(?:MMS|MME|MMSE|SMS|SIMS|5MS|S0S|SAAS|3hS|3IVS|M5)[-_ \t]*\d+", s, re.I):
+        # Reject OCR table border noise lines containing multiple pipes or known grid noise tokens
+        if s.count("|") >= 2:
             return False
-        # Cannot be a row start / actor header
-        if re.search(r"(?:Holmes|Hoimes|Haoimes|Sunny|Balwani|iMessage|MacBookPro)", s, re.I):
+        raw_words = [w.lower() for w in re.findall(r"\b[A-Za-z]{2,}\b", s)]
+        if any(w in cls.GRID_NOISE_WORDS for w in raw_words):
             return False
-        # Cannot contain date
+        # Cannot be a new row header with device type or full dates
+        if re.search(
+            r"(?:Holmes_iPhone|Holmes_MacBook|Hoimes_iPhone|Helmes_iPhene|MacBookPro|Message\s+Sent|Record\s+Type)",
+            s,
+            re.I,
+        ):
+            return False
         if re.search(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}", s):
             return False
-        # Cannot be table borders
-        if re.search(r"[|\[\]{}]", s):
+
+        # Truncate any right-hand actor column bleed (e.g. '{sunnybalwanii' at end of line)
+        s_before_actors = cls._strip_RightColumn_actors(s)
+        cleaned = cls._clean_cellebrite_text(s_before_actors)
+        if not cleaned or len(cleaned) < 2:
             return False
-        # Must have at least 3 legitimate words
-        words = re.findall(r"\b[A-Za-z]{2,}\b", s)
-        if len(words) < 3:
-            return False
-        noise_words = {
-            "el", "il", "kl", "ml", "al", "sr", "pr", "frosar", "frostari",
-            "rrsam", "enedmereaiy", "pweeens", "patmeemieveeny"
-        }
-        if any(w.lower() in noise_words for w in words):
+
+        has_rec_id = bool(cls.RECORD_ID_CONTINUATION_RE.search(s))
+        words = re.findall(r"\b[A-Za-z]{2,}\b", cleaned)
+        min_words = 1 if has_rec_id else 2
+        if len(words) < min_words:
             return False
         return True
 
@@ -135,6 +216,7 @@ class CellebriteParser(BaseParser):
                 "mms swis",
                 "macbookpro",
                 "eah2003",
+                "eah2002",
                 "record type",
                 "racord type",
             )
@@ -171,6 +253,12 @@ class CellebriteParser(BaseParser):
     ) -> List[TrialEvidenceItem]:
         items: List[TrialEvidenceItem] = []
 
+        # Extract Bates number from page text if not already in provenance_info
+        if text and not provenance_info.get("bates"):
+            bates_m = re.search(r"\b(PRH_\d+|THPFM\d+|US-REPORTS-\d+)\b", text)
+            if bates_m:
+                provenance_info = dict(provenance_info, bates=bates_m.group(1))
+
         # 1. Try parsing extracted tables first
         table_items = self._parse_from_tables(tables, provenance_info)
         if table_items:
@@ -201,9 +289,30 @@ class CellebriteParser(BaseParser):
         items: List[TrialEvidenceItem] = []
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
+        filename = provenance_info.get("filename")
+        bates = provenance_info.get("bates")
 
         lines = text.splitlines()
         pending_record = None
+
+        def flush_pending(rec: Optional[Dict[str, Any]]) -> None:
+            if not rec:
+                return
+            full_msg = self._clean_cellebrite_text(" ".join(rec["msg_parts"]))
+            if full_msg and not is_conversational_noise(full_msg):
+                it = self._build_item(
+                    raw_time=rec["raw_time"],
+                    text=full_msg,
+                    sender=rec["sender"],
+                    recipient=rec["recipient"],
+                    msg_type="iMessage",
+                    exhibit=exhibit,
+                    page=page,
+                    filename=filename,
+                    bates=bates,
+                )
+                if it:
+                    items.append(it)
 
         for line in lines:
             line_str = line.strip()
@@ -216,25 +325,14 @@ class CellebriteParser(BaseParser):
                 line_str,
                 re.I,
             ):
+                if pending_record:
+                    pending_record["closed"] = True
                 continue
 
             ts_match = self.TIMESTAMP_PATTERN.search(line_str)
             if ts_match and ts_match.start() < 55:
-                if pending_record:
-                    full_msg = self._clean_cellebrite_text(" ".join(pending_record["msg_parts"]))
-                    if full_msg and not is_conversational_noise(full_msg):
-                        it = self._build_item(
-                            raw_time=pending_record["raw_time"],
-                            text=full_msg,
-                            sender=pending_record["sender"],
-                            recipient=pending_record["recipient"],
-                            msg_type="iMessage",
-                            exhibit=exhibit,
-                            page=page,
-                        )
-                        if it:
-                            items.append(it)
-                    pending_record = None
+                flush_pending(pending_record)
+                pending_record = None
 
                 raw_time = ts_match.group(1).strip()
                 raw_time = raw_time.replace("$", "9")
@@ -244,21 +342,29 @@ class CellebriteParser(BaseParser):
 
                 hm = list(self.HOLMES_RE.finditer(rest))
                 sm = list(self.SUNNY_RE.finditer(rest))
+                cm = list(self.CHRISTIAN_RE.finditer(rest))
                 actor_positions = []
-                if hm:
-                    actor_positions.append((hm[0].start(), "Elizabeth Holmes"))
-                if sm:
-                    actor_positions.append((sm[0].start(), "Sunny Balwani"))
-                actor_positions.sort()
+                for m in hm:
+                    actor_positions.append((m.start(), "Elizabeth Holmes"))
+                for m in sm:
+                    actor_positions.append((m.start(), "Sunny Balwani"))
+                for m in cm:
+                    actor_positions.append((m.start(), "Christian Holmes"))
+                actor_positions.sort(key=lambda x: x[0])
 
                 if actor_positions:
                     first_actor_idx, sender = actor_positions[0]
                     msg_part = rest[:first_actor_idx].strip(" |[](){}-_")
-                    recipient = (
-                        "Sunny Balwani"
-                        if sender == "Elizabeth Holmes"
-                        else "Elizabeth Holmes"
-                    )
+                    # Check if a second distinct actor appears after sender on the same line
+                    second_actors = [a for _, a in actor_positions[1:] if a != sender]
+                    if second_actors:
+                        recipient = second_actors[0]
+                    else:
+                        recipient = (
+                            "Sunny Balwani"
+                            if sender == "Elizabeth Holmes"
+                            else "Elizabeth Holmes"
+                        )
                 else:
                     msg_part = rest.strip(" |[](){}-_")
                     sender = "Elizabeth Holmes"
@@ -270,28 +376,31 @@ class CellebriteParser(BaseParser):
                     "sender": sender,
                     "recipient": recipient,
                     "msg_parts": [clean_part] if clean_part else [],
+                    "seen_record_id": False,
+                    "closed": False,
                 }
-            elif pending_record is not None:
+            elif pending_record is not None and not pending_record["closed"]:
+                has_rec_id = bool(self.RECORD_ID_CONTINUATION_RE.search(line_str))
+                if has_rec_id and pending_record["seen_record_id"]:
+                    # A second record ID without a recognized timestamp means a new row whose timestamp failed OCR;
+                    # close the current record so the new row's text never bleeds into the previous record!
+                    pending_record["closed"] = True
+                    continue
+
                 if self._is_valid_continuation(line_str):
-                    clean_cont = self._clean_cellebrite_text(line_str)
+                    s_before_actors = self._strip_RightColumn_actors(line_str)
+                    clean_cont = self._clean_cellebrite_text(s_before_actors)
                     if clean_cont:
                         pending_record["msg_parts"].append(clean_cont)
+                    if has_rec_id:
+                        pending_record["seen_record_id"] = True
+                else:
+                    if has_rec_id:
+                        pending_record["seen_record_id"] = True
+                    else:
+                        pending_record["closed"] = True
 
-        if pending_record:
-            full_msg = self._clean_cellebrite_text(" ".join(pending_record["msg_parts"]))
-            if full_msg and not is_conversational_noise(full_msg):
-                it = self._build_item(
-                    raw_time=pending_record["raw_time"],
-                    text=full_msg,
-                    sender=pending_record["sender"],
-                    recipient=pending_record["recipient"],
-                    msg_type="iMessage",
-                    exhibit=exhibit,
-                    page=page,
-                )
-                if it:
-                    items.append(it)
-
+        flush_pending(pending_record)
         return items
 
     def _parse_from_tables(
@@ -302,6 +411,8 @@ class CellebriteParser(BaseParser):
         items: List[TrialEvidenceItem] = []
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
+        filename = provenance_info.get("filename")
+        bates = provenance_info.get("bates")
 
         for table in tables:
             if not table or len(table) < 2:
@@ -342,6 +453,8 @@ class CellebriteParser(BaseParser):
                     msg_type=type_val,
                     exhibit=exhibit,
                     page=page,
+                    filename=filename,
+                    bates=bates,
                 )
                 if item:
                     items.append(item)
@@ -356,6 +469,8 @@ class CellebriteParser(BaseParser):
         items: List[TrialEvidenceItem] = []
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
+        filename = provenance_info.get("filename")
+        bates = provenance_info.get("bates")
 
         lines = text.splitlines()
         current_time = None
@@ -381,6 +496,8 @@ class CellebriteParser(BaseParser):
                             msg_type="iMessage",
                             exhibit=exhibit,
                             page=page,
+                            filename=filename,
+                            bates=bates,
                         )
                         if item:
                             items.append(item)
@@ -414,6 +531,8 @@ class CellebriteParser(BaseParser):
                                 msg_type="iMessage",
                                 exhibit=exhibit,
                                 page=page,
+                                filename=filename,
+                                bates=bates,
                             )
                             if item:
                                 items.append(item)
@@ -425,7 +544,8 @@ class CellebriteParser(BaseParser):
                         current_text_lines.append(clean_rem)
                 elif current_time:
                     if self._is_valid_continuation(line_str):
-                        clean_line = self._clean_cellebrite_text(line_str)
+                        s_before_actors = self._strip_RightColumn_actors(line_str)
+                        clean_line = self._clean_cellebrite_text(s_before_actors)
                         if clean_line:
                             current_text_lines.append(clean_line)
 
@@ -440,6 +560,8 @@ class CellebriteParser(BaseParser):
                     msg_type="iMessage",
                     exhibit=exhibit,
                     page=page,
+                    filename=filename,
+                    bates=bates,
                 )
                 if item:
                     items.append(item)
@@ -482,6 +604,8 @@ class CellebriteParser(BaseParser):
         msg_type: str,
         exhibit: str,
         page: int,
+        filename: Optional[str] = None,
+        bates: Optional[str] = None,
     ) -> Optional[TrialEvidenceItem]:
         clean_text = self._clean_cellebrite_text(text)
         if not clean_text or is_conversational_noise(clean_text):
@@ -518,6 +642,11 @@ class CellebriteParser(BaseParser):
             actors=Actors(from_actor=norm_sender, to=norm_recipients),
             title=title,
             quote=quote,
-            provenance=Provenance(exhibit=exhibit, page=page),
+            provenance=Provenance(
+                exhibit=exhibit,
+                page=page,
+                bates=bates,
+                filename=filename,
+            ),
             tags=tags,
         )

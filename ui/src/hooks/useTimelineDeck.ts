@@ -1,13 +1,139 @@
 import { useState, useEffect, useMemo } from 'react';
-import type { RawEvidenceItem, TimelineCard, DeckFilterOptions, ActorAccountSummary } from '../types';
+import type {
+  RawEvidenceItem,
+  TimelineCard,
+  DeckFilterOptions,
+  ActorAccountSummary,
+} from '../types';
 import { getActorProfile } from '../components/ActorAvatar';
+import {
+  cleanActorName,
+  cleanRecipientList,
+  cleanEvidenceTitle,
+  cleanEvidenceQuote,
+} from '../utils/formatters';
 
 const PRIORITY_KEYWORDS = [
   'disaster', 'fucking', 'fuck', 'dilut', 'siemens', 'advia', 'normandy',
   'fake', 'faking', 'pray', 'prayer', 'destroy', 'delete', 'whistleblower',
   'inaccurate', 'fail', 'qc', 'void', '409a', 'valuation', 'fda', 'cms', 'clia',
-  'deficienc', 'subpoena', 'carreyrou', 'wsj', 'cv', 'replicate'
+  'deficienc', 'subpoena', 'carreyrou', 'wsj', 'cv', 'replicate',
 ];
+
+function normalizeRawItem(item: RawEvidenceItem): RawEvidenceItem {
+  const from = cleanActorName(item.actors.from);
+  const to = cleanRecipientList(item.actors.to);
+  const title = cleanEvidenceTitle(item.title, item.channel, item.provenance.exhibit);
+  const quote = cleanEvidenceQuote(item.quote, item.channel);
+
+  // Fix known OCR year typo in Trial Exh. 5387F (2018-05-27 -> 2015-05-27)
+  let timestamp_utc = item.timestamp_utc;
+  let display_time = item.display_time;
+  if (
+    item.provenance.exhibit.includes('5387') &&
+    timestamp_utc.startsWith('2018-05-27')
+  ) {
+    timestamp_utc = timestamp_utc.replace(/^2018-/, '2015-');
+    display_time = display_time.replace(/\b2018\b/, '2015');
+  }
+
+  return {
+    ...item,
+    timestamp_utc,
+    display_time,
+    actors: {
+      ...item.actors,
+      from,
+      to: to.length > 0 ? to : item.actors.to.map(cleanActorName),
+    },
+    title,
+    quote,
+  };
+}
+
+function matchesNonDateFilters(
+  item: RawEvidenceItem,
+  options: {
+    selectedTrack: string;
+    selectedTag: string | null;
+    activeActors: Set<string>;
+    query: string;
+  }
+): boolean {
+  const { selectedTrack, selectedTag, activeActors, query } = options;
+
+  if (selectedTrack !== 'all' && item.track !== selectedTrack) return false;
+  if (selectedTag && !item.tags.includes(selectedTag)) return false;
+
+  if (activeActors.size > 0) {
+    const fromLower = item.actors.from.toLowerCase();
+    const matchFrom = activeActors.has(fromLower);
+    const matchTo = item.actors.to.some((t) => activeActors.has(t.toLowerCase()));
+    if (!matchFrom && !matchTo) return false;
+  }
+
+  if (query) {
+    const matchText =
+      (item.quote && item.quote.toLowerCase().includes(query)) ||
+      item.title.toLowerCase().includes(query) ||
+      item.actors.from.toLowerCase().includes(query) ||
+      item.actors.to.some((t) => t.toLowerCase().includes(query)) ||
+      item.provenance.exhibit.toLowerCase().includes(query) ||
+      (item.provenance.bates && item.provenance.bates.toLowerCase().includes(query)) ||
+      (item.provenance.filename && item.provenance.filename.toLowerCase().includes(query)) ||
+      (item.attachment?.filename && item.attachment.filename.toLowerCase().includes(query)) ||
+      (item.transcript && item.transcript.toLowerCase().includes(query)) ||
+      (item.topics && item.topics.some((tp) => tp.toLowerCase().includes(query))) ||
+      item.tags.some((tg) => tg.toLowerCase().includes(query));
+    if (!matchText) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Deduplicates overlapping Cellebrite/Skype messages within a session that share
+ * the exact same UTC timestamp and sender across overlapping 5387 exhibits,
+ * preferring the cleaner / longer text.
+ */
+function deduplicateSessionItems(items: RawEvidenceItem[]): RawEvidenceItem[] {
+  const byKey = new Map<string, RawEvidenceItem>();
+
+  for (const item of items) {
+    const key = `${item.timestamp_utc}|${item.actors.from}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+    } else {
+      const existingLen = (existing.quote || '').length;
+      const candidateLen = (item.quote || '').length;
+      if (candidateLen > existingLen) {
+        byKey.set(key, item);
+      }
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+function formatSessionDisplayTime(first: RawEvidenceItem, last: RawEvidenceItem): string {
+  if (first.display_time === last.display_time) {
+    return first.display_time;
+  }
+  const firstParts = first.display_time.split('•').map((s) => s.trim());
+  const lastParts = last.display_time.split('•').map((s) => s.trim());
+  const firstDate = firstParts[0] || '';
+  const lastDate = lastParts[0] || '';
+  const lastTime = lastParts[1] || last.display_time;
+
+  if (firstDate && lastDate && firstDate !== lastDate) {
+    // Strip year from second date if same year for compact display
+    const lastDateShort = lastDate.replace(/,\s*\d{4}$/, '');
+    return `${first.display_time} – ${lastDateShort}, ${lastTime}`;
+  }
+
+  return `${first.display_time} – ${lastTime}`;
+}
 
 export function groupTimelineEvents(
   rawItems: RawEvidenceItem[],
@@ -26,18 +152,17 @@ export function groupTimelineEvents(
 
   const thresholdMs = inactivityThresholdHours * 60 * 60 * 1000;
 
-  // Active actors set: either multi-select list or single selection
   const activeActors = new Set<string>();
   if (selectedActors && selectedActors.length > 0) {
-    selectedActors.forEach((a) => activeActors.add(a.toLowerCase()));
+    selectedActors.forEach((a) => activeActors.add(cleanActorName(a).toLowerCase()));
   } else if (selectedActor) {
-    activeActors.add(selectedActor.toLowerCase());
+    activeActors.add(cleanActorName(selectedActor).toLowerCase());
   }
 
   const query = searchQuery.trim().toLowerCase();
-  const filtered = rawItems.filter((item) => {
-    if (selectedTrack !== 'all' && item.track !== selectedTrack) return false;
+  const normalizedItems = rawItems.map(normalizeRawItem);
 
+  const filtered = normalizedItems.filter((item) => {
     if (selectedDateRange) {
       const [startMonth, endMonth] = selectedDateRange;
       const itemMonth = item.timestamp_utc.slice(0, 7);
@@ -46,40 +171,36 @@ export function groupTimelineEvents(
       if (!item.timestamp_utc.startsWith(String(selectedYear))) return false;
     }
 
-    if (selectedTag && !item.tags.includes(selectedTag)) return false;
-
-    if (activeActors.size > 0) {
-      const fromLower = item.actors.from.toLowerCase();
-      const matchFrom = activeActors.has(fromLower);
-      const matchTo = item.actors.to.some((t) => activeActors.has(t.toLowerCase()));
-      if (!matchFrom && !matchTo) return false;
-    }
-
-    if (query) {
-      const matchText =
-        (item.quote && item.quote.toLowerCase().includes(query)) ||
-        item.title.toLowerCase().includes(query) ||
-        item.actors.from.toLowerCase().includes(query) ||
-        item.actors.to.some((t) => t.toLowerCase() === query) ||
-        item.provenance.exhibit.toLowerCase().includes(query);
-      if (!matchText) return false;
-    }
-
-    return true;
+    return matchesNonDateFilters(item, {
+      selectedTrack,
+      selectedTag,
+      activeActors,
+      query,
+    });
   });
 
   const cards: TimelineCard[] = [];
   const activeSessions = new Map<string, RawEvidenceItem[]>();
+  const usedIds = new Map<string, number>();
+
+  const makeUniqueId = (baseId: string): string => {
+    const count = usedIds.get(baseId) || 0;
+    usedIds.set(baseId, count + 1);
+    return count === 0 ? baseId : `${baseId}_${count + 1}`;
+  };
 
   const flushSession = (key: string) => {
-    const sessionItems = activeSessions.get(key);
-    if (!sessionItems || sessionItems.length === 0) return;
+    const rawSessionItems = activeSessions.get(key);
+    if (!rawSessionItems || rawSessionItems.length === 0) return;
 
+    const sessionItems = deduplicateSessionItems(rawSessionItems);
     const first = sessionItems[0];
     const last = sessionItems[sessionItems.length - 1];
 
-    let anchorItem = sessionItems.find((it) =>
-      it.quote && PRIORITY_KEYWORDS.some((kw) => it.quote!.toLowerCase().includes(kw))
+    let anchorItem = sessionItems.find(
+      (it) =>
+        it.quote &&
+        PRIORITY_KEYWORDS.some((kw) => it.quote!.toLowerCase().includes(kw))
     );
     if (!anchorItem) {
       anchorItem = sessionItems.reduce((prev, curr) =>
@@ -90,11 +211,15 @@ export function groupTimelineEvents(
     const participants = Array.from(
       new Set(sessionItems.flatMap((it) => [it.actors.from, ...it.actors.to]))
     );
-
+    const toActors = Array.from(
+      new Set(sessionItems.flatMap((it) => it.actors.to))
+    );
     const allTags = Array.from(new Set(sessionItems.flatMap((it) => it.tags)));
 
+    const baseId = `session_${first.timestamp_utc}_${first.provenance.exhibit}_p${first.provenance.page}`;
+
     cards.push({
-      id: `session_${first.timestamp_utc}_${first.provenance.exhibit}_p${first.provenance.page}`,
+      id: makeUniqueId(baseId),
       track: first.track,
       channel: first.channel,
       is_session: sessionItems.length > 1,
@@ -102,7 +227,7 @@ export function groupTimelineEvents(
       end_time_utc: last.timestamp_utc,
       display_time:
         sessionItems.length > 1
-          ? `${first.display_time} – ${last.display_time.split('•')[1] || last.display_time}`
+          ? formatSessionDisplayTime(first, last)
           : first.display_time,
       title:
         sessionItems.length > 1
@@ -112,10 +237,15 @@ export function groupTimelineEvents(
           : first.title,
       anchor_quote: anchorItem.quote,
       anchor_actor: anchorItem.actors.from,
+      to_actors: toActors,
       participants,
       message_count: sessionItems.length,
       provenance: first.provenance,
+      bates: first.provenance.bates,
+      filename: first.provenance.filename,
       tags: allTags,
+      image: first.image,
+      attachment: first.attachment,
       messages: sessionItems.map((it) => ({
         from: it.actors.from,
         to: it.actors.to,
@@ -123,6 +253,7 @@ export function groupTimelineEvents(
         display_time: it.display_time,
         text: it.quote || it.title,
         page: it.provenance.page,
+        exhibit: it.provenance.exhibit,
       })),
     });
 
@@ -131,7 +262,9 @@ export function groupTimelineEvents(
 
   for (const item of filtered) {
     if (item.channel === 'imessage') {
-      const actorsKey = [item.actors.from, ...item.actors.to].sort().join('::');
+      const actorsKey = Array.from(new Set([item.actors.from, ...item.actors.to]))
+        .sort()
+        .join('::');
       const sessionList = activeSessions.get(actorsKey);
 
       if (!sessionList) {
@@ -149,8 +282,13 @@ export function groupTimelineEvents(
         }
       }
     } else {
+      const participants = Array.from(
+        new Set([item.actors.from, ...item.actors.to])
+      );
+      const baseId = `doc_${item.timestamp_utc}_${item.provenance.exhibit}_p${item.provenance.page}`;
+
       cards.push({
-        id: `doc_${item.timestamp_utc}_${item.provenance.exhibit}_p${item.provenance.page}`,
+        id: makeUniqueId(baseId),
         track: item.track,
         channel: item.channel,
         is_session: false,
@@ -160,14 +298,23 @@ export function groupTimelineEvents(
         title: item.title,
         anchor_quote: item.quote,
         anchor_actor: item.actors.from,
-        participants: [item.actors.from, ...item.actors.to],
+        to_actors: item.actors.to,
+        participants,
         message_count: 1,
         provenance: item.provenance,
+        bates: item.provenance.bates,
+        filename: item.provenance.filename,
         tags: item.tags,
-        audio_file: item.audio_file,
-        audio_url: item.audio_url,
+        audio_file: item.audio_file || item.provenance.audio_file,
+        audio_url: item.audio_url || item.provenance.audio_url,
+        audio_duration: item.audio_duration,
         transcript: item.transcript,
         topics: item.topics,
+        image: item.image,
+        attachment: item.attachment,
+        body: item.body,
+        subject: item.subject,
+        attachments: item.attachments,
         messages: [
           {
             from: item.actors.from,
@@ -176,6 +323,7 @@ export function groupTimelineEvents(
             display_time: item.display_time,
             text: item.quote || item.title,
             page: item.provenance.page,
+            exhibit: item.provenance.exhibit,
           },
         ],
       });
@@ -202,7 +350,10 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
         return res.json();
       })
       .then((data: RawEvidenceItem[]) => {
-        setRawItems(data);
+        const normalized = data
+          .map(normalizeRawItem)
+          .sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
+        setRawItems(normalized);
         setLoading(false);
       })
       .catch((err) => {
@@ -219,7 +370,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
   // Aggregate year counts for timeline scrubber
   const yearDensity = useMemo(() => {
     const counts: Record<number, number> = {
-      2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0
+      2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
     };
     for (const item of rawItems) {
       const yr = parseInt(item.timestamp_utc.slice(0, 4), 10);
@@ -230,7 +381,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     return counts;
   }, [rawItems]);
 
-  // Aggregate month counts for timeline scrubber (respecting track filter)
+  // Aggregate month counts for timeline scrubber (respecting active track, actor, tag, and search filters)
   const monthDensity = useMemo(() => {
     const counts: Record<string, number> = {};
     for (let yr = 2008; yr <= 2016; yr++) {
@@ -239,16 +390,44 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
         counts[key] = 0;
       }
     }
-    const track = options.selectedTrack || 'all';
+
+    const activeActors = new Set<string>();
+    if (options.selectedActors && options.selectedActors.length > 0) {
+      options.selectedActors.forEach((a) =>
+        activeActors.add(cleanActorName(a).toLowerCase())
+      );
+    } else if (options.selectedActor) {
+      activeActors.add(cleanActorName(options.selectedActor).toLowerCase());
+    }
+    const query = (options.searchQuery || '').trim().toLowerCase();
+    const selectedTrack = options.selectedTrack || 'all';
+    const selectedTag = options.selectedTag || null;
+
     for (const item of rawItems) {
-      if (track !== 'all' && item.track !== track) continue;
+      if (
+        !matchesNonDateFilters(item, {
+          selectedTrack,
+          selectedTag,
+          activeActors,
+          query,
+        })
+      ) {
+        continue;
+      }
       const key = item.timestamp_utc.slice(0, 7);
       if (counts[key] !== undefined) {
         counts[key]++;
       }
     }
     return counts;
-  }, [rawItems, options.selectedTrack]);
+  }, [
+    rawItems,
+    options.selectedTrack,
+    options.selectedActors,
+    options.selectedActor,
+    options.selectedTag,
+    options.searchQuery,
+  ]);
 
   // Total month counts across all tracks (for tooltip context)
   const totalMonthDensity = useMemo(() => {
@@ -291,13 +470,14 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
   }, [rawItems]);
 
   // Rich actor profiles sorted by:
-  // 1. Availability of real image (hasPhoto)
-  // 2. Importance hierarchy (Holmes -> Balwani -> Shultz -> Carreyrou -> Burd -> Board -> Execs)
+  // 1. Availability of verified portrait image (hasPhoto)
+  // 2. Importance hierarchy (Holmes -> Balwani -> Shultz -> Cheung -> Burd -> Board -> Execs)
   // 3. Total record count
   const actorProfiles = useMemo<ActorAccountSummary[]>(() => {
     const map = new Map<string, ActorAccountSummary>();
 
-    const ensure = (name: string): ActorAccountSummary => {
+    const ensure = (rawName: string): ActorAccountSummary => {
+      const name = cleanActorName(rawName);
       let entry = map.get(name);
       if (!entry) {
         const meta = getActorProfile(name);
@@ -306,7 +486,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
           totalCount: 0,
           sentCount: 0,
           receivedCount: 0,
-          hasPhoto: !!meta.photo,
+          hasPhoto: Boolean(meta.photo),
           importance: meta.importance,
           tracks: {
             public_representation: 0,
@@ -329,7 +509,10 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
         }
       }
 
-      const uniqueParticipants = new Set<string>([item.actors.from, ...item.actors.to]);
+      const uniqueParticipants = new Set<string>([
+        cleanActorName(item.actors.from),
+        ...item.actors.to.map(cleanActorName),
+      ]);
       for (const actor of uniqueParticipants) {
         const entry = ensure(actor);
         entry.totalCount++;
@@ -338,24 +521,29 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     }
 
     return Array.from(map.values())
-      .filter((a) => a.totalCount >= 2)
+      .filter(
+        (a) =>
+          a.totalCount >= 2 ||
+          a.hasPhoto ||
+          (a.importance !== undefined && a.importance <= 25)
+      )
       .sort((a, b) => {
-        // Priority 1: Has photo first
         const aPhoto = a.hasPhoto ? 1 : 0;
         const bPhoto = b.hasPhoto ? 1 : 0;
         if (aPhoto !== bPhoto) return bPhoto - aPhoto;
 
-        // Priority 2: Importance index
         const aImp = a.importance || 99;
         const bImp = b.importance || 99;
         if (aImp !== bImp) return aImp - bImp;
 
-        // Priority 3: Total record frequency
         return b.totalCount - a.totalCount;
       });
   }, [rawItems]);
 
-  const actorsList = useMemo(() => actorProfiles.map((a) => a.name), [actorProfiles]);
+  const actorsList = useMemo(
+    () => actorProfiles.map((a) => a.name),
+    [actorProfiles]
+  );
 
   return {
     rawItems,

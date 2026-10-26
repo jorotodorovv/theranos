@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useLayoutEffect, useCallback } from 'react';
+import React, { useMemo, useRef, useState, useLayoutEffect, useEffect, useCallback } from 'react';
 import type { TimelineCard } from '../types';
 import { EvidenceCard } from './EvidenceCard';
 import {
@@ -30,6 +30,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   onToggleActor,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
+  const [scrolledYear, setScrolledYear] = useState<number | null>(null);
+  const deckContainerRef = useRef<HTMLDivElement>(null);
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
@@ -102,6 +104,36 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [cards, cardHeights]
   );
 
+  // Track which Era marker is currently active in viewport during scroll
+  useEffect(() => {
+    if (eraMarkers.length <= 1) {
+      setScrolledYear(null);
+      return;
+    }
+
+    const handleScroll = () => {
+      if (!deckContainerRef.current) return;
+      const rect = deckContainerRef.current.getBoundingClientRect();
+      const relativeScrollY = -rect.top + 180;
+      if (relativeScrollY <= 60) {
+        setScrolledYear(null);
+        return;
+      }
+      let activeYr = eraMarkers[0].year;
+      for (const m of eraMarkers) {
+        if (relativeScrollY >= m.y) {
+          activeYr = m.year;
+        } else {
+          break;
+        }
+      }
+      setScrolledYear(activeYr);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [eraMarkers]);
+
   const publicCards = useMemo(
     () => sortedCards.filter((c) => c.track === 'public_representation'),
     [sortedCards]
@@ -115,19 +147,29 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
-  // Determine current active era from the visible/sorted exhibits
+  // Determine current active era from the visible/sorted exhibits or scroll position
   const currentEra: EraInfo | null = useMemo(() => {
     if (sortedCards.length === 0) return null;
+    if (scrolledYear !== null) {
+      return getEraForYear(scrolledYear);
+    }
     const firstParsed = parsedById[sortedCards[0].id];
     if (!firstParsed) return null;
     return getEraForYear(firstParsed.year);
-  }, [sortedCards, parsedById]);
+  }, [sortedCards, parsedById, scrolledYear]);
+
+  const eraSpanLabel = useMemo(() => {
+    if (eraMarkers.length <= 1 || scrolledYear !== null) return null;
+    const firstYr = eraMarkers[0].year;
+    const lastYr = eraMarkers[eraMarkers.length - 1].year;
+    return firstYr !== lastYr ? `${firstYr}–${lastYr}` : null;
+  }, [eraMarkers, scrolledYear]);
 
   return (
-    <div>
+    <div ref={deckContainerRef}>
       {/* Dynamic Active Era Pinpoint Bar with Visible Obvious Dot */}
       {currentEra && (
-        <div className="mb-5 px-4 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+        <div className="mb-5 px-4 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* Visible Obvious Dot */}
             <span className="relative flex h-3.5 w-3.5 shrink-0">
@@ -139,7 +181,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 TIMELINE ERA:
               </span>
               <span className="text-xs font-bold text-slate-900">
-                {currentEra.name}
+                {eraSpanLabel ? `${eraSpanLabel} (${currentEra.name} Start)` : currentEra.name}
               </span>
               <span className="text-slate-300 text-xs hidden sm:inline">•</span>
               <span className="text-xs font-semibold text-amber-700 truncate">
@@ -163,7 +205,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </h2>
           </div>
           <span className="text-xs mono text-slate-400 font-medium">
-            {publicCards.length} exhibits
+            {publicCards.length} {publicCards.length === 1 ? 'exhibit' : 'exhibits'}
           </span>
         </div>
 
@@ -175,7 +217,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </h2>
           </div>
           <span className="text-xs mono text-slate-400 font-medium">
-            {regulatoryCards.length} exhibits
+            {regulatoryCards.length} {regulatoryCards.length === 1 ? 'exhibit' : 'exhibits'}
           </span>
         </div>
 
@@ -187,7 +229,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </h2>
           </div>
           <span className="text-xs mono text-slate-400 font-medium">
-            {privateCards.length} exhibits
+            {privateCards.length} {privateCards.length === 1 ? 'exhibit' : 'exhibits'}
           </span>
         </div>
       </div>
@@ -243,7 +285,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           />
 
           {publicCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No public exhibits in current view.
             </div>
           ) : (
@@ -299,7 +341,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           />
 
           {regulatoryCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No regulatory exhibits in current view.
             </div>
           ) : (
@@ -354,7 +396,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           />
 
           {privateCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No private reality exhibits in current view.
             </div>
           ) : (
@@ -415,8 +457,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             const parsed = parsedById[card.id];
             const prevCard = idx > 0 ? sortedCards[idx - 1] : null;
             const prevParsed = prevCard ? parsedById[prevCard.id] : null;
-            const isNewYear = !prevParsed || (parsed && parsed.year !== prevParsed.year);
             const era = parsed ? getEraForYear(parsed.year) : null;
+            const prevEra = prevParsed ? getEraForYear(prevParsed.year) : null;
+            const isNewYear = !prevEra || (era && era.year !== prevEra.year);
 
             const isPublic = card.track === 'public_representation';
             const isRegulatory = card.track === 'regulatory';
@@ -425,12 +468,14 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               <React.Fragment key={card.id}>
                 {isNewYear && era && (
                   <div className="py-2 -ml-8 flex items-center justify-center">
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-xs">
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-sm">
                       <span className="relative flex h-2.5 w-2.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
                       </span>
-                      <span>{era.name}: {era.milestone}</span>
+                      <span>
+                        {era.name}: {era.milestone}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -439,7 +484,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   {/* Mobile Lineage Dot */}
                   <div className="absolute -left-[27px] top-5 flex items-center pointer-events-none">
                     <div
-                      className={`w-3 h-3 rounded-full ring-3 ring-white shadow-xs ${
+                      className={`w-3 h-3 rounded-full ring-2 ring-white shadow-sm ${
                         isPublic
                           ? 'bg-teal-500'
                           : isRegulatory

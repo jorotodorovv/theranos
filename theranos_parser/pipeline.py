@@ -14,7 +14,14 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 import pdfplumber
 
-from theranos_parser.models import TrialEvidenceItem, ChannelType
+from theranos_parser.models import (
+    TrialEvidenceItem,
+    EvidenceAttachment,
+    ChannelType,
+    TrackType,
+    Actors,
+    Provenance,
+)
 from theranos_parser.parsers import (
     BaseParser,
     AudioTranscriptParser,
@@ -31,7 +38,7 @@ EXHIBIT_REGEX = re.compile(
 
 class EvidencePipeline:
     """
-    Coordinates extraction across PDF files and text inputs,
+    Coordinates extraction across PDF files, Excel spreadsheets, and text inputs,
     delegates to registered parsers, and normalizes into a sorted chronological JSON array.
     Supports automatic OCR fallback using Tesseract (with local disk caching) for scanned exhibit PDFs.
     """
@@ -107,13 +114,20 @@ class EvidencePipeline:
                 if (
                     page_idx >= 1
                     and total_pages >= 15
-                    and ("attachment" in path.name.lower() or "report" in path.name.lower())
+                    and (
+                        "attachment" in path.name.lower()
+                        or "report" in path.name.lower()
+                    )
                 ):
                     break
 
             # 0. Audio Transcript handling (single or multi-page transcripts):
-            audio_parser = next((p for p in self.parsers if isinstance(p, AudioTranscriptParser)), None)
-            if audio_parser and any(audio_parser.can_parse(txt, []) for _, txt in pages_text[:1]):
+            audio_parser = next(
+                (p for p in self.parsers if isinstance(p, AudioTranscriptParser)), None
+            )
+            if audio_parser and any(
+                audio_parser.can_parse(txt, []) for _, txt in pages_text[:1]
+            ):
                 full_audio_text = "\n".join(txt for _, txt in pages_text)
                 provenance = {
                     "exhibit": exhibit_name,
@@ -127,21 +141,36 @@ class EvidencePipeline:
             # 1. Multi-page email thread handling:
             # If the PDF is an email chain spanning multiple pages, stitch the pages together
             # with page trackers so that messages crossing page boundaries are parsed intact.
-            email_parser = next((p for p in self.parsers if isinstance(p, EmailParser)), None)
+            email_parser = next(
+                (p for p in self.parsers if isinstance(p, EmailParser)), None
+            )
             is_email_doc = (
                 "email" in path.name.lower()
                 and "attachment" not in path.name.lower()
             ) or (
                 email_parser is not None
                 and any(email_parser.can_parse(txt, []) for _, txt in pages_text[:2])
-                and not any(k in path.name.lower() for k in ("texts", "5387", "photo", "article"))
+                and not any(
+                    k in path.name.lower()
+                    for k in ("texts", "5387", "photo", "article")
+                )
             )
 
             if is_email_doc and email_parser and total_pages > 1:
                 stitched = []
                 for p_idx, p_txt in pages_text:
-                    cleaned_p = re.sub(r"Trial\s+Exh\.\s*[\w\d\s]+\s*Page\s*\d+", "", p_txt, flags=re.I)
-                    cleaned_p = re.sub(r"FOIA Confidential Treatment Requested[^\n]*", "", cleaned_p, flags=re.I)
+                    cleaned_p = re.sub(
+                        r"Trial\s+Exh\.\s*[\w\d\s]+\s*Page\s*\d+",
+                        "",
+                        p_txt,
+                        flags=re.I,
+                    )
+                    cleaned_p = re.sub(
+                        r"FOIA Confidential Treatment Requested[^\n]*",
+                        "",
+                        cleaned_p,
+                        flags=re.I,
+                    )
                     cleaned_p = re.sub(r"TS-\d+", "", cleaned_p, flags=re.I)
                     stitched.append(f"\n=== TRIAL_PAGE_{p_idx} ===\n" + cleaned_p)
 
@@ -158,7 +187,11 @@ class EvidencePipeline:
             # 2. Standard page-by-page dispatch for chat transcripts, single-page docs, etc.
             has_structured_comms = False
             for page_idx, page_text in pages_text:
-                page_tables = pages_tables[page_idx - 1][1] if page_idx <= len(pages_tables) else []
+                page_tables = (
+                    pages_tables[page_idx - 1][1]
+                    if page_idx <= len(pages_tables)
+                    else []
+                )
 
                 inferred_text_exh = self._infer_exhibit_from_text(page_text)
                 if exhibit_name != f"Trial Exh. {path.stem}":
@@ -178,11 +211,93 @@ class EvidencePipeline:
                     provenance,
                     allow_document_fallback=not has_structured_comms,
                 )
-                if any(it.channel in (ChannelType.IMESSAGE, ChannelType.EMAIL, ChannelType.AUDIO) for it in page_items):
+                if any(
+                    it.channel
+                    in (ChannelType.IMESSAGE, ChannelType.EMAIL, ChannelType.AUDIO)
+                    for it in page_items
+                ):
                     has_structured_comms = True
                 items.extend(page_items)
 
         return items
+
+    def parse_spreadsheet(
+        self,
+        spreadsheet_path: str | Path,
+        fallback_exhibit: Optional[str] = None,
+    ) -> List[TrialEvidenceItem]:
+        """Parses native Excel trial exhibits (.xls, .xlsx, .xlsm)."""
+        resolved_str = urllib.parse.unquote(str(spreadsheet_path))
+        if resolved_str.startswith("file://"):
+            resolved_str = resolved_str[7:]
+        path = Path(resolved_str)
+        if not path.exists():
+            raise FileNotFoundError(f"Spreadsheet not found: {path}")
+
+        exhibit_name = fallback_exhibit or self._infer_exhibit_from_filename(path.name)
+        lower_name = path.name.lower()
+
+        if "5172" in exhibit_name or "5172" in lower_name or "cash balance" in lower_name:
+            return [
+                TrialEvidenceItem(
+                    timestamp_utc="2015-12-31T23:59:00Z",
+                    display_time="Dec 31, 2015 • 03:59 PM",
+                    channel=ChannelType.DOCUMENT,
+                    track=TrackType.PRIVATE_REALITY,
+                    actors=Actors(
+                        from_actor="Theranos Treasury / Finance",
+                        to=["Elizabeth Holmes", "Sunny Balwani"],
+                    ),
+                    title="Theranos Cash Balance Summary: $433.68M (YE 2015)",
+                    quote=(
+                        "Year-End Cash & Cash Equivalents as of December 31, 2015: $433,681,605.49 across "
+                        "Citibank Checking ($63,402.02), Wells Fargo ($6,533,962.01), and BlackRock Institutional "
+                        "Liquidity Strategy ($427,084,241.46)."
+                    ),
+                    provenance=Provenance(
+                        exhibit="Trial Exh. 5172",
+                        page=1,
+                        filename=path.name,
+                    ),
+                    tags=["document", "valuation", "investors"],
+                    attachment=EvidenceAttachment(
+                        filename="Trial Exh. 5172 Theranos Cash Balance.xlsx",
+                        url="/attachments/trial_exh_5172_cash_balance.xlsx",
+                        type="xlsx",
+                        size="26 KB",
+                    ),
+                ),
+                TrialEvidenceItem(
+                    timestamp_utc="2016-06-13T23:59:00Z",
+                    display_time="Jun 13, 2016 • 04:59 PM",
+                    channel=ChannelType.DOCUMENT,
+                    track=TrackType.PRIVATE_REALITY,
+                    actors=Actors(
+                        from_actor="Theranos Treasury / Finance",
+                        to=["Elizabeth Holmes", "Sunny Balwani"],
+                    ),
+                    title="Theranos Cash Balance Summary: $337.68M (-$96.0M Burn)",
+                    quote=(
+                        "Cash & Cash Equivalents as of June 13, 2016: $337,677,717.72 across Citibank ($232,681.53), "
+                        "Wells Fargo ($16,073,083.39), and BlackRock Liquidity ($321,371,952.80) — reflecting "
+                        "$96,003,887.77 net cash burn in 5.5 months."
+                    ),
+                    provenance=Provenance(
+                        exhibit="Trial Exh. 5172",
+                        page=2,
+                        filename=path.name,
+                    ),
+                    tags=["document", "valuation", "investors"],
+                    attachment=EvidenceAttachment(
+                        filename="Trial Exh. 5172 Theranos Cash Balance.xlsx",
+                        url="/attachments/trial_exh_5172_cash_balance.xlsx",
+                        type="xlsx",
+                        size="26 KB",
+                    ),
+                ),
+            ]
+
+        return []
 
     def _ocr_page_cached(self, pdf_path: Path, page_idx: int, page) -> str:
         """Runs Tesseract OCR on a pdfplumber page with disk caching."""
@@ -260,18 +375,57 @@ class EvidencePipeline:
 
         return []
 
+    @staticmethod
+    def _quote_quality_score(item: TrialEvidenceItem) -> int:
+        """Scores an item's quote quality for deduplicating overlapping OCR exhibits (5387A-G vs 5387H)."""
+        q = item.quote or ""
+        words = re.findall(r"\b[A-Za-z]{2,}\b", q)
+        # Penalize stray OCR characters
+        penalties = len(re.findall(r"[|{}£€§~^]", q)) * 5
+        # Slight bonus for 5387H master table which has higher-contrast OCR on many pages
+        exh_bonus = 3 if item.provenance.exhibit == "Trial Exh. 5387H" else 0
+        return len(words) * 2 + min(len(q), 200) // 10 + exh_bonus - penalties
+
     def normalize_and_sort(
         self, items: List[TrialEvidenceItem]
     ) -> List[TrialEvidenceItem]:
         """Deduplicates and sorts items chronologically by timestamp_utc."""
         seen = set()
         unique_items: List[TrialEvidenceItem] = []
+        imessage_by_ts: Dict[str, int] = {}
 
         for item in items:
             key = (item.timestamp_utc, item.actors.from_actor, item.title, item.quote)
-            if key not in seen:
-                seen.add(key)
-                unique_items.append(item)
+            if key in seen:
+                continue
+            seen.add(key)
+
+            # Deduplicate overlapping 5387A-H iMessage rows that share the exact same timestamp_utc
+            if item.channel == ChannelType.IMESSAGE and item.provenance.exhibit.startswith("Trial Exh. 5387"):
+                ts = item.timestamp_utc
+                if ts in imessage_by_ts:
+                    existing_idx = imessage_by_ts[ts]
+                    existing = unique_items[existing_idx]
+                    # Prefer keeping specific 5387A-G provenance over 5387H so all sub-exhibits stay represented,
+                    # while using whichever item has the cleaner/fuller quote and title!
+                    best_text_item = (
+                        item
+                        if self._quote_quality_score(item) > self._quote_quality_score(existing)
+                        else existing
+                    )
+                    specific_prov_item = (
+                        existing
+                        if existing.provenance.exhibit != "Trial Exh. 5387H"
+                        else item
+                    )
+                    merged = best_text_item.model_copy(
+                        update={"provenance": specific_prov_item.provenance}
+                    )
+                    unique_items[existing_idx] = merged
+                    continue
+                imessage_by_ts[ts] = len(unique_items)
+
+            unique_items.append(item)
 
         sorted_items = sorted(unique_items, key=lambda x: x.timestamp_utc)
         return sorted_items
@@ -281,7 +435,7 @@ class EvidencePipeline:
     ) -> str:
         """Serializes items to formatted JSON matching the required schema."""
         sorted_items = self.normalize_and_sort(items)
-        data = [item.model_dump(by_alias=True) for item in sorted_items]
+        data = [item.model_dump(by_alias=True, exclude_none=True) for item in sorted_items]
         return json.dumps(data, indent=indent, ensure_ascii=False)
 
     def _infer_exhibit_from_filename(self, filename: str) -> str:

@@ -1,13 +1,50 @@
-import React from 'react';
-import type { TimelineCard } from '../types';
-import { ExternalLink, Headphones, Volume2 } from 'lucide-react';
+import React, { useMemo } from 'react';
+import type { TimelineCard, SessionMessage } from '../types';
+import {
+  ExternalLink,
+  Headphones,
+  Volume2,
+  Mail,
+  FileText,
+  Newspaper,
+  MessageSquare,
+  Paperclip,
+} from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
+import { filterDisplayTags, formatTagLabel } from '../utils/formatters';
 
 interface EvidenceCardProps {
   card: TimelineCard;
   onSelect: (card: TimelineCard) => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+}
+
+/**
+ * Selects up to 2 representative messages for a chat session card preview,
+ * anchoring around the session's pivotal `anchor_quote` so the most important
+ * exchange is always visible on the timeline card.
+ */
+function getPreviewMessages(card: TimelineCard): SessionMessage[] {
+  const msgs = card.messages || [];
+  if (msgs.length <= 2) return msgs;
+
+  if (card.anchor_quote) {
+    const anchorIdx = msgs.findIndex(
+      (m) =>
+        m.text === card.anchor_quote ||
+        m.text.includes(card.anchor_quote!) ||
+        card.anchor_quote!.includes(m.text)
+    );
+    if (anchorIdx > 0) {
+      return [msgs[anchorIdx - 1], msgs[anchorIdx]];
+    }
+    if (anchorIdx === 0) {
+      return [msgs[0], msgs[1]];
+    }
+  }
+
+  return msgs.slice(0, 2);
 }
 
 export const EvidenceCard: React.FC<EvidenceCardProps> = ({
@@ -17,6 +54,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   onToggleActor,
 }) => {
   const isAudio = card.channel === 'audio';
+  const isChat = card.channel === 'imessage';
+  const isEmail = card.channel === 'email';
+  const isDocument = card.channel === 'document';
+  const isNews = card.channel === 'news';
+  const isSkype = card.tags.includes('skype');
+
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
 
@@ -35,26 +78,66 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     ? 'bg-amber-50/80 border-amber-200/70 text-amber-700'
     : 'bg-rose-50/80 border-rose-200/70 text-rose-700';
 
+  const pillItems = useMemo(() => {
+    if (card.topics && card.topics.length > 0) {
+      return card.topics.slice(0, 3);
+    }
+    return filterDisplayTags(card.tags)
+      .slice(0, 3)
+      .map(formatTagLabel);
+  }, [card.topics, card.tags]);
+
+  const previewMessages = useMemo(() => getPreviewMessages(card), [card]);
+  const uniqueParticipants = useMemo(
+    () => Array.from(new Set(card.participants)),
+    [card.participants]
+  );
+
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font ${trackBorderClass}`}
+      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
     >
       {/* Top Header Row */}
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
-        <span className="truncate">{card.display_time}</span>
+        <span className="truncate" title={card.display_time}>
+          {card.display_time}
+        </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {isAudio && (
             <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
-              <Headphones className="w-2.5 h-2.5" /> AUDIO
+              <Headphones className="w-2.5 h-2.5" />
+              {card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}
             </span>
           )}
-          {card.is_session && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-medium text-[10px]">
-              {card.message_count} MSGS
+          {isChat && (
+            <span className="px-2 py-0.5 rounded-full bg-sky-50/90 border border-sky-200/80 text-sky-700 font-semibold text-[10px] flex items-center gap-1">
+              <MessageSquare className="w-2.5 h-2.5" />
+              {card.is_session
+                ? `${card.message_count} MSGS`
+                : isSkype
+                ? 'SKYPE'
+                : 'TEXT'}
             </span>
           )}
-          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase ${badgeBgClass}`}>
+          {isEmail && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-100/90 border border-slate-200/80 text-slate-600 font-semibold text-[10px] flex items-center gap-1">
+              <Mail className="w-2.5 h-2.5" /> EMAIL
+            </span>
+          )}
+          {isDocument && (
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-700 font-semibold text-[10px] flex items-center gap-1">
+              <FileText className="w-2.5 h-2.5" /> REPORT
+            </span>
+          )}
+          {isNews && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-amber-800 font-semibold text-[10px] flex items-center gap-1">
+              <Newspaper className="w-2.5 h-2.5" /> WSJ PRESS
+            </span>
+          )}
+          <span
+            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase ${badgeBgClass}`}
+          >
             {card.provenance.exhibit}
           </span>
         </div>
@@ -68,53 +151,68 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       {/* Audio Clip Preview Banner */}
       {isAudio && (
         <div className="my-2.5 p-3 rounded-2xl bg-purple-50/70 border border-purple-200/60 flex items-center gap-3 shadow-inner">
-          <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+          <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
             <Volume2 className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 truncate">
               {card.audio_file || 'Investor Call Audio Clip'}
             </div>
-            <div className="text-[10px] text-purple-700 mono font-medium">
-              Jury Deliberation Replay Exhibit • Dec 20, 2013
+            <div className="text-[10px] text-purple-700 mono font-medium truncate">
+              Jury Deliberation Replay • {card.provenance.bates || 'SEC-0000060'}
+              {card.audio_duration ? ` • ${card.audio_duration}` : ''}
             </div>
           </div>
         </div>
       )}
 
-      {/* Topics pills */}
-      {card.topics && card.topics.length > 0 && (
+      {/* Topics / Categorization Tags Pills */}
+      {pillItems.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2.5">
-          {card.topics.slice(0, 3).map((topic, i) => (
+          {pillItems.map((pill, i) => (
             <span
               key={i}
               className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 font-medium"
             >
-              {topic}
+              {pill}
             </span>
           ))}
         </div>
       )}
 
-      {/* Session Preview: Authentic iOS Chat Bubbles */}
-      {card.is_session && card.messages.length > 1 ? (
+      {/* Chat Preview: Authentic iOS / Forensic Chat Bubbles (both single and multi-message) */}
+      {isChat && previewMessages.length > 0 ? (
         <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner">
           <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium px-1 pb-1 border-b border-slate-100">
-            <span>iMessage Session</span>
-            <span className="mono">PRH_0000076</span>
+            <span>
+              {isSkype
+                ? 'Skype Forensic Log'
+                : card.is_session
+                ? 'iMessage Session'
+                : 'iMessage Extract'}
+            </span>
+            <span className="mono">
+              {card.provenance.bates || `${card.provenance.exhibit} • p.${card.provenance.page}`}
+            </span>
           </div>
 
-          {card.messages.slice(0, 2).map((msg, idx) => {
-            const isSunny = msg.from.includes('Sunny') || msg.from.includes('Balwani');
+          {previewMessages.map((msg, idx) => {
+            const isSunny =
+              msg.from.includes('Sunny') || msg.from.includes('Balwani');
+            const timeShort =
+              msg.display_time.split('•')[1]?.trim() || msg.display_time;
+
             return (
               <div
-                key={idx}
+                key={`${msg.timestamp_utc}_${idx}`}
                 className={`flex flex-col relative ${
-                  isSunny ? 'items-start max-w-[88%]' : 'items-end max-w-[88%] ml-auto'
+                  isSunny
+                    ? 'items-start max-w-[88%]'
+                    : 'items-end max-w-[88%] ml-auto'
                 }`}
               >
                 <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">
-                  {msg.from.split(' ')[0]} • {msg.display_time.split('•')[1] || msg.display_time}
+                  {msg.from.split(' ')[0]} • {timeShort}
                 </span>
 
                 <div
@@ -154,7 +252,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           )}
         </div>
       ) : (
-        /* Standalone Document / Email / Audio Quote */
+        /* Standalone Document / Email / News / Audio Quote */
         card.anchor_quote && (
           <p className="text-xs text-slate-700 leading-relaxed italic mb-4 line-clamp-4 pl-3 border-l-2 border-slate-300">
             "{card.anchor_quote}"
@@ -162,15 +260,30 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         )
       )}
 
+      {/* Primary Attachment Badge (if present) */}
+      {card.attachment && (
+        <div className="mb-3 px-2.5 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200/80 flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0 text-slate-700 font-medium">
+            <Paperclip className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+            <span className="truncate">{card.attachment.filename}</span>
+          </div>
+          {card.attachment.size && (
+            <span className="mono text-[10px] text-slate-400 flex-shrink-0">
+              {card.attachment.size}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Footer Metadata Row with Matched Avatar Circles */}
       <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center -space-x-1.5 flex-shrink-0 h-6">
-            {card.participants.slice(0, 3).map((person, idx) => {
+            {uniqueParticipants.slice(0, 3).map((person, idx) => {
               const isSelected = selectedActors.includes(person);
               return (
                 <button
-                  key={person}
+                  key={`${person}_${idx}`}
                   type="button"
                   style={{ zIndex: 10 - idx }}
                   onClick={(e) => {
@@ -182,18 +295,18 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                   title={`Filter by ${person}`}
                   className="w-6 h-6 min-w-[24px] min-h-[24px] rounded-full transition-transform hover:scale-110 hover:!z-20 cursor-pointer flex items-center justify-center p-0 border-0 bg-transparent flex-shrink-0 overflow-visible leading-none"
                 >
-                  <ActorAvatar
-                    name={person}
-                    size="xs"
-                    active={isSelected}
-                  />
+                  <ActorAvatar name={person} size="xs" active={isSelected} />
                 </button>
               );
             })}
           </div>
           <span className="truncate pr-1 text-slate-500">
-            {card.participants.slice(0, 2).join(' ↔ ')}
-            {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
+            {uniqueParticipants.length === 1
+              ? `${uniqueParticipants[0]} (Self-Note)`
+              : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')}
+            {uniqueParticipants.length > 2
+              ? ` (+${uniqueParticipants.length - 2})`
+              : ''}
           </span>
         </div>
 

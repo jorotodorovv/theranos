@@ -19,7 +19,7 @@ def resolve_input_path(raw_path_str: str) -> Path:
 
 
 def expand_inputs(raw_inputs: List[str]) -> List[Path]:
-    """Expands input paths; if a directory is passed, recursively collects all .pdf files."""
+    """Expands input paths; if a directory is passed, recursively collects all .pdf and Excel files."""
     files: List[Path] = []
     for inp in raw_inputs:
         p = resolve_input_path(inp)
@@ -27,20 +27,21 @@ def expand_inputs(raw_inputs: List[str]) -> List[Path]:
             print(f"Error: path not found: {p}", file=sys.stderr)
             continue
         if p.is_dir():
-            files.extend(sorted(p.rglob("*.pdf")))
+            for ext in ("*.pdf", "*.xls", "*.xlsx", "*.xlsm"):
+                files.extend(sorted(p.rglob(ext)))
         else:
             files.append(p)
-    return files
+    return sorted(files)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Parse Theranos trial evidence PDFs and text extracts into normalized chronological JSON."
+        description="Parse Theranos trial evidence PDFs, spreadsheets, and text extracts into normalized chronological JSON."
     )
     parser.add_argument(
         "inputs",
         nargs="*",
-        help="Path(s) to PDF files, directories of PDFs, text extracts, or '-' for stdin",
+        help="Path(s) to PDF/Excel files, directories of exhibits, text extracts, or '-' for stdin",
     )
     parser.add_argument(
         "-o",
@@ -75,15 +76,19 @@ def main() -> None:
     else:
         input_files = expand_inputs(args.inputs)
         for path in input_files:
-            if args.raw or path.suffix.lower() in [".txt", ".log", ".csv", ".tsv"]:
+            suffix = path.suffix.lower()
+            if args.raw or suffix in [".txt", ".log", ".csv", ".tsv"]:
                 with open(path, "r", encoding="utf-8", errors="replace") as f:
                     text_content = f.read()
                 items = pipeline.parse_raw_text(
                     text_content, exhibit=args.exhibit or f"Trial Exh. {path.stem}"
                 )
                 all_items.extend(items)
-            elif path.suffix.lower() == ".pdf":
+            elif suffix == ".pdf":
                 items = pipeline.parse_pdf(path, fallback_exhibit=args.exhibit)
+                all_items.extend(items)
+            elif suffix in [".xls", ".xlsx", ".xlsm"]:
+                items = pipeline.parse_spreadsheet(path, fallback_exhibit=args.exhibit)
                 all_items.extend(items)
             else:
                 with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -100,7 +105,10 @@ def main() -> None:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json_result, encoding="utf-8")
-        print(f"Normalized {len(sorted_items)} records written to {out_path}", file=sys.stderr)
+        print(
+            f"Normalized {len(sorted_items)} records written to {out_path}",
+            file=sys.stderr,
+        )
     else:
         print(json_result)
 

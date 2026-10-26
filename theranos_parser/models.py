@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import Enum
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChannelType(str, Enum):
@@ -22,14 +22,28 @@ class TrackType(str, Enum):
 
 
 class Actors(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     from_actor: str = Field(alias="from", description="Sender or author")
     to: List[str] = Field(default_factory=list, description="List of recipients")
 
-    class Config:
-        populate_by_name = True
+
+class EvidenceAttachment(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    filename: str = Field(description="Attachment filename")
+    url: str = Field(description="Relative or blob URL to the attachment")
+    type: Optional[str] = Field(
+        default=None, description="File extension/type e.g. xls, xlsx, xlsm, pdf"
+    )
+    size: Optional[str] = Field(
+        default=None, description="Human-readable file size e.g. 629 KB"
+    )
 
 
 class Provenance(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     exhibit: str = Field(description="Trial exhibit identifier, e.g. Trial Exh. 5387A")
     page: int = Field(default=1, description="1-indexed page number in the source exhibit")
     filename: Optional[str] = None
@@ -39,6 +53,8 @@ class Provenance(BaseModel):
 
 
 class TrialEvidenceItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     timestamp_utc: str = Field(
         description="ISO-8601 UTC timestamp YYYY-MM-DDTHH:MM:SSZ"
     )
@@ -60,12 +76,18 @@ class TrialEvidenceItem(BaseModel):
     audio_url: Optional[str] = Field(
         default=None, description="Audio blob URL or placeholder"
     )
+    audio_duration: Optional[str] = Field(
+        default=None, description="Audio clip duration (MM:SS) if audio exhibit"
+    )
     transcript: Optional[str] = Field(
         default=None, description="Full verbatim transcript text"
     )
     topics: List[str] = Field(
         default_factory=list, description="Key topics covered in the clip"
     )
-
-    class Config:
-        populate_by_name = True
+    image: Optional[str] = Field(
+        default=None, description="Exhibit image or photograph URL"
+    )
+    attachment: Optional[EvidenceAttachment] = Field(
+        default=None, description="Primary attachment metadata if present"
+    )

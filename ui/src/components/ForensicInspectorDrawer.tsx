@@ -1,5 +1,5 @@
-import React from 'react';
-import type { SessionMessage } from '../types';
+import React, { useState, useEffect, useMemo } from 'react';
+import type { SelectedInspectorData, SessionMessage } from '../types';
 import {
   X,
   ExternalLink,
@@ -11,25 +11,19 @@ import {
   Volume2,
   Sparkles,
   FileText,
+  Mail,
+  Newspaper,
+  MessageSquare,
+  Info,
+  Paperclip,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
-
-interface SelectedInspectorData {
-  exhibit: string;
-  page: number;
-  title: string;
-  text: string;
-  from: string;
-  to: string;
-  messages?: SessionMessage[];
-  timestamp?: string;
-  blobBaseUrl?: string;
-  channel?: string;
-  audio_file?: string;
-  audio_url?: string;
-  transcript?: string;
-  topics?: string[];
-}
+import {
+  parseTranscriptTurns,
+  resolveBlobUrls,
+  filterDisplayTags,
+  formatTagLabel,
+} from '../utils/formatters';
 
 interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
@@ -37,11 +31,55 @@ interface ForensicInspectorDrawerProps {
   blobBaseUrl?: string;
 }
 
+const TRACK_META: Record<
+  string,
+  { label: string; className: string }
+> = {
+  public_representation: {
+    label: 'Public Representation',
+    className: 'bg-teal-50 border-teal-200 text-teal-800',
+  },
+  regulatory: {
+    label: 'Regulatory & Audits',
+    className: 'bg-amber-50 border-amber-200 text-amber-800',
+  },
+  private_reality: {
+    label: 'Private Reality',
+    className: 'bg-rose-50 border-rose-200 text-rose-800',
+  },
+};
+
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
-  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || 'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/',
+  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) ||
+    'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/',
 }) => {
+  const [audioError, setAudioError] = useState(false);
+
+  useEffect(() => {
+    setAudioError(false);
+  }, [data?.exhibit, data?.audio_file, data?.audio_url]);
+
+  useEffect(() => {
+    if (!data) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [data, onClose]);
+
+  const transcriptTurns = useMemo(
+    () => parseTranscriptTurns(data?.transcript || undefined, data?.from || 'Elizabeth Holmes'),
+    [data?.transcript, data?.from]
+  );
+
+  const displayTags = useMemo(
+    () => filterDisplayTags(data?.tags).map(formatTagLabel),
+    [data?.tags]
+  );
+
   if (!data) return null;
 
   const isAudioExhibit =
@@ -50,28 +88,67 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     data.exhibit.includes('1348') ||
     data.exhibit.includes('1349');
 
-  const rawBase = data.blobBaseUrl || blobBaseUrl;
-  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  const blobPdfUrl = `${normalizedBase}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
-  const blobAudioUrl =
-    data.audio_url || `${normalizedBase}audio/${encodeURIComponent(data.audio_file || '')}`;
-
   const isCellebriteChat =
     !isAudioExhibit &&
-    (data.exhibit.includes('5387') ||
-      (data.from.includes('Sunny') && data.to.includes('Elizabeth')) ||
-      (data.from.includes('Elizabeth') && data.to.includes('Sunny')) ||
-      (data.messages && data.messages.length > 0));
+    (data.channel === 'imessage' ||
+      (!data.channel && data.exhibit.includes('5387')));
+
+  const isEmailExhibit =
+    !isAudioExhibit && !isCellebriteChat && data.channel === 'email';
+
+  const isNewsExhibit =
+    !isAudioExhibit && !isCellebriteChat && data.channel === 'news';
+
+  const isSkypeChat = Boolean(data.tags?.includes('skype'));
+
+  const rawBase = data.blobBaseUrl || blobBaseUrl;
+  const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
+    exhibit: data.exhibit,
+    page: data.page,
+    baseUrl: rawBase,
+    audioFile: data.audio_file,
+    audioUrl: data.audio_url,
+    filename: data.filename,
+  });
 
   const senderProfile = getActorProfile(data.from);
-  const recipients = data.to ? data.to.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const recipients =
+    data.toList && data.toList.length > 0
+      ? data.toList
+      : data.to
+      ? data.to
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => Boolean(s) && s !== 'All')
+      : [];
+
+  const chatMessages: SessionMessage[] =
+    data.messages && data.messages.length > 0
+      ? data.messages
+      : [
+          {
+            from: data.from,
+            to: recipients,
+            timestamp_utc: '',
+            display_time: data.timestamp || 'Admitted Record',
+            text: data.text,
+            page: data.page,
+            exhibit: data.exhibit,
+          },
+        ];
+
+  const chatCounterpart =
+    recipients.find((r) => r !== data.from) ||
+    (data.from.includes('Holmes') ? 'Sunny Balwani' : 'Elizabeth Holmes');
+
+  const trackInfo = data.track ? TRACK_META[data.track] : null;
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden ios-font">
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/25 backdrop-blur-xs transition-opacity"
+        className="absolute inset-0 bg-slate-900/25 backdrop-blur-sm transition-opacity"
       />
 
       <aside className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-6 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-200">
@@ -80,56 +157,163 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full shadow-xs ${
-                  isAudioExhibit ? 'bg-purple-600' : 'bg-blue-600'
+                className={`w-2.5 h-2.5 rounded-full shadow-sm ${
+                  isAudioExhibit
+                    ? 'bg-purple-600'
+                    : isCellebriteChat
+                    ? 'bg-sky-600'
+                    : isEmailExhibit
+                    ? 'bg-indigo-600'
+                    : isNewsExhibit
+                    ? 'bg-amber-600'
+                    : 'bg-emerald-600'
                 }`}
-              ></span>
+              />
               <h3 className="font-semibold text-slate-900 text-sm mono">
-                {isAudioExhibit ? 'AUDIO EVIDENCE INSPECTOR' : 'FORENSIC EVIDENCE INSPECTOR'}
+                {isAudioExhibit
+                  ? 'AUDIO EVIDENCE INSPECTOR'
+                  : isCellebriteChat
+                  ? 'FORENSIC CHAT INSPECTOR'
+                  : isEmailExhibit
+                  ? 'FORENSIC EMAIL INSPECTOR'
+                  : isNewsExhibit
+                  ? 'PRESS EXHIBIT INSPECTOR'
+                  : 'DOCUMENT EVIDENCE INSPECTOR'}
               </h3>
             </div>
             <button
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors"
+              title="Close Inspector (Esc)"
+              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Exhibit Metadata Grid */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-2 text-xs mono border border-white/90">
-            <div className="flex justify-between items-center text-slate-500">
+          <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-2.5 text-xs mono border border-white/90">
+            <div className="flex justify-between items-center text-slate-500 gap-2">
               <span>EXHIBIT ID:</span>
-              <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded">
-                {data.exhibit}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {trackInfo && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${trackInfo.className}`}
+                  >
+                    {trackInfo.label}
+                  </span>
+                )}
+                <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200/80">
+                  {data.exhibit}
+                </span>
+              </div>
             </div>
+
+            {data.bates && (
+              <div className="flex justify-between items-center text-slate-500">
+                <span>BATES STAMP:</span>
+                <span className="font-semibold text-slate-800">{data.bates}</span>
+              </div>
+            )}
+
             {data.audio_file ? (
               <div className="flex justify-between items-center text-slate-500">
                 <span>AUDIO FILE:</span>
                 <span className="font-semibold text-purple-700 truncate max-w-[280px]">
                   {data.audio_file}
+                  {data.audio_duration ? ` (${data.audio_duration})` : ''}
                 </span>
               </div>
             ) : (
               <div className="flex justify-between items-center text-slate-500">
                 <span>PAGE REFERENCE:</span>
-                <span className="font-semibold text-slate-900">Page {data.page}</span>
+                <span className="font-semibold text-slate-900">
+                  Page {data.page}
+                  {data.is_session && data.message_count && data.message_count > 1
+                    ? ` (${data.message_count} messages in session)`
+                    : ''}
+                </span>
               </div>
             )}
+
             <div className="flex justify-between items-center text-slate-500">
               <span>ACTORS:</span>
-              <span className="font-semibold text-slate-900 text-right truncate max-w-[280px]">
+              <span
+                className="font-semibold text-slate-900 text-right truncate max-w-[280px]"
+                title={`${data.from} → ${data.to}`}
+              >
                 {data.from} → {data.to}
               </span>
             </div>
+
             {data.timestamp && (
               <div className="flex justify-between items-center text-slate-500">
                 <span>TIMESTAMP:</span>
                 <span className="text-slate-700">{data.timestamp}</span>
               </div>
             )}
+
+            {displayTags.length > 0 && (
+              <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-slate-500 text-[10px]">EVIDENCE TAGS:</span>
+                <div className="flex flex-wrap gap-1 justify-end">
+                  {displayTags.slice(0, 6).map((tag, i) => (
+                    <span
+                      key={i}
+                      className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Primary Attachment Card (if present) */}
+          {data.attachment && (
+            <div className="glass-card rounded-2xl p-4 mb-5 border border-white/90 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center flex-shrink-0 text-slate-600">
+                  <Paperclip className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 truncate">
+                    {data.attachment.filename}
+                  </div>
+                  <div className="text-[10px] mono text-slate-500">
+                    {[
+                      data.attachment.type ? data.attachment.type.toUpperCase() : 'ATTACHMENT',
+                      data.attachment.size,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </div>
+                </div>
+              </div>
+              {data.attachment.url && (
+                <a
+                  href={data.attachment.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] mono font-medium flex items-center gap-1.5 hover:bg-slate-800 transition-colors flex-shrink-0"
+                >
+                  <span>OPEN</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* Exhibit Image Preview (if present) */}
+          {data.image && (
+            <div className="glass-card rounded-2xl p-3 mb-5 border border-white/90 overflow-hidden">
+              <img
+                src={data.image}
+                alt={data.title}
+                className="w-full h-auto rounded-xl object-contain max-h-72 bg-slate-100"
+              />
+            </div>
+          )}
 
           {/* Full Expanded Profile Cards for Involved People */}
           <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
@@ -139,12 +323,14 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
             {/* Sender / Primary Author Card */}
             <div className="space-y-1.5">
-              <span className="text-[11px] mono text-slate-500 font-semibold">FROM / PRIMARY:</span>
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+              <span className="text-[11px] mono text-slate-500 font-semibold">
+                FROM / PRIMARY:
+              </span>
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
                 <ActorAvatar name={data.from} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                    {data.from}
+                    {senderProfile.name}
                   </div>
                   <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
                     {senderProfile.role}
@@ -157,21 +343,23 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
 
             {/* Recipients Profile Cards */}
-            {recipients.length > 0 && recipients[0] !== 'All' && (
+            {recipients.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] mono text-slate-500 font-semibold">TO / PARTICIPANTS:</span>
-                <div className="space-y-2">
-                  {recipients.map((rec) => {
+                <span className="text-[11px] mono text-slate-500 font-semibold">
+                  TO / PARTICIPANTS ({recipients.length}):
+                </span>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {recipients.map((rec, idx) => {
                     const prof = getActorProfile(rec);
                     return (
                       <div
-                        key={rec}
-                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-slate-300 transition-colors"
+                        key={`${rec}_${idx}`}
+                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-slate-300 transition-colors"
                       >
                         <ActorAvatar name={rec} size="md" />
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
-                            {rec}
+                            {prof.name}
                           </div>
                           <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
                             {prof.role}
@@ -188,9 +376,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Body: Audio vs Chat vs Document */}
+          {/* Body: Audio vs Chat vs Email vs News vs Document */}
           {isAudioExhibit ? (
-            /* Audio Exhibit Inspector View */
+            /* 1. Audio Exhibit Inspector View */
             <div className="glass-card rounded-2xl p-5 mb-5 border border-purple-200/80 space-y-4">
               <div className="flex justify-between items-center text-[10px] mono text-purple-700 pb-3 border-b border-purple-100">
                 <span className="flex items-center gap-1.5 font-medium">
@@ -206,7 +394,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2.5">
                 <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div className="leading-snug">
-                  <span className="font-semibold">Jury Deliberation Replay:</span> On Dec 23, 2021, the jury sent a note specifically requesting replay of Trial Exhibits 1348 and 1349.
+                  <span className="font-semibold">Jury Deliberation Replay:</span> On Dec 23, 2021, the jury sent a note specifically requesting replay of Trial Exhibits 1348 and 1349 (Dec 20, 2013 Investor Update Call).
                 </div>
               </div>
 
@@ -224,11 +412,21 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
                 <audio
                   controls
+                  onError={() => setAudioError(true)}
                   className="w-full h-10 rounded-lg outline-none"
                   src={blobAudioUrl}
                 >
                   Your browser does not support audio element.
                 </audio>
+
+                {audioError && (
+                  <div className="flex items-start gap-2 text-[11px] text-purple-900 bg-white/90 p-2.5 rounded-xl border border-purple-200/80 leading-snug">
+                    <Info className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                    <span>
+                      Raw WAV audio file (<span className="mono font-medium">{data.audio_file}</span>) is not mounted in the public R2 bucket. Full official court verbatim transcript is rendered below.
+                    </span>
+                  </div>
+                )}
 
                 <div className="text-[10px] mono text-slate-500 bg-white/80 p-2 rounded-xl border border-purple-100 truncate">
                   <span className="text-slate-400">Blob target: </span>
@@ -239,7 +437,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               {/* Key Topics */}
               {data.topics && data.topics.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[10px] mono uppercase text-slate-400 font-semibold">Key Topics Discussed</span>
+                  <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                    Key Topics Discussed
+                  </span>
                   <div className="flex flex-wrap gap-1.5">
                     {data.topics.map((t, idx) => (
                       <span
@@ -255,43 +455,79 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
               {/* Damning Representation Excerpt */}
               <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">Key Representation Excerpt</span>
+                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                  Key Representation Excerpt
+                </span>
                 <p className="text-xs sm:text-sm text-slate-800 italic leading-relaxed pl-3.5 border-l-2 border-purple-500 bg-purple-50/40 p-2.5 rounded-r-xl">
                   "{data.text}"
                 </p>
               </div>
 
-              {/* Verbatim Transcript */}
-              {data.transcript && (
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 pb-1 border-b border-slate-200/70">
+              {/* Structured Verbatim Transcript with Speaker Turns */}
+              {transcriptTurns.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 pb-1.5 border-b border-slate-200/70">
                     <span className="flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-slate-500" />
-                      VERBATIM TRANSCRIPT
+                      VERBATIM COURT TRANSCRIPT
                     </span>
-                    <span className="text-[10px] text-slate-400 font-normal">Official Court Record</span>
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      {transcriptTurns.length}{' '}
+                      {transcriptTurns.length === 1 ? 'Speaker Segment' : 'Speaker Turns'}
+                    </span>
                   </div>
-                  <div className="max-h-64 overflow-y-auto p-4 rounded-2xl bg-white border border-slate-200/80 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap font-sans shadow-inner">
-                    {data.transcript}
+
+                  <div className="max-h-96 overflow-y-auto p-4 rounded-2xl bg-white border border-slate-200/80 space-y-4 shadow-inner">
+                    {transcriptTurns.map((turn, tIdx) => {
+                      const spProf = getActorProfile(turn.speaker);
+                      return (
+                        <div
+                          key={tIdx}
+                          className="space-y-2 pb-3 last:pb-0 border-b last:border-b-0 border-slate-100"
+                        >
+                          <div className="flex items-center gap-2">
+                            <ActorAvatar name={turn.speaker} size="xs" />
+                            <span className="text-xs font-bold text-slate-900">
+                              {spProf.shortName}
+                            </span>
+                            <span className="text-[10px] mono text-slate-400">
+                              • {spProf.role}
+                            </span>
+                          </div>
+                          <div className="space-y-2 pl-8">
+                            {turn.paragraphs.map((para, pIdx) => (
+                              <p
+                                key={pIdx}
+                                className="text-xs sm:text-[13px] leading-relaxed text-slate-800 font-sans"
+                              >
+                                {para}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
           ) : isCellebriteChat ? (
-            /* Authentic iOS Chat Transcript View */
+            /* 2. Authentic iOS / Skype Forensic Chat Transcript View */
             <div className="bg-white rounded-3xl p-5 mb-5 border border-slate-200/80 shadow-md flex flex-col space-y-4">
-              {/* Mini iOS Nav Header */}
+              {/* Mini iOS / Chat Nav Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 text-white font-semibold text-xs flex items-center justify-center shadow-xs">
-                    SB
-                  </div>
+                  <ActorAvatar name={chatCounterpart} size="sm" />
                   <div>
                     <div className="flex items-center gap-1 text-xs font-semibold text-slate-900">
-                      <span>Sunny Balwani</span>
+                      <span>{getActorProfile(chatCounterpart).shortName}</span>
                       <ChevronRight className="w-3 h-3 text-slate-400" />
                     </div>
-                    <span className="text-[10px] text-slate-400 font-medium">iMessage</span>
+                    <span className="text-[10px] text-slate-400 font-medium">
+                      {isSkypeChat
+                        ? 'Skype • Forensic Extraction'
+                        : 'iMessage • Cellebrite Extraction'}
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-blue-600">
@@ -300,102 +536,212 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               </div>
 
-              {/* Chat Messages */}
-              <div className="space-y-3 pt-1">
-                {data.messages && data.messages.length > 1 ? (
-                  data.messages.map((msg, idx) => {
-                    const isSunny =
-                      msg.from.includes('Sunny') || msg.from.includes('Balwani');
-                    const isLast = idx === data.messages!.length - 1;
+              {/* Pivotal Quote Callout when viewing a multi-message session */}
+              {chatMessages.length > 2 && data.text && (
+                <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs space-y-1">
+                  <div className="text-[10px] mono font-semibold text-rose-700 uppercase flex items-center gap-1">
+                    <MessageSquare className="w-3 h-3" />
+                    Anchor Exhibit Quote ({data.from})
+                  </div>
+                  <p className="text-slate-800 italic leading-snug">
+                    "{data.text}"
+                  </p>
+                </div>
+              )}
 
-                    return (
+              {/* Chat Messages Stream */}
+              <div className="space-y-3 pt-1 max-h-[460px] overflow-y-auto px-1">
+                {chatMessages.map((msg, idx) => {
+                  const isSunny =
+                    msg.from.includes('Sunny') || msg.from.includes('Balwani');
+                  const isLast = idx === chatMessages.length - 1;
+                  const isAnchorMsg =
+                    chatMessages.length > 1 &&
+                    Boolean(data.text) &&
+                    msg.text === data.text;
+                  const timePart =
+                    msg.display_time.split('•')[1]?.trim() || msg.display_time;
+
+                  return (
+                    <div
+                      key={`${msg.timestamp_utc}_${idx}`}
+                      className={`flex flex-col relative ${
+                        isSunny
+                          ? 'items-start max-w-[88%]'
+                          : 'items-end max-w-[88%] ml-auto'
+                      }`}
+                    >
+                      <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1">
+                        <span>{msg.from.split(' ')[0]}</span>
+                        <span>•</span>
+                        <span>{timePart}</span>
+                        {msg.page && (
+                          <span className="text-slate-300">• p.{msg.page}</span>
+                        )}
+                      </span>
+
+                      {/* Authentic Bubble with Tail */}
                       <div
-                        key={idx}
-                        className={`flex flex-col relative ${
-                          isSunny ? 'items-start max-w-[88%]' : 'items-end max-w-[88%] ml-auto'
+                        className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
+                          isSunny
+                            ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
+                            : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
+                        } ${
+                          isAnchorMsg
+                            ? 'ring-2 ring-amber-400 ring-offset-2'
+                            : ''
                         }`}
                       >
-                        <span className="text-[10px] mono text-slate-400 mb-0.5 px-1">
-                          {msg.from.split(' ')[0]} • {msg.display_time.split('•')[1] || msg.display_time}
-                        </span>
+                        {msg.text}
 
-                        {/* Authentic Bubble with Tail */}
-                        <div
-                          className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
-                            isSunny
-                              ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
-                              : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
-                          }`}
-                        >
-                          {msg.text}
-
-                          {/* Authentic Tail */}
-                          {isSunny ? (
-                            <svg
-                              className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
-                              viewBox="0 0 14 17"
-                            >
-                              <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                            </svg>
-                          ) : (
-                            <svg
-                              className="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
-                              viewBox="0 0 14 17"
-                            >
-                              <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
-                            </svg>
-                          )}
-                        </div>
-
-                        {!isSunny && isLast && (
-                          <span className="text-[10px] text-slate-400 pr-1 pt-0.5">Delivered</span>
+                        {/* Authentic Tail */}
+                        {isSunny ? (
+                          <svg
+                            className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
+                            viewBox="0 0 14 17"
+                          >
+                            <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
+                          </svg>
+                        ) : (
+                          <svg
+                            className="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
+                            viewBox="0 0 14 17"
+                          >
+                            <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
+                          </svg>
                         )}
                       </div>
-                    );
-                  })
-                ) : (
-                  <div className="flex flex-col items-start max-w-[90%] relative">
-                    <span className="text-[10px] mono text-slate-400 mb-0.5 px-1">
-                      {data.from} • {data.timestamp || 'Admitted Record'}
-                    </span>
-                    <div className="relative bubble-sunny text-slate-900 p-3 text-[14px] leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
-                      {data.text}
-                      <svg
-                        className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
-                        viewBox="0 0 14 17"
-                      >
-                        <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                      </svg>
+
+                      {!isSunny && isLast && (
+                        <span className="text-[10px] text-slate-400 pr-1 pt-0.5">
+                          Delivered
+                        </span>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })}
               </div>
 
               {/* Provenance note */}
               <div className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 flex items-center justify-between mono">
-                <span>Cellebrite Physical Extraction</span>
+                <span>
+                  {isSkypeChat
+                    ? 'Skype Forensic Database Extract'
+                    : 'Cellebrite Physical Extraction'}
+                </span>
                 <span>U.S. v. HOLMES</span>
               </div>
             </div>
-          ) : (
-            /* Standalone Document / Memo Excerpt */
+          ) : isEmailExhibit ? (
+            /* 3. Forensic Email Thread Inspector View */
             <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200/70">
-                <span className="flex items-center gap-1 font-medium text-slate-600">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  OFFICIAL COURT ADMISSION
+              <div className="flex justify-between items-center text-[10px] mono text-slate-500 pb-3 border-b border-slate-200/70">
+                <span className="flex items-center gap-1.5 font-semibold text-indigo-700">
+                  <Mail className="w-3.5 h-3.5 text-indigo-600" />
+                  ADMITTED EMAIL THREAD EXHIBIT
                 </span>
                 <span>U.S. v. HOLMES</span>
               </div>
 
-              <h4 className="font-semibold text-slate-900 text-sm">{data.title}</h4>
+              {/* Structured Email Header Box */}
+              <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-start gap-2">
+                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
+                    Subject:
+                  </span>
+                  <span className="font-semibold text-slate-900">
+                    {data.title}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
+                    From:
+                  </span>
+                  <span className="text-slate-800 font-medium">{data.from}</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
+                    To:
+                  </span>
+                  <span className="text-slate-700">
+                    {recipients.length > 0 ? recipients.join('; ') : data.to}
+                  </span>
+                </div>
+                {data.timestamp && (
+                  <div className="flex items-start gap-2">
+                    <span className="mono text-[11px] text-slate-400 w-16 shrink-0">
+                      Sent:
+                    </span>
+                    <span className="mono text-[11px] text-slate-600">
+                      {data.timestamp}
+                    </span>
+                  </div>
+                )}
+              </div>
 
-              <p className="text-xs sm:text-sm text-slate-800 italic leading-relaxed pl-3 border-l-2 border-slate-400 my-2">
-                "{data.text}"
-              </p>
+              {/* Extracted Key Email Body / Quote */}
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                  Key Admitted Email Excerpt (Page {data.page})
+                </span>
+                <div className="p-4 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm">
+                  "{data.text}"
+                </div>
+              </div>
 
               <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
-                Direct evidence extracted from official trial exhibit. Verified against primary courtroom records.
+                Extracted from official trial email exhibit ({data.exhibit}, Page {data.page}). Open the raw PDF exhibit below to inspect the complete multi-page email chain and attachments.
+              </div>
+            </div>
+          ) : isNewsExhibit ? (
+            /* 4. Press & Media Article Exhibit Inspector View */
+            <div className="glass-card rounded-2xl p-6 mb-5 border border-amber-200/80 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-amber-800 pb-3 border-b border-amber-200/60">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Newspaper className="w-3.5 h-3.5 text-amber-700" />
+                  PUBLISHED MEDIA EXHIBIT • THE WALL STREET JOURNAL
+                </span>
+                <span>U.S. v. HOLMES</span>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-900 text-base leading-snug">
+                  {data.title}
+                </h4>
+                <div className="text-xs text-slate-500 mono mt-1">
+                  By {data.from} • {data.timestamp}
+                </div>
+              </div>
+
+              <blockquote className="text-xs sm:text-sm text-slate-800 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 border-l-4 border-l-amber-600">
+                "{data.text}"
+              </blockquote>
+
+              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
+                Admitted media publication exhibit ({data.exhibit}) demonstrating public representations made regarding fingerstick blood testing technology.
+              </div>
+            </div>
+          ) : (
+            /* 5. Standalone Official Document / Report Excerpt View */
+            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200/70">
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  OFFICIAL COURT DOCUMENT ADMISSION
+                </span>
+                <span>U.S. v. HOLMES</span>
+              </div>
+
+              <h4 className="font-semibold text-slate-900 text-sm sm:text-base">
+                {data.title}
+              </h4>
+
+              <div className="p-4 rounded-xl bg-white border border-slate-200/80 border-l-4 border-l-emerald-500 text-xs sm:text-sm text-slate-800 italic leading-relaxed shadow-sm">
+                "{data.text}"
+              </div>
+
+              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
+                Direct documentary evidence extracted from {data.exhibit} (Page {data.page}). Verified against primary courtroom records.
               </div>
             </div>
           )}
@@ -431,7 +777,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               rel="noopener noreferrer"
               className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
             >
-              <span>OPEN RAW EXHIBIT IN BLOB STORAGE</span>
+              <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
