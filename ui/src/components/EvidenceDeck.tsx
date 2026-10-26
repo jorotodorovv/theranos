@@ -6,12 +6,16 @@ interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  selectedActor?: string | null;
+  onSelectActor?: (actor: string | null) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
   selectedTrack,
+  selectedActor,
+  onSelectActor,
 }) => {
   const publicCards = useMemo(
     () => cards.filter((c) => c.track === 'public_representation'),
@@ -49,7 +53,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </div>
           ) : (
             publicCards.map((card) => (
-              <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+              <EvidenceCard
+                key={card.id}
+                card={card}
+                onSelect={onSelectCard}
+                selectedActor={selectedActor}
+                onSelectActor={onSelectActor}
+              />
             ))
           )}
         </div>
@@ -76,7 +86,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </div>
           ) : (
             regulatoryCards.map((card) => (
-              <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+              <EvidenceCard
+                key={card.id}
+                card={card}
+                onSelect={onSelectCard}
+                selectedActor={selectedActor}
+                onSelectActor={onSelectActor}
+              />
             ))
           )}
         </div>
@@ -103,7 +119,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             </div>
           ) : (
             privateCards.map((card) => (
-              <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+              <EvidenceCard
+                key={card.id}
+                card={card}
+                onSelect={onSelectCard}
+                selectedActor={selectedActor}
+                onSelectActor={onSelectActor}
+              />
             ))
           )}
         </div>

@@ -1,5 +1,7 @@
 import React from 'react';
-import { Search, SlidersHorizontal, MessageSquare, Layers, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { Search, MessageSquare, Layers, X } from 'lucide-react';
+import type { ActorAccountSummary } from '../types';
+import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 
 interface NavbarProps {
   searchQuery: string;
@@ -10,7 +12,7 @@ interface NavbarProps {
   setSelectedActor: (a: string | null) => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
-  actorsList: string[];
+  actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
 }
@@ -22,9 +24,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   setViewMode,
   selectedActor,
   setSelectedActor,
-  selectedTrack,
   setSelectedTrack,
-  actorsList,
+  actorProfiles,
   totalRecords,
   visibleCards,
 }) => {
@@ -34,7 +35,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         
         {/* Brand & Identity */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer" onClick={() => { setSearchQuery(''); setSelectedActor(null); setSelectedTrack('all'); }}>
+          <div
+            className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedActor(null);
+              setSelectedTrack('all');
+            }}
+          >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
             <span className="font-semibold">theranos</span>
           </div>
@@ -43,7 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </div>
 
-        {/* Search & Filter Bar */}
+        {/* Search & Account Switcher Bar */}
         <div className="flex items-center gap-3 flex-1 max-w-2xl w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -64,19 +72,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Actor Select Dropdown */}
-          <select
-            value={selectedActor || ''}
-            onChange={(e) => setSelectedActor(e.target.value ? e.target.value : null)}
-            className="text-xs px-3 py-2 rounded-full glass-card text-slate-700 border border-white/80 focus:outline-none focus:ring-2 focus:ring-slate-400/40 cursor-pointer font-medium"
-          >
-            <option value="">All Actors ({actorsList.length})</option>
-            {actorsList.map((actor) => (
-              <option key={actor} value={actor}>
-                {actor}
-              </option>
-            ))}
-          </select>
+          {/* Account Switcher Popover Filter */}
+          <ActorAccountSwitcherTrigger
+            actors={actorProfiles}
+            selectedActor={selectedActor}
+            onSelectActor={setSelectedActor}
+            totalRecords={totalRecords}
+          />
         </div>
 
         {/* View Mode Switcher & Stats */}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
+import { ActorProfileDock } from './components/ActorAccountFilter';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { MessengerView } from './components/MessengerView';
@@ -35,7 +36,7 @@ export default function App() {
     loading,
     error,
     yearDensity,
-    actorsList,
+    actorProfiles,
     totalRecords,
     visibleCards,
   } = useTimelineDeck({
@@ -93,7 +94,7 @@ export default function App() {
         setSelectedActor={setSelectedActor}
         selectedTrack={selectedTrack}
         setSelectedTrack={setSelectedTrack}
-        actorsList={actorsList}
+        actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
       />
@@ -113,6 +114,15 @@ export default function App() {
           </div>
         ) : (
           <>
+            {/* Circular Profile Account Switcher Dock */}
+            <ActorProfileDock
+              actors={actorProfiles}
+              selectedActor={selectedActor}
+              onSelectActor={setSelectedActor}
+              totalRecords={totalRecords}
+              visibleCards={visibleCards}
+            />
+
             {/* Timeline Scrubber */}
             <TimelineScrubber
               selectedYear={selectedYear}
@@ -128,12 +138,15 @@ export default function App() {
                 cards={cards}
                 onSelectCard={handleSelectCard}
                 selectedTrack={selectedTrack}
+                selectedActor={selectedActor}
+                onSelectActor={setSelectedActor}
               />
             ) : (
               <MessengerView
                 rawItems={rawItems}
                 onSelectExhibit={handleSelectMessengerItem}
                 searchQuery={searchQuery}
+                selectedActor={selectedActor}
               />
             )}
           </>

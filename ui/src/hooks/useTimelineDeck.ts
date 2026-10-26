@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import type { RawEvidenceItem, TimelineCard, DeckFilterOptions } from '../types';
+import type { RawEvidenceItem, TimelineCard, DeckFilterOptions, ActorAccountSummary } from '../types';
 
 const PRIORITY_KEYWORDS = [
   'disaster', 'fucking', 'fuck', 'dilut', 'siemens', 'advia', 'normandy',
@@ -207,20 +207,53 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     return counts;
   }, [rawItems]);
 
-  // Unique actors list for dropdown filter
-  const actorsList = useMemo(() => {
-    const counts: Record<string, number> = {};
+  // Rich actor profiles & counts for the Account Switcher and Avatar Dock
+  const actorProfiles = useMemo<ActorAccountSummary[]>(() => {
+    const map = new Map<string, ActorAccountSummary>();
+
+    const ensure = (name: string): ActorAccountSummary => {
+      let entry = map.get(name);
+      if (!entry) {
+        entry = {
+          name,
+          totalCount: 0,
+          sentCount: 0,
+          receivedCount: 0,
+          tracks: {
+            public_representation: 0,
+            regulatory: 0,
+            private_reality: 0,
+          },
+        };
+        map.set(name, entry);
+      }
+      return entry;
+    };
+
     for (const item of rawItems) {
-      counts[item.actors.from] = (counts[item.actors.from] || 0) + 1;
+      const sender = ensure(item.actors.from);
+      sender.sentCount++;
+
+      const uniqueParticipants = new Set<string>([item.actors.from, ...item.actors.to]);
       for (const to of item.actors.to) {
-        counts[to] = (counts[to] || 0) + 1;
+        if (to !== item.actors.from) {
+          ensure(to).receivedCount++;
+        }
+      }
+
+      for (const actor of uniqueParticipants) {
+        const entry = ensure(actor);
+        entry.totalCount++;
+        entry.tracks[item.track] = (entry.tracks[item.track] || 0) + 1;
       }
     }
-    return Object.entries(counts)
-      .filter(([_, count]) => count >= 3)
-      .sort((a, b) => b[1] - a[1])
-      .map(([actor]) => actor);
+
+    return Array.from(map.values())
+      .filter((a) => a.totalCount >= 3)
+      .sort((a, b) => b.totalCount - a.totalCount);
   }, [rawItems]);
+
+  const actorsList = useMemo(() => actorProfiles.map((a) => a.name), [actorProfiles]);
 
   return {
     rawItems,
@@ -229,6 +262,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     error,
     yearDensity,
     actorsList,
+    actorProfiles,
     totalRecords: rawItems.length,
     visibleCards: cards.length,
   };

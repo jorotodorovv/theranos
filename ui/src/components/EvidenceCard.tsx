@@ -1,16 +1,23 @@
 import React from 'react';
 import type { TimelineCard } from '../types';
-import { ExternalLink, MessageCircle, FileText, Newspaper, ShieldAlert } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
+import { ActorAvatar } from './ActorAvatar';
 
 interface EvidenceCardProps {
   card: TimelineCard;
   onSelect: (card: TimelineCard) => void;
+  selectedActor?: string | null;
+  onSelectActor?: (actor: string | null) => void;
 }
 
-export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) => {
+export const EvidenceCard: React.FC<EvidenceCardProps> = ({
+  card,
+  onSelect,
+  selectedActor,
+  onSelectActor,
+}) => {
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
-  const isPrivate = card.track === 'private_reality';
 
   // Track badge colors
   const trackBorderClass = isPublic
@@ -88,12 +95,41 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({ card, onSelect }) =>
         )
       )}
 
-      {/* Footer Metadata Row */}
-      <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2">
-        <span className="truncate pr-2">
-          {card.participants.slice(0, 2).join(' ↔ ')}
-          {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
-        </span>
+      {/* Footer Metadata Row with Clickable Mini Account Avatars */}
+      <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center -space-x-1.5 flex-shrink-0">
+            {card.participants.slice(0, 3).map((person) => {
+              const isSelected = selectedActor === person;
+              return (
+                <button
+                  key={person}
+                  type="button"
+                  onClick={(e) => {
+                    if (onSelectActor) {
+                      e.stopPropagation();
+                      onSelectActor(isSelected ? null : person);
+                    }
+                  }}
+                  title={`Filter by ${person}`}
+                  className="rounded-full transition-transform hover:scale-110 hover:z-10 cursor-pointer"
+                >
+                  <ActorAvatar
+                    name={person}
+                    size="xs"
+                    active={isSelected}
+                    showStatusDot={false}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <span className="truncate pr-1 text-slate-500">
+            {card.participants.slice(0, 2).join(' ↔ ')}
+            {card.participants.length > 2 ? ` (+${card.participants.length - 2})` : ''}
+          </span>
+        </div>
+
         <span className="flex items-center gap-1 font-medium text-slate-600 group-hover:text-slate-900 flex-shrink-0">
           <span>p. {card.provenance.page}</span>
           <ExternalLink className="w-3 h-3 ml-0.5" />

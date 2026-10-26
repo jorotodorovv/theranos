@@ -49,6 +49,18 @@ export interface TimelineCard {
   messages: SessionMessage[];
 }
 
+export interface ActorAccountSummary {
+  name: string;
+  totalCount: number;
+  sentCount: number;
+  receivedCount: number;
+  tracks: {
+    public_representation: number;
+    regulatory: number;
+    private_reality: number;
+  };
+}
+
 export interface DeckFilterOptions {
   searchQuery?: string;
   selectedYear?: number | null;

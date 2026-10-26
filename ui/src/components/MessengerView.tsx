@@ -1,28 +1,39 @@
 import React, { useMemo } from 'react';
-import type { TimelineCard, RawEvidenceItem } from '../types';
+import type { RawEvidenceItem } from '../types';
 import { ExternalLink, Calendar, MessageSquare } from 'lucide-react';
+import { ActorAvatar } from './ActorAvatar';
 
 interface MessengerViewProps {
   rawItems: RawEvidenceItem[];
   onSelectExhibit: (exhibit: string, page: number, title: string, text: string, from: string, to: string) => void;
   searchQuery: string;
+  selectedActor?: string | null;
 }
 
 export const MessengerView: React.FC<MessengerViewProps> = ({
   rawItems,
   onSelectExhibit,
   searchQuery,
+  selectedActor,
 }) => {
-  // Filter for Holmes <-> Balwani chat messages
+  // Filter for chat messages (defaults to Holmes <-> Balwani or selectedActor)
   const chatMessages = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return rawItems.filter((item) => {
       const isChat = item.channel === 'imessage';
-      const isPair =
-        (item.actors.from === 'Elizabeth Holmes' && item.actors.to.includes('Sunny Balwani')) ||
-        (item.actors.from === 'Sunny Balwani' && item.actors.to.includes('Elizabeth Holmes'));
+      if (!isChat) return false;
 
-      if (!isChat || !isPair) return false;
+      if (selectedActor) {
+        const matchActor =
+          item.actors.from.toLowerCase() === selectedActor.toLowerCase() ||
+          item.actors.to.some((t) => t.toLowerCase() === selectedActor.toLowerCase());
+        if (!matchActor) return false;
+      } else {
+        const isPair =
+          (item.actors.from === 'Elizabeth Holmes' && item.actors.to.includes('Sunny Balwani')) ||
+          (item.actors.from === 'Sunny Balwani' && item.actors.to.includes('Elizabeth Holmes'));
+        if (!isPair) return false;
+      }
 
       if (q) {
         return (
@@ -33,7 +44,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
       }
       return true;
     });
-  }, [rawItems, searchQuery]);
+  }, [rawItems, searchQuery, selectedActor]);
 
   // Group by calendar day
   const groupedByDay = useMemo(() => {
@@ -50,9 +61,14 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
     <div className="max-w-4xl mx-auto space-y-8 pb-12">
       {/* Header Info */}
       <div className="glass-panel rounded-2xl p-6 text-center border border-white/80 shadow-sm">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-card text-xs mono text-slate-600 mb-2">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-card text-xs mono text-slate-600 mb-3">
           <MessageSquare className="w-3.5 h-3.5 text-rose-500" />
           <span>FORENSIC IMESSAGE TRANSCRIPT STREAM</span>
+        </div>
+        <div className="flex items-center justify-center gap-3 mb-2">
+          <ActorAvatar name="Elizabeth Holmes" size="md" showStatusDot={true} />
+          <span className="text-xs mono text-slate-400">↔</span>
+          <ActorAvatar name="Sunny Balwani" size="md" showStatusDot={true} />
         </div>
         <h2 className="text-xl font-semibold text-slate-900 tracking-tight mb-1">
           Elizabeth Holmes & Ramesh "Sunny" Balwani
@@ -64,11 +80,10 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
 
       {groupedByDay.length === 0 ? (
         <div className="glass-card rounded-2xl p-12 text-center text-xs mono text-slate-400">
-          No messages match current search filter.
+          No iMessage transcripts match current search or account filter.
         </div>
       ) : (
         groupedByDay.map(([day, msgs]) => {
-          // Format date header e.g. "Wednesday, November 28, 2014"
           const dateObj = new Date(day + 'T12:00:00Z');
           const dateStr = dateObj.toLocaleDateString('en-US', {
             weekday: 'long',
@@ -107,31 +122,51 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
                           item.actors.to.join(', ')
                         )
                       }
-                      className={`flex flex-col group cursor-pointer ${
-                        isSunny ? 'items-start max-w-[85%]' : 'items-end max-w-[85%] ml-auto'
+                      className={`flex items-end gap-2.5 group cursor-pointer ${
+                        isSunny ? 'justify-start max-w-[85%]' : 'justify-end max-w-[85%] ml-auto'
                       }`}
                     >
-                      {/* Sub-header with timestamp & exhibit */}
-                      <div className="flex items-center gap-2 text-[10px] mono text-slate-400 mb-1 px-1">
-                        <span className="font-medium text-slate-600">{item.actors.from.split(' ')[0]}</span>
-                        <span>•</span>
-                        <span>{timeStr}</span>
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 font-medium flex items-center gap-0.5">
-                          <span>{item.provenance.exhibit} p.{item.provenance.page}</span>
-                          <ExternalLink className="w-2.5 h-2.5 ml-0.5" />
-                        </span>
+                      {isSunny && (
+                        <ActorAvatar
+                          name={item.actors.from}
+                          size="xs"
+                          showStatusDot={false}
+                          className="mb-1"
+                        />
+                      )}
+
+                      <div className={`flex flex-col ${isSunny ? 'items-start' : 'items-end'}`}>
+                        {/* Sub-header with timestamp & exhibit */}
+                        <div className="flex items-center gap-2 text-[10px] mono text-slate-400 mb-1 px-1">
+                          <span className="font-medium text-slate-600">{item.actors.from.split(' ')[0]}</span>
+                          <span>•</span>
+                          <span>{timeStr}</span>
+                          <span className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 font-medium flex items-center gap-0.5">
+                            <span>{item.provenance.exhibit} p.{item.provenance.page}</span>
+                            <ExternalLink className="w-2.5 h-2.5 ml-0.5" />
+                          </span>
+                        </div>
+
+                        {/* Bubble */}
+                        <div
+                          className={`p-3.5 text-xs sm:text-sm leading-relaxed rounded-2xl shadow-xs transition-all group-hover:shadow-md ${
+                            isSunny
+                              ? 'bubble-sunny text-slate-800 group-hover:border-slate-300'
+                              : 'bubble-elizabeth text-slate-900 group-hover:bg-slate-900/10'
+                          }`}
+                        >
+                          {item.quote || item.title}
+                        </div>
                       </div>
 
-                      {/* Bubble */}
-                      <div
-                        className={`p-3.5 text-xs sm:text-sm leading-relaxed rounded-2xl shadow-xs transition-all group-hover:shadow-md ${
-                          isSunny
-                            ? 'bubble-sunny text-slate-800 group-hover:border-slate-300'
-                            : 'bubble-elizabeth text-slate-900 group-hover:bg-slate-900/10'
-                        }`}
-                      >
-                        {item.quote || item.title}
-                      </div>
+                      {!isSunny && (
+                        <ActorAvatar
+                          name={item.actors.from}
+                          size="xs"
+                          showStatusDot={false}
+                          className="mb-1"
+                        />
+                      )}
                     </div>
                   );
                 })}
