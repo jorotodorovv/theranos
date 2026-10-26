@@ -164,6 +164,8 @@ export function groupTimelineEvents(
         message_count: 1,
         provenance: item.provenance,
         tags: item.tags,
+        image: item.image,
+        attachment: item.attachment,
         audio_file: item.audio_file,
         audio_url: item.audio_url,
         transcript: item.transcript,

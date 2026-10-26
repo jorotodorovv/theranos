@@ -3,7 +3,7 @@ import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
-import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import { ForensicInspectorDrawer, type SelectedInspectorData } from './components/ForensicInspectorDrawer';
 import type { TimelineCard } from './types';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
@@ -14,21 +14,7 @@ export default function App() {
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
 
   // Slide-over drawer state
-  const [inspectorData, setInspectorData] = useState<{
-    exhibit: string;
-    page: number;
-    title: string;
-    text: string;
-    from: string;
-    to: string;
-    messages?: any[];
-    timestamp?: string;
-    channel?: string;
-    audio_file?: string;
-    audio_url?: string;
-    transcript?: string;
-    topics?: string[];
-  } | null>(null);
+  const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
 
   const {
     cards,
@@ -71,6 +57,8 @@ export default function App() {
       audio_url: card.audio_url,
       transcript: card.transcript,
       topics: card.topics,
+      image: card.image,
+      attachment: card.attachment,
     });
   };
 
@@ -108,7 +96,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Active People Filter Pills (replaces the large person section with a compact strip) */}
+            {/* Active People Filter Pills */}
             {selectedActors.length > 0 && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 font-semibold mr-1">

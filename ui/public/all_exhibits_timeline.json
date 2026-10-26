@@ -128,7 +128,44 @@
     "audio_file": null,
     "audio_url": null,
     "transcript": null,
-    "topics": []
+    "topics": [],
+    "attachment": {
+      "filename": "Trial Exh. 0143 Attachment.xls",
+      "url": "attachments/trial_exh_0143_attachment.xls",
+      "type": "xls",
+      "size": "629 KB"
+    }
+  },
+  {
+    "timestamp_utc": "2008-10-11T08:08:50Z",
+    "display_time": "Oct 11, 2008 • 01:08 AM",
+    "channel": "document",
+    "track": "regulatory",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Aidan C Power",
+        "Craig Lipset"
+      ]
+    },
+    "title": "Pfizer Oncology Study: Patient Enrollment & Assay Schedule",
+    "quote": "Attached clinical study spreadsheet containing patient records (SCP001-SCP018) across breast cancer, lung cancer, and adenocarcinoma with biomarker and blood pressure measurements.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0143 Attachment",
+      "page": 1
+    },
+    "tags": [
+      "pfizer",
+      "clinical-data",
+      "attachment",
+      "document"
+    ],
+    "attachment": {
+      "filename": "Trial Exh. 0143 Attachment.xls",
+      "url": "attachments/trial_exh_0143_attachment.xls",
+      "type": "xls",
+      "size": "629 KB"
+    }
   },
   {
     "timestamp_utc": "2009-12-03T22:29:00Z",
@@ -7203,6 +7240,62 @@
     "audio_url": null,
     "transcript": null,
     "topics": []
+  },
+  {
+    "timestamp_utc": "2013-09-09T14:00:00Z",
+    "display_time": "Sep 09, 2013 • 07:00 AM",
+    "channel": "document",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Walgreens",
+        "Public"
+      ]
+    },
+    "title": "Theranos Unveils Edison Analyzer for Commercial Launch",
+    "quote": "Official courtroom photograph of the proprietary Theranos Edison 3.0 desktop analyzer presented as running comprehensive patient blood tests from a single fingerstick.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5388",
+      "page": 1,
+      "bates": "US-REPORTS-0035936"
+    },
+    "tags": [
+      "edison",
+      "hardware",
+      "photo",
+      "walgreens",
+      "public_representation"
+    ],
+    "image": "assets/exhibits/exhibit_5388_edison.png"
+  },
+  {
+    "timestamp_utc": "2013-09-09T14:05:00Z",
+    "display_time": "Sep 09, 2013 • 07:05 AM",
+    "channel": "document",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Theranos Lab Operations"
+      ]
+    },
+    "title": "Normandy Lab Secretly Deploys Siemens ADVIA 1800 Analyzers",
+    "quote": "Official courtroom photograph of the commercial Siemens ADVIA 1800 chemistry analyzer. Secretly purchased and modified in Theranos's Normandy lab to run patient tests using diluted samples while public claims credited the Edison.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5389",
+      "page": 1,
+      "bates": "US-REPORTS-0035935"
+    },
+    "tags": [
+      "siemens",
+      "advia",
+      "normandy",
+      "dilution",
+      "photo",
+      "private_reality"
+    ],
+    "image": "assets/exhibits/exhibit_5389_siemens_advia.png"
   },
   {
     "timestamp_utc": "2013-09-10T21:15:24Z",
@@ -17205,7 +17298,7 @@
       ]
     },
     "title": "Aranca 409A Common Stock Valuation",
-    "quote": "AV of comumnon stock as of March 25, 2015 6t April 2015 iparanca itz Rangsroh Araders OCommmnioats VALUATION & ADVISORY SERVICES * INVESTMENT RESEARCH + BUSINESS RESEARCH = PATENT RESEARCH Confidential | @ Aranca",
+    "quote": "Aranca 409A Common Stock Valuation Model (97 worksheets including DCF, Backsolve, Valuation Summary, and Guideline Public Company multiples). Provided to auditors and board to establish fair market value for employee stock options.",
     "provenance": {
       "exhibit": "Trial Exh. 5206 Attachment",
       "page": 1,
@@ -17216,12 +17309,19 @@
     },
     "tags": [
       "valuation",
-      "document"
+      "document",
+      "financial"
     ],
     "audio_file": null,
     "audio_url": null,
     "transcript": null,
-    "topics": []
+    "topics": [],
+    "attachment": {
+      "filename": "Trial Exh. 5206 Email Attachment.xlsm",
+      "url": "attachments/trial_exh_5206_attachment.xlsm",
+      "type": "xlsm",
+      "size": "3.4 MB"
+    }
   },
   {
     "timestamp_utc": "2015-03-25T15:42:00Z",
@@ -44672,6 +44772,38 @@
     "topics": []
   },
   {
+    "timestamp_utc": "2015-12-31T23:59:00Z",
+    "display_time": "Dec 31, 2015 • 11:59 PM",
+    "channel": "document",
+    "track": "private_reality",
+    "actors": {
+      "from": "Danise Yam",
+      "to": [
+        "Elizabeth Holmes",
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Theranos Year-End 2015 Cash Balance Ledger",
+    "quote": "Actual bank balance across accounts (Fidelity: 88,023,129.03, Morgan Stanley: 32,268,546.88, Comerica: 2,755,928.16, Wells Fargo: 34,001.42). Total cash balance: 33,681,605.49.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5172",
+      "page": 1
+    },
+    "tags": [
+      "cash-burn",
+      "financial",
+      "treasury",
+      "private_reality",
+      "document"
+    ],
+    "attachment": {
+      "filename": "Trial Exh. 5172 Theranos Cash Balance.xlsx",
+      "url": "attachments/trial_exh_5172_cash_balance.xlsx",
+      "type": "xlsx",
+      "size": "326 KB"
+    }
+  },
+  {
     "timestamp_utc": "2016-01-29T16:05:22Z",
     "display_time": "Jan 29, 2016 • 08:05 AM",
     "channel": "imessage",
@@ -45427,6 +45559,38 @@
     "audio_url": null,
     "transcript": null,
     "topics": []
+  },
+  {
+    "timestamp_utc": "2016-06-13T17:00:00Z",
+    "display_time": "Jun 13, 2016 • 10:00 AM",
+    "channel": "document",
+    "track": "private_reality",
+    "actors": {
+      "from": "Danise Yam",
+      "to": [
+        "Elizabeth Holmes",
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Theranos Treasury Burn Rate Checkpoint",
+    "quote": "Actual bank balance across accounts (Fidelity: 58,541,326.96, Morgan Stanley: 73,345,967.73, Comerica: ,314,866.15, Wells Fargo: 75,556.88). Total cash balance: 37,677,717.72. Net cash burn of 6,003,887.77 in less than 6 months.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5172",
+      "page": 2
+    },
+    "tags": [
+      "cash-burn",
+      "financial",
+      "treasury",
+      "private_reality",
+      "document"
+    ],
+    "attachment": {
+      "filename": "Trial Exh. 5172 Theranos Cash Balance.xlsx",
+      "url": "attachments/trial_exh_5172_cash_balance.xlsx",
+      "type": "xlsx",
+      "size": "326 KB"
+    }
   },
   {
     "timestamp_utc": "2018-05-27T14:55:44Z",
