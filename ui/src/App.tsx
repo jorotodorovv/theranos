@@ -3,7 +3,6 @@ import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
-import { MessengerView } from './components/MessengerView';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import type { TimelineCard } from './types';
 import { Loader2, X } from 'lucide-react';
@@ -16,7 +15,6 @@ export default function App() {
   const [selectedTrack, setSelectedTrack] = useState<
     'all' | 'private_reality' | 'public_representation' | 'regulatory'
   >('all');
-  const [viewMode, setViewMode] = useState<'deck' | 'messenger'>('deck');
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<{
@@ -31,7 +29,6 @@ export default function App() {
   } | null>(null);
 
   const {
-    rawItems,
     cards,
     loading,
     error,
@@ -69,24 +66,6 @@ export default function App() {
     });
   };
 
-  const handleSelectMessengerItem = (
-    exhibit: string,
-    page: number,
-    title: string,
-    text: string,
-    from: string,
-    to: string
-  ) => {
-    setInspectorData({
-      exhibit,
-      page,
-      title,
-      text,
-      from,
-      to,
-    });
-  };
-
   return (
     <div className="relative min-h-screen text-slate-900 bg-[#f8fafc]">
       {/* Ambient Cleanroom Glass Glow Orbs */}
@@ -98,8 +77,6 @@ export default function App() {
       <Navbar
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
@@ -169,23 +146,14 @@ export default function App() {
               setSelectedTrack={setSelectedTrack}
             />
 
-            {/* Main Content: Deck or Messenger */}
-            {viewMode === 'deck' ? (
-              <EvidenceDeck
-                cards={cards}
-                onSelectCard={handleSelectCard}
-                selectedTrack={selectedTrack}
-                selectedActors={selectedActors}
-                onToggleActor={handleToggleActor}
-              />
-            ) : (
-              <MessengerView
-                rawItems={rawItems}
-                onSelectExhibit={handleSelectMessengerItem}
-                searchQuery={searchQuery}
-                selectedActors={selectedActors}
-              />
-            )}
+            {/* Main Content: 3-Column Evidence Deck */}
+            <EvidenceDeck
+              cards={cards}
+              onSelectCard={handleSelectCard}
+              selectedTrack={selectedTrack}
+              selectedActors={selectedActors}
+              onToggleActor={handleToggleActor}
+            />
           </>
         )}
       </main>
