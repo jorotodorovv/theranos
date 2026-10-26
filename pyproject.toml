@@ -8,6 +8,7 @@ dependencies = [
     "pdfplumber>=0.11.0",
     "python-dateutil>=2.9.0",
     "pydantic>=2.7.0",
+    "boto3",
 ]
 
 [project.scripts]
