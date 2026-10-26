@@ -155,6 +155,8 @@ export function groupTimelineEvents(
         message_count: 1,
         provenance: item.provenance,
         tags: item.tags,
+        image: item.image,
+        attachment: item.attachment,
         messages: [
           {
             from: item.actors.from,

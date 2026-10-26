@@ -1,9 +1,9 @@
 import React from 'react';
-import type { SessionMessage } from '../types';
-import { X, ExternalLink, ShieldCheck, Video, Phone, ChevronRight } from 'lucide-react';
+import type { SessionMessage, EvidenceAttachment } from '../types';
+import { X, ExternalLink, ShieldCheck, Video, Phone, ChevronRight, Download, FileSpreadsheet, Paperclip } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 
-interface SelectedInspectorData {
+export interface SelectedInspectorData {
   exhibit: string;
   page: number;
   title: string;
@@ -13,6 +13,8 @@ interface SelectedInspectorData {
   messages?: SessionMessage[];
   timestamp?: string;
   blobBaseUrl?: string;
+  image?: string;
+  attachment?: EvidenceAttachment;
 }
 
 interface ForensicInspectorDrawerProps {
@@ -42,6 +44,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     .filter(Boolean);
 
   const senderProfile = getActorProfile(data.from);
+
+  const isSpreadsheet =
+    data.attachment?.type === 'xls' ||
+    data.attachment?.type === 'xlsx' ||
+    data.attachment?.type === 'xlsm';
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden ios-font">
@@ -89,13 +96,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Full Expanded Profile Cards for Involved People (Larger & More Prominent) */}
+          {/* Full Expanded Profile Cards for Involved People */}
           <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
             <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
               INVOLVED CUSTODIANS & WITNESSES
             </div>
 
-            {/* Sender / Primary Author Card (Prominent Large Card) */}
+            {/* Sender / Primary Author Card */}
             <div className="space-y-1.5">
               <span className="text-[11px] mono text-slate-500 font-semibold">FROM / PRIMARY:</span>
               <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
@@ -114,7 +121,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
             </div>
 
-            {/* Recipients Profile Cards (Larger Medium Cards with Full Roles) */}
+            {/* Recipients Profile Cards */}
             {recipients.length > 0 && recipients[0] !== 'All' && (
               <div className="space-y-1.5 pt-1">
                 <span className="text-[11px] mono text-slate-500 font-semibold">TO / PARTICIPANTS:</span>
@@ -145,6 +152,73 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
             )}
           </div>
+
+          {/* High-Resolution Photo Viewer if Image Exists */}
+          {data.image && (
+            <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 border border-white/90">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-2.5 border-b border-slate-200/70 mb-3">
+                <span className="font-semibold text-slate-700 uppercase tracking-wider">
+                  ADMITTED COURT PHOTOGRAPH
+                </span>
+                <span className="font-mono text-slate-500">{data.exhibit}</span>
+              </div>
+              <div className="rounded-xl overflow-hidden border border-slate-200 bg-white shadow-inner">
+                <img
+                  src={data.image}
+                  alt={data.title}
+                  className="w-full max-h-80 object-contain p-2 bg-slate-900/5"
+                />
+              </div>
+              <div className="text-[11px] text-slate-500 text-center mt-2.5 mono">
+                Court Evidence Photo • Admitted in U.S. District Court
+              </div>
+            </div>
+          )}
+
+          {/* File Attachment Card if Present */}
+          {data.attachment && (
+            <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 border border-white/90">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-2.5 border-b border-slate-200/70 mb-3">
+                <span className="font-semibold text-slate-700 uppercase tracking-wider">
+                  PRIMARY FILE ATTACHMENT
+                </span>
+                <span className="font-mono text-emerald-700 font-bold uppercase">
+                  {data.attachment.type || 'RAW FILE'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200/60">
+                    {isSpreadsheet ? (
+                      <FileSpreadsheet className="w-5 h-5" />
+                    ) : (
+                      <Paperclip className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 truncate">
+                      {data.attachment.filename}
+                    </div>
+                    {data.attachment.size && (
+                      <div className="text-[10px] mono text-slate-400">
+                        File size: {data.attachment.size}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <a
+                  href={data.attachment.url}
+                  download={data.attachment.filename}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download</span>
+                </a>
+              </div>
+            </div>
+          )}
 
           {/* Transcript / Document Body */}
           {isCellebriteChat ? (
@@ -226,7 +300,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 ) : (
                   <div className="flex flex-col items-start max-w-[90%] relative">
                     <span className="text-[10px] mono text-slate-400 mb-0.5 px-1">
-                      {data.from} • {data.timestamp || 'Admitted Record'}\n                    </span>
+                      {data.from} • {data.timestamp || 'Admitted Record'}
+                    </span>
                     <div className="relative bubble-sunny text-slate-900 p-3 text-[14px] leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
                       {data.text}
                       <svg
@@ -270,19 +345,30 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           )}
         </div>
 
-        {/* Direct Blob Action Button */}
-        <div className="pt-4 border-t border-slate-200/70">
-          <a
-            href={blobUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
-          >
-            <span>OPEN RAW EXHIBIT IN BLOB STORAGE</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-          <p className="text-[10px] text-slate-400 mono text-center mt-2">
-            Target blob URL: {blobUrl}
+        {/* Direct Action Buttons */}
+        <div className="pt-4 border-t border-slate-200/70 space-y-2">
+          {data.attachment ? (
+            <a
+              href={data.attachment.url}
+              download={data.attachment.filename}
+              className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>DOWNLOAD PRIMARY ATTACHMENT ({data.attachment.filename})</span>
+            </a>
+          ) : (
+            <a
+              href={blobUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
+            >
+              <span>OPEN RAW EXHIBIT IN BLOB STORAGE</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+          <p className="text-[10px] text-slate-400 mono text-center">
+            Target: {data.attachment ? data.attachment.url : blobUrl}
           </p>
         </div>
       </aside>

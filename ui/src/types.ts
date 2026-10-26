@@ -10,6 +10,13 @@ export interface Actors {
   to: string[];
 }
 
+export interface EvidenceAttachment {
+  filename: string;
+  url: string;
+  type?: string;
+  size?: string;
+}
+
 export interface RawEvidenceItem {
   timestamp_utc: string;
   display_time: string;
@@ -20,6 +27,8 @@ export interface RawEvidenceItem {
   quote: string | null;
   provenance: Provenance;
   tags: string[];
+  image?: string;
+  attachment?: EvidenceAttachment;
 }
 
 export interface SessionMessage {
@@ -47,6 +56,8 @@ export interface TimelineCard {
   provenance: Provenance;
   tags: string[];
   messages: SessionMessage[];
+  image?: string;
+  attachment?: EvidenceAttachment;
 }
 
 export interface ActorAccountSummary {

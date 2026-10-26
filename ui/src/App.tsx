@@ -4,7 +4,8 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { MessengerView } from './components/MessengerView';
-import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import { ForensicInspectorDrawer, type SelectedInspectorData } from './components/ForensicInspectorDrawer';
+import { ComparisonModal } from './components/ComparisonModal';
 import type { TimelineCard } from './types';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
@@ -17,18 +18,10 @@ export default function App() {
     'all' | 'private_reality' | 'public_representation' | 'regulatory'
   >('all');
   const [viewMode, setViewMode] = useState<'deck' | 'messenger'>('deck');
+  const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
   // Slide-over drawer state
-  const [inspectorData, setInspectorData] = useState<{
-    exhibit: string;
-    page: number;
-    title: string;
-    text: string;
-    from: string;
-    to: string;
-    messages?: any[];
-    timestamp?: string;
-  } | null>(null);
+  const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
 
   const {
     rawItems,
@@ -66,6 +59,8 @@ export default function App() {
       to: card.participants.filter((p) => p !== card.anchor_actor).join(', ') || 'All',
       messages: card.messages,
       timestamp: card.display_time,
+      image: card.image,
+      attachment: card.attachment,
     });
   };
 
@@ -108,6 +103,7 @@ export default function App() {
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
+        onOpenComparison={() => setIsComparisonOpen(true)}
       />
 
       <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
@@ -125,7 +121,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Active People Filter Pills (replaces the large person section with a compact strip) */}
+            {/* Active People Filter Pills */}
             {selectedActors.length > 0 && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 font-semibold mr-1">
@@ -194,6 +190,12 @@ export default function App() {
       <ForensicInspectorDrawer
         data={inspectorData}
         onClose={() => setInspectorData(null)}
+      />
+
+      {/* Edison vs. ADVIA Side-by-Side Comparison Modal */}
+      <ComparisonModal
+        isOpen={isComparisonOpen}
+        onClose={() => setIsComparisonOpen(false)}
       />
     </div>
   );

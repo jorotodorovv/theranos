@@ -1,6 +1,6 @@
 import React from 'react';
 import type { TimelineCard } from '../types';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Paperclip, FileSpreadsheet, FileText } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 
 interface EvidenceCardProps {
@@ -32,6 +32,11 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     ? 'bg-amber-50/80 border-amber-200/70 text-amber-700'
     : 'bg-rose-50/80 border-rose-200/70 text-rose-700';
 
+  const isSpreadsheet =
+    card.attachment?.type === 'xls' ||
+    card.attachment?.type === 'xlsx' ||
+    card.attachment?.type === 'xlsm';
+
   return (
     <div
       onClick={() => onSelect(card)}
@@ -56,6 +61,20 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       <h3 className="font-semibold text-slate-900 text-sm md:text-base mb-2.5 line-clamp-2">
         {card.title}
       </h3>
+
+      {/* Exhibit Photo Thumbnail Preview if present */}
+      {card.image && (
+        <div className="my-3 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-950/5 relative group">
+          <img
+            src={card.image}
+            alt={card.title}
+            className="w-full h-44 object-contain bg-white/70 group-hover:scale-102 transition-transform duration-300"
+          />
+          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-mono">
+            {card.provenance.exhibit}
+          </div>
+        </div>
+      )}
 
       {/* Session Preview: Authentic iOS Chat Bubbles */}
       {card.is_session && card.messages.length > 1 ? (
@@ -121,6 +140,27 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             "{card.anchor_quote}"
           </p>
         )
+      )}
+
+      {/* File Attachment Badge if present */}
+      {card.attachment && (
+        <div className="my-2.5 flex items-center justify-between p-2.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            {isSpreadsheet ? (
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <Paperclip className="w-4 h-4 text-blue-600 shrink-0" />
+            )}
+            <span className="text-slate-800 font-medium truncate text-[11px]">
+              {card.attachment.filename}
+            </span>
+          </div>
+          {card.attachment.size && (
+            <span className="text-[10px] mono text-slate-400 ml-2 shrink-0">
+              {card.attachment.size}
+            </span>
+          )}
+        </div>
       )}
 
       {/* Footer Metadata Row with Perfectly Matched Avatar Circles */}

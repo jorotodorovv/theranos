@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, MessageSquare, Layers, X } from 'lucide-react';
+import { Search, MessageSquare, Layers, X, Scale } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 
@@ -16,6 +16,7 @@ interface NavbarProps {
   actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
+  onOpenComparison?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -31,6 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   actorProfiles,
   totalRecords,
   visibleCards,
+  onOpenComparison,
 }) => {
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
@@ -85,8 +87,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
         </div>
 
-        {/* View Mode Switcher & Stats */}
-        <div className="flex items-center gap-3">
+        {/* View Mode Switcher, Comparison & Stats */}
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          {/* Comparison Modal Button */}
+          {onOpenComparison && (
+            <button
+              onClick={onOpenComparison}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-teal-500/10 via-amber-500/10 to-rose-500/10 hover:from-teal-500/20 hover:to-rose-500/20 text-slate-800 border border-slate-300/80 shadow-xs transition-all cursor-pointer"
+              title="Compare Trial Exhibit 5388 (Edison) vs 5389 (Siemens ADVIA)"
+            >
+              <Scale className="w-3.5 h-3.5 text-rose-600" />
+              <span>Edison vs. ADVIA</span>
+            </button>
+          )}
+
           <div className="glass-card p-1 rounded-full flex items-center border border-white/80 shadow-sm">
             <button
               onClick={() => setViewMode('deck')}
