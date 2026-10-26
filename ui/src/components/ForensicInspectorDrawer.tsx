@@ -26,6 +26,7 @@ import {
   resolveBlobUrls,
   filterDisplayTags,
   formatTagLabel,
+  cleanEvidenceQuote,
 } from '../utils/formatters';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
 
@@ -54,6 +55,22 @@ const TRACK_META: Record<
     className: 'bg-rose-50 border-rose-200 text-rose-800',
   },
 };
+
+function parseMessageTime(displayTime: string): { date: string; time: string } {
+  if (!displayTime) return { date: '', time: '' };
+  if (displayTime.includes('•') || displayTime.includes('\u2022')) {
+    const parts = displayTime.split(/[•\u2022]/).map((s) => s.trim());
+    return { date: parts[0] || '', time: parts[1] || '' };
+  }
+  if (displayTime.includes(',')) {
+    const lastComma = displayTime.lastIndexOf(',');
+    return {
+      date: displayTime.slice(0, lastComma).trim(),
+      time: displayTime.slice(lastComma + 1).trim(),
+    };
+  }
+  return { date: displayTime, time: '' };
+}
 
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
@@ -484,7 +501,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                               {spProf.shortName}
                             </span>
                             <span className="text-[10px] mono text-slate-400">
-                              \u2022 {spProf.role}
+                              • {spProf.role}
                             </span>
                           </div>
                           <div className="space-y-2 pl-8">
@@ -512,7 +529,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <Camera className="w-3.5 h-3.5 text-sky-600" />
                   ADMITTED COURT PHOTOGRAPH
                 </span>
-                <span>{data.exhibit} \u2022 U.S. v. HOLMES</span>
+                <span>{data.exhibit} • U.S. v. HOLMES</span>
               </div>
 
               <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{data.title}</h4>
@@ -543,7 +560,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   ADMITTED SPREADSHEET / DATA EXHIBIT
                 </span>
                 <span className="uppercase font-bold">
-                  {data.attachment.type || 'FILE'} \u2022 U.S. v. HOLMES
+                  {data.attachment.type || 'FILE'} • U.S. v. HOLMES
                 </span>
               </div>
 
@@ -574,7 +591,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                       {data.attachment.filename}
                     </div>
                     <div className="text-[11px] mono text-emerald-800">
-                      {data.attachment.size ? `Size: ${data.attachment.size} \u2022 ` : ''}
+                      {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
                       Excel Workbook
                     </div>
                   </div>
@@ -691,7 +708,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <Newspaper className="w-3.5 h-3.5 text-amber-600" />
                   PUBLISHED PRESS / MEDIA ARTICLE
                 </span>
-                <span>PUBLIC RECORD \u2022 {data.exhibit}</span>
+                <span>PUBLIC RECORD • {data.exhibit}</span>
               </div>
 
               <div>
@@ -699,7 +716,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   {data.title}
                 </h4>
                 <div className="text-[11px] mono text-slate-500 mt-1">
-                  By {data.from} {data.timestamp ? `\u2022 ${data.timestamp}` : ''}
+                  By {data.from} {data.timestamp ? `• ${data.timestamp}` : ''}
                 </div>
               </div>
 
@@ -725,8 +742,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     </div>
                     <span className="text-[10px] text-slate-400 font-medium">
                       {isSkypeChat
-                        ? 'Skype \u2022 Forensic Extraction'
-                        : 'iMessage \u2022 Cellebrite Extraction'}
+                        ? 'Skype • Forensic Extraction'
+                        : 'iMessage • Cellebrite Extraction'}
                     </span>
                   </div>
                 </div>
@@ -744,7 +761,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     Anchor Exhibit Quote ({data.from})
                   </div>
                   <p className="text-slate-800 italic leading-snug">
-                    "{data.text}"
+                    "{cleanEvidenceQuote(data.text, 'imessage') || data.text}"
                   </p>
                 </div>
               )}
@@ -759,65 +776,79 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     chatMessages.length > 1 &&
                     Boolean(data.text) &&
                     msg.text === data.text;
-                  const timePart =
-                    msg.display_time.split('\u2022')[1]?.trim() || msg.display_time;
+                  const { date: msgDate, time: msgTime } = parseMessageTime(msg.display_time);
+                  const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
+                  const prevDate = prevMsg ? parseMessageTime(prevMsg.display_time).date : null;
+                  const showDateHeader = Boolean(msgDate && (idx === 0 || msgDate !== prevDate));
+                  const cleanedMsgText = cleanEvidenceQuote(msg.text, 'imessage') || msg.text;
 
                   return (
-                    <div
-                      key={`${msg.timestamp_utc}_${idx}`}
-                      className={`flex flex-col relative ${
-                        isSunny
-                          ? 'items-start max-w-[88%]'
-                          : 'items-end max-w-[88%] ml-auto'
-                      }`}
-                    >
-                      <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1">
-                        <span>{msg.from.split(' ')[0]}</span>
-                        <span>\u2022</span>
-                        <span>{timePart}</span>
-                        {msg.page && (
-                          <span className="text-slate-300">\u2022 p.{msg.page}</span>
-                        )}
-                      </span>
-
-                      {/* Authentic Bubble with Tail */}
+                    <React.Fragment key={`${msg.timestamp_utc}_${idx}`}>
+                      {showDateHeader && (
+                        <div className="flex justify-center my-2">
+                          <span className="text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200/60 px-3 py-0.5 rounded-full shadow-2xs">
+                            {msgDate}
+                          </span>
+                        </div>
+                      )}
                       <div
-                        className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
+                        className={`flex flex-col relative ${
                           isSunny
-                            ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
-                            : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
-                        } ${
-                          isAnchorMsg
-                            ? 'ring-2 ring-amber-400 ring-offset-2'
-                            : ''
+                            ? 'items-start max-w-[88%]'
+                            : 'items-end max-w-[88%] ml-auto'
                         }`}
                       >
-                        {msg.text}
+                        <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1.5">
+                          <span className="font-semibold text-slate-600">{msg.from.split(' ')[0]}</span>
+                          <span className="text-slate-300">•</span>
+                          <span>{msgTime || msgDate}</span>
+                          {msg.page && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="text-slate-400">p.{msg.page}</span>
+                            </>
+                          )}
+                        </span>
 
-                        {/* Authentic Tail */}
-                        {isSunny ? (
-                          <svg
-                            className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
-                            viewBox="0 0 14 17"
-                          >
-                            <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                          </svg>
-                        ) : (
-                          <svg
-                            className="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
-                            viewBox="0 0 14 17"
-                          >
-                            <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
-                          </svg>
+                        {/* Authentic Bubble with Tail */}
+                        <div
+                          className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
+                            isSunny
+                              ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
+                              : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
+                          } ${
+                            isAnchorMsg
+                              ? 'ring-2 ring-amber-400 ring-offset-2'
+                              : ''
+                          }`}
+                        >
+                          {cleanedMsgText}
+
+                          {/* Authentic Tail */}
+                          {isSunny ? (
+                            <svg
+                              className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
+                              viewBox="0 0 14 17"
+                            >
+                              <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
+                            </svg>
+                          ) : (
+                            <svg
+                              className="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
+                              viewBox="0 0 14 17"
+                            >
+                              <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
+                            </svg>
+                          )}
+                        </div>
+
+                        {!isSunny && isLast && (
+                          <span className="text-[10px] text-slate-400 pr-1 pt-0.5">
+                            Delivered
+                          </span>
                         )}
                       </div>
-
-                      {!isSunny && isLast && (
-                        <span className="text-[10px] text-slate-400 pr-1 pt-0.5">
-                          Delivered
-                        </span>
-                      )}
-                    </div>
+                    </React.Fragment>
                   );
                 })}
               </div>

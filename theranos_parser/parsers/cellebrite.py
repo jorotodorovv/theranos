@@ -123,6 +123,13 @@ class CellebriteParser(BaseParser):
         # Strip Skype chat ID metadata (#sunnybalwani/$eah2003;..., chat52, trailing 10-14 char hex hashes)
         t = re.sub(r"#?[a-z0-9_]+/\$[a-z0-9_]+;[0-9a-f]+", "", t, flags=re.I)
         t = re.sub(r"\bchat\d+\b.*$", "", t, flags=re.I)
+        t = re.sub(
+            r"(?:^|\s+)(?:a[0-9l][6b]00ab[6s]beab|5d\s*2[39]5b[bh]5[38]d[39][58]e?|1d[6eé]bb[6eé]ed[5s]ce[2l?]?|3b051789[a-z0-9]*|30051789\(?[a-z0-9]*|3051783130|[a-f0-9]{10,14})\b\??",
+            " ",
+            t,
+            flags=re.I,
+        )
+        t = re.sub(r"(?:^|\s+)\b(?:0\d{2,4}|Q0\d{2})\b(?=\s+[A-Za-z0-9]|$)", " ", t)
         t = re.sub(r"\b[0-9a-f]{10,14}\b.*$", "", t, flags=re.I)
 
         # Strip exhibit stamps / Bates numbers / page numbers

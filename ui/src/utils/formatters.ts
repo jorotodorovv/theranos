@@ -99,21 +99,19 @@ export function cleanEvidenceQuote(
   // Convert XML duration tag in server log email (<duration>l:25:52.227343</duration>)
   q = q.replace(/<duration>l:/gi, ' <duration>1:');
 
-  // Strip leaked Skype 12-char conversation hex hashes and OCR variants
+  // Strip leaked Skype/Cellebrite conversation hex hashes and OCR variants (e.g. 3b051789f3b, 3051783130, a0600ab6beab, etc.)
   q = q.replace(
-    /\b(?:a[0-9l][6b]00ab[6s]beab|5d\s*2[39]5b[bh]5[38]d[39][58]e?|1d[6e\u00e9]bb[6e\u00e9]ed[5s]ce[2l?]?)\b\??/gi,
-    ''
+    /(?:^|\s+)(?:a[0-9l][6b]00ab[6s]beab|5d\s*2[39]5b[bh]5[38]d[39][58]e?|1d[6e\u00e9]bb[6e\u00e9]ed[5s]ce[2l?]?|3b051789[a-z0-9]*|30051789\(?[a-z0-9]*|3051783130|[a-f0-9]{10,14})\b\??/gi,
+    " "
   );
 
   // Strip leaked Skype user handles at message boundaries
-  q = q.replace(/\|?sun[nh]yba[lt]wani\b/gi, '');
-  q = q.replace(/\beah200\d\b/gi, '');
+  q = q.replace(/\|?sun[nh]yba[lt]wani\b/gi, "");
+  q = q.replace(/\beah200\d\b/gi, "");
 
-  if (channel === 'imessage') {
-    // Strip leaked 4-5 digit zero-padded Skype table row IDs embedded mid-sentence
-    q = q.replace(/\s+\b(?:0\d{2,4}|Q0\d{2})\b(?=\s+[A-Za-z0-9])/g, '');
-    q = q.replace(/^\\+/, '');
-  }
+  // Strip leaked 4-5 digit zero-padded Skype/Cellebrite table row IDs (e.g. 0001, 0009, 0179, Q003)
+  q = q.replace(/(?:^|\s+)\b(?:0\d{2,4}|Q0\d{2})\b(?=\s+[A-Za-z0-9]|$)/g, " ");
+  q = q.replace(/^\\+/, "");
 
   if (channel === 'email') {
     // Strip leaked email headers at start of quote excerpt

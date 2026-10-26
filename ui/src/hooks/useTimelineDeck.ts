@@ -120,8 +120,8 @@ function formatSessionDisplayTime(first: RawEvidenceItem, last: RawEvidenceItem)
   if (first.display_time === last.display_time) {
     return first.display_time;
   }
-  const firstParts = first.display_time.split('\u2022').map((s) => s.trim());
-  const lastParts = last.display_time.split('\u2022').map((s) => s.trim());
+  const firstParts = first.display_time.split(/[•\u2022]/).map((s) => s.trim());
+  const lastParts = last.display_time.split(/[•\u2022]/).map((s) => s.trim());
   const firstDate = firstParts[0] || '';
   const lastDate = lastParts[0] || '';
   const lastTime = lastParts[1] || last.display_time;
