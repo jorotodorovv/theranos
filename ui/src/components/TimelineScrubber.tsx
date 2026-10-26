@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Sparkles, X } from 'lucide-react';
 
 interface TimelineScrubberProps {
@@ -27,6 +27,18 @@ const ERA_MILESTONES: Record<number, string> = {
   2016: 'CMS Sanctions & Voided Tests',
 };
 
+function monthKeyToIndex(key: string): number {
+  const [y, m] = key.split('-').map(Number);
+  return (y - 2008) * 12 + (m - 1);
+}
+
+function indexToMonthKey(index: number): string {
+  const clamped = Math.max(0, Math.min(107, index));
+  const year = 2008 + Math.floor(clamped / 12);
+  const month = (clamped % 12) + 1;
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
 function formatMonth(key: string): string {
   const [y, m] = key.split('-');
   return `${MONTH_NAMES_SHORT[parseInt(m, 10) - 1]} ${y}`;
@@ -37,27 +49,96 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   setSelectedDateRange,
   monthDensity,
 }) => {
+  const histogramRef = useRef<HTMLDivElement>(null);
+
+  // Drag selection state
+  const [dragRange, setDragRange] = useState<[string, string] | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const isPointerDownRef = useRef(false);
+  const startClientXRef = useRef(0);
+  const startMonthIdxRef = useRef(0);
+  const hasDraggedRef = useRef(false);
+
+  // Two-click range selection anchor
+  const [rangeAnchor, setRangeAnchor] = useState<string | null>(null);
+  const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
+
   // Maximum density for scaling bar heights
   const maxDensity = useMemo(() => {
     const values = Object.values(monthDensity);
     return Math.max(...values, 1);
   }, [monthDensity]);
 
-  // Click on a single month to toggle selection
-  const handleMonthClick = (monthKey: string) => {
-    if (
-      selectedDateRange &&
-      selectedDateRange[0] === monthKey &&
-      selectedDateRange[1] === monthKey
-    ) {
-      setSelectedDateRange(null);
+  // Convert clientX to month index 0..107
+  const getMonthIndexFromClientX = useCallback((clientX: number): number => {
+    if (!histogramRef.current) return 0;
+    const yearCols = histogramRef.current.querySelectorAll<HTMLElement>('[data-year-col]');
+    if (!yearCols.length) return 0;
+
+    const firstRect = yearCols[0].getBoundingClientRect();
+    const lastRect = yearCols[yearCols.length - 1].getBoundingClientRect();
+
+    if (clientX <= firstRect.left) return 0;
+    if (clientX >= lastRect.right) return 107;
+
+    for (let k = 0; k < yearCols.length; k++) {
+      const rect = yearCols[k].getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right) {
+        const monthFrac = Math.max(0, Math.min(11, Math.floor(((clientX - rect.left) / rect.width) * 12)));
+        return k * 12 + monthFrac;
+      }
+      if (k < yearCols.length - 1) {
+        const nextRect = yearCols[k + 1].getBoundingClientRect();
+        if (clientX > rect.right && clientX < nextRect.left) {
+          const mid = (rect.right + nextRect.left) / 2;
+          return clientX < mid ? k * 12 + 11 : (k + 1) * 12;
+        }
+      }
+    }
+    return 0;
+  }, []);
+
+  // Compute the actively highlighted range
+  const activeRange: [string, string] | null = useMemo(() => {
+    if (dragRange) return dragRange;
+    if (rangeAnchor && hoveredMonth) {
+      const a = monthKeyToIndex(rangeAnchor);
+      const b = monthKeyToIndex(hoveredMonth);
+      return [indexToMonthKey(Math.min(a, b)), indexToMonthKey(Math.max(a, b))];
+    }
+    return selectedDateRange;
+  }, [dragRange, rangeAnchor, hoveredMonth, selectedDateRange]);
+
+  // Handle month click (two-click range or single month selection)
+  const handleMonthClick = (clickedKey: string) => {
+    if (!rangeAnchor) {
+      if (
+        selectedDateRange &&
+        selectedDateRange[0] === clickedKey &&
+        selectedDateRange[1] === clickedKey
+      ) {
+        // Toggle off if already selected
+        setSelectedDateRange(null);
+        setRangeAnchor(null);
+      } else {
+        // Set anchor for potential second click range
+        setRangeAnchor(clickedKey);
+        setSelectedDateRange([clickedKey, clickedKey]);
+      }
     } else {
-      setSelectedDateRange([monthKey, monthKey]);
+      // Second click: select range from rangeAnchor to clickedKey
+      const a = monthKeyToIndex(rangeAnchor);
+      const b = monthKeyToIndex(clickedKey);
+      const minKey = indexToMonthKey(Math.min(a, b));
+      const maxKey = indexToMonthKey(Math.max(a, b));
+      setSelectedDateRange([minKey, maxKey]);
+      setRangeAnchor(null);
     }
   };
 
   // Click on a year button to toggle selection of all 12 months
   const handleYearClick = (yr: number) => {
+    setRangeAnchor(null);
     const startKey = `${yr}-01`;
     const endKey = `${yr}-12`;
     if (
@@ -71,10 +152,71 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }
   };
 
+  // Pointer event handlers for drag-to-select range
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const idx = getMonthIndexFromClientX(e.clientX);
+    isPointerDownRef.current = true;
+    startClientXRef.current = e.clientX;
+    startMonthIdxRef.current = idx;
+    hasDraggedRef.current = false;
+  };
+
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!isPointerDownRef.current) return;
+      const dist = Math.abs(e.clientX - startClientXRef.current);
+      if (dist >= 5) {
+        if (!hasDraggedRef.current) {
+          hasDraggedRef.current = true;
+          setIsDragging(true);
+        }
+        const currentIdx = getMonthIndexFromClientX(e.clientX);
+        const minIdx = Math.min(startMonthIdxRef.current, currentIdx);
+        const maxIdx = Math.max(startMonthIdxRef.current, currentIdx);
+        setDragRange([indexToMonthKey(minIdx), indexToMonthKey(maxIdx)]);
+      }
+    };
+
+    const handlePointerUp = () => {
+      if (!isPointerDownRef.current) return;
+      isPointerDownRef.current = false;
+
+      if (hasDraggedRef.current) {
+        if (dragRange) {
+          setSelectedDateRange(dragRange);
+          setDragRange(null);
+          setRangeAnchor(null);
+        }
+      } else {
+        // Plain click
+        const clickedKey = indexToMonthKey(startMonthIdxRef.current);
+        handleMonthClick(clickedKey);
+      }
+
+      setIsDragging(false);
+      setDragRange(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [dragRange, getMonthIndexFromClientX, rangeAnchor, selectedDateRange, setSelectedDateRange]);
+
+  const clearSelection = () => {
+    setSelectedDateRange(null);
+    setRangeAnchor(null);
+    setDragRange(null);
+  };
+
   // Display label for active selection badge
   const displayLabel = useMemo(() => {
-    if (!selectedDateRange) return null;
-    const [start, end] = selectedDateRange;
+    if (!activeRange) return null;
+    const [start, end] = activeRange;
     if (start === end) {
       return formatMonth(start);
     }
@@ -84,12 +226,12 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       return `${startYr}`;
     }
     return `${formatMonth(start)} – ${formatMonth(end)}`;
-  }, [selectedDateRange]);
+  }, [activeRange]);
 
   // Count exhibits in active range
   const selectedExhibitsCount = useMemo(() => {
-    if (!selectedDateRange) return 0;
-    const [start, end] = selectedDateRange;
+    if (!activeRange) return 0;
+    const [start, end] = activeRange;
     let sum = 0;
     for (const [key, count] of Object.entries(monthDensity)) {
       if (key >= start && key <= end) {
@@ -97,19 +239,19 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       }
     }
     return sum;
-  }, [selectedDateRange, monthDensity]);
+  }, [activeRange, monthDensity]);
 
   // Check if a month is within the active selection
   const isMonthSelected = (key: string): boolean => {
-    if (!selectedDateRange) return false;
-    return key >= selectedDateRange[0] && key <= selectedDateRange[1];
+    if (!activeRange) return false;
+    return key >= activeRange[0] && key <= activeRange[1];
   };
 
   // Determine relevant era milestone
   const relevantEraCaption = useMemo(() => {
-    if (!selectedDateRange) return null;
-    const startYr = parseInt(selectedDateRange[0].slice(0, 4), 10);
-    const endYr = parseInt(selectedDateRange[1].slice(0, 4), 10);
+    if (!activeRange) return null;
+    const startYr = parseInt(activeRange[0].slice(0, 4), 10);
+    const endYr = parseInt(activeRange[1].slice(0, 4), 10);
 
     const matchedYears = Object.keys(ERA_MILESTONES)
       .map(Number)
@@ -129,7 +271,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       title: `${startYr}–${endYr} Era`,
       milestone: matchedYears.map((y) => `${y}: ${ERA_MILESTONES[y]}`).join(' • '),
     };
-  }, [selectedDateRange]);
+  }, [activeRange]);
 
   return (
     <div className="glass-panel rounded-2xl p-6 mb-8 border border-white/80 shadow-sm relative select-none">
@@ -140,16 +282,19 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             CHRONOLOGICAL EVENT DENSITY
           </span>
 
-          {selectedDateRange ? (
+          {activeRange ? (
             <div className="flex items-center gap-1.5 animate-fadeIn">
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5">
                 <span>Showing {displayLabel}</span>
                 <span className="text-slate-400 font-normal">
                   ({selectedExhibitsCount} {selectedExhibitsCount === 1 ? 'exhibit' : 'exhibits'})
                 </span>
+                {rangeAnchor && (
+                  <span className="text-amber-300 text-[10px] ml-0.5">• click end month</span>
+                )}
               </span>
               <button
-                onClick={() => setSelectedDateRange(null)}
+                onClick={clearSelection}
                 className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
                 title="Reset date filter"
               >
@@ -159,7 +304,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             </div>
           ) : (
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block">
-              Click any month or year to filter
+              Drag across or click two months to select range
             </span>
           )}
         </div>
@@ -183,20 +328,25 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
       {/* Main Larger Scrubber Graphic & Month Pieces */}
       <div className="relative pt-6">
-        <div className="relative h-32 flex items-end gap-3 sm:gap-4 md:gap-5 px-1">
+        <div
+          ref={histogramRef}
+          onPointerDown={handlePointerDown}
+          className="relative h-32 flex items-end gap-3 sm:gap-4 md:gap-5 px-1 cursor-crosshair touch-none"
+        >
           {YEARS.map((yr) => {
             const isYearFullySelected =
-              selectedDateRange &&
-              selectedDateRange[0] <= `${yr}-01` &&
-              selectedDateRange[1] >= `${yr}-12`;
+              activeRange &&
+              activeRange[0] <= `${yr}-01` &&
+              activeRange[1] >= `${yr}-12`;
             const isYearPartiallySelected =
-              selectedDateRange &&
-              selectedDateRange[0] <= `${yr}-12` &&
-              selectedDateRange[1] >= `${yr}-01`;
+              activeRange &&
+              activeRange[0] <= `${yr}-12` &&
+              activeRange[1] >= `${yr}-01`;
 
             return (
               <div
                 key={yr}
+                data-year-col={yr}
                 className="flex-1 flex flex-col justify-end items-center h-full group/year"
               >
                 {/* 12 Month Bar Pieces */}
@@ -206,7 +356,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
                     const count = monthDensity[monthKey] || 0;
                     const inSelection = isMonthSelected(monthKey);
-                    const isAnySelected = !!selectedDateRange;
+                    const isAnySelected = !!activeRange;
 
                     // Bar Height calculation (larger and prominent)
                     let heightPercent = 9; // baseline height for 0 exhibits (~9px)
@@ -246,11 +396,17 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     return (
                       <div
                         key={monthKey}
-                        onClick={() => handleMonthClick(monthKey)}
+                        data-month={monthKey}
+                        onMouseEnter={() => setHoveredMonth(monthKey)}
+                        onMouseLeave={() => setHoveredMonth(null)}
                         className="flex-1 flex flex-col justify-end h-full relative group cursor-pointer"
                       >
                         {/* Small Hover Bubble: month year + exhibit count */}
-                        <div className="absolute -top-7 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-30 whitespace-nowrap px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5">
+                        <div
+                          className={`absolute -top-7 left-1/2 -translate-x-1/2 ${
+                            isDragging ? 'hidden' : 'opacity-0 group-hover:opacity-100'
+                          } transition-opacity duration-150 pointer-events-none z-30 whitespace-nowrap px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5`}
+                        >
                           <span>{formatMonth(monthKey)}</span>
                           <span className="text-slate-400">•</span>
                           <span className={count > 0 ? 'text-amber-300 font-semibold' : 'text-slate-300'}>
@@ -271,7 +427,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                 {/* Year Button */}
                 <button
                   type="button"
-                  onClick={() => handleYearClick(yr)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleYearClick(yr);
+                  }}
                   className={`text-xs mono mt-3 font-semibold transition-all cursor-pointer px-2 py-0.5 rounded ${
                     isYearFullySelected
                       ? 'bg-slate-900 text-white shadow-sm scale-105'
@@ -306,7 +465,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         )}
 
         <div className="mono text-[11px] text-slate-400 self-end sm:self-auto shrink-0">
-          {selectedDateRange ? (
+          {activeRange ? (
             <span>
               <strong className="text-slate-700">{selectedExhibitsCount}</strong> exhibits in selected range
             </span>
