@@ -17,12 +17,16 @@ interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  selectedActors?: string[];
+  onToggleActor?: (actor: string) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
   selectedTrack,
+  selectedActors = [],
+  onToggleActor,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -157,7 +161,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           </div>
         ) : (
           singleTrackCards.map((card) => (
-            <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+            <EvidenceCard
+              key={card.id}
+              card={card}
+              onSelect={onSelectCard}
+              selectedActors={selectedActors}
+              onToggleActor={onToggleActor}
+            />
           ))
         )}
       </div>
@@ -236,7 +246,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -269,7 +284,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -302,7 +322,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     right: 0,
                   }}
                 >
-                  <EvidenceCard card={card} onSelect={onSelectCard} />
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
                 </div>
               );
             })
@@ -318,7 +343,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           </div>
         ) : (
           sortedCards.map((card) => (
-            <EvidenceCard key={card.id} card={card} onSelect={onSelectCard} />
+            <EvidenceCard
+              key={card.id}
+              card={card}
+              onSelect={onSelectCard}
+              selectedActors={selectedActors}
+              onToggleActor={onToggleActor}
+            />
           ))
         )}
       </div>

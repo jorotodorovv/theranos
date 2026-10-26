@@ -33,6 +33,7 @@ interface MessengerViewProps {
     to: string
   ) => void;
   searchQuery: string;
+  selectedActors?: string[];
 }
 
 type TapbackType = 'heart' | 'thumbsup' | 'thumbsdown' | 'haha' | 'exclamation' | 'question';
@@ -74,6 +75,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
   rawItems,
   onSelectExhibit,
   searchQuery,
+  selectedActors = [],
 }) => {
   // Configurable states
   const [channelMode, setChannelMode] = useState<'imessage' | 'sms'>('imessage');
@@ -102,13 +104,22 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
   // Filter raw chat items
   const baseChatMessages = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const activeSet = new Set(selectedActors.map((a) => a.toLowerCase()));
+
     return rawItems.filter((item) => {
       const isChat = item.channel === 'imessage';
-      const isPair =
-        (item.actors.from.includes('Elizabeth') && item.actors.to.some((t) => t.includes('Sunny') || t.includes('Balwani'))) ||
-        ((item.actors.from.includes('Sunny') || item.actors.from.includes('Balwani')) && item.actors.to.some((t) => t.includes('Elizabeth')));
+      if (!isChat) return false;
 
-      if (!isChat || !isPair) return false;
+      if (activeSet.size > 0) {
+        const fromMatch = activeSet.has(item.actors.from.toLowerCase());
+        const toMatch = item.actors.to.some((t) => activeSet.has(t.toLowerCase()));
+        if (!fromMatch && !toMatch) return false;
+      } else {
+        const isPair =
+          (item.actors.from.includes('Elizabeth') && item.actors.to.some((t) => t.includes('Sunny') || t.includes('Balwani'))) ||
+          ((item.actors.from.includes('Sunny') || item.actors.from.includes('Balwani')) && item.actors.to.some((t) => t.includes('Elizabeth')));
+        if (!isPair) return false;
+      }
 
       if (selectedSessionFilter !== 'all') {
         if (!item.provenance.exhibit.includes(selectedSessionFilter)) return false;
@@ -123,7 +134,7 @@ export const MessengerView: React.FC<MessengerViewProps> = ({
       }
       return true;
     });
-  }, [rawItems, searchQuery, selectedSessionFilter]);
+  }, [rawItems, searchQuery, selectedSessionFilter, selectedActors]);
 
   // Combine raw messages with interactive user-sent messages
   const allDisplayMessages = useMemo(() => {
