@@ -12,9 +12,10 @@ interface ActorAccountSwitcherTriggerProps {
 }
 
 /**
- * Large, modern account switcher dropdown for the top navigation bar.
+ * Large, modern, high-contrast account switcher dropdown for the top navigation bar.
  * - Ordered by photo availability & importance hierarchy
  * - Multi-selection support with clear checkboxes & active pills
+ * - Solid opaque background ensuring text and photos are crystal clear
  * - Larger options with high-res avatars, full names, roles, and organizations
  */
 export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerProps> = ({
@@ -130,17 +131,17 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
         )}
       </button>
 
-      {/* Large Modern Popover Dropdown Menu */}
+      {/* Large Solid Modern Popover Dropdown Menu (Opaque & High Contrast) */}
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[380px] max-w-[90vw] rounded-2xl glass-panel border border-white/95 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2.5 w-[390px] max-w-[92vw] rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="p-3.5 bg-white/70 border-b border-slate-200/70">
+          <div className="p-3.5 bg-slate-50 border-b border-slate-200">
             <div className="flex items-center justify-between mb-2.5">
               <div>
                 <h4 className="text-xs font-bold text-slate-900 tracking-tight">
                   Custodian Accounts
                 </h4>
-                <p className="text-[10px] mono text-slate-500">
+                <p className="text-[10px] mono text-slate-500 font-medium">
                   Select one or more people to isolate their exhibits & chats
                 </p>
               </div>
@@ -148,7 +149,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 <button
                   type="button"
                   onClick={onClearActors}
-                  className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100/80 transition-colors cursor-pointer"
+                  className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer"
                 >
                   Clear ({selectedActors.length})
                 </button>
@@ -164,7 +165,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name, role, or institution..."
-                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-200 placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-300 placeholder-slate-400 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-2xs"
               />
               {search && (
                 <button
@@ -178,8 +179,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
             </div>
           </div>
 
-          {/* Account Options List (Larger Options) */}
-          <div className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white/50">
+          {/* Account Options List (Opaque White, Crisp Contrast) */}
+          <div className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white">
             {/* "All People" Option */}
             {!search && (
               <button
@@ -187,8 +188,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 onClick={onClearActors}
                 className={`w-full flex items-center justify-between p-3 rounded-xl text-left transition-all cursor-pointer ${
                   !isMultiActive
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'hover:bg-white/90 text-slate-800'
+                    ? 'bg-slate-900 text-white shadow-sm border border-slate-800'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200/80'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -196,15 +197,15 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                     className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold ${
                       !isMultiActive
                         ? 'bg-slate-800 text-white ring-1 ring-white/20'
-                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                        : 'bg-slate-200 text-slate-700 ring-1 ring-slate-300'
                     }`}
                   >
                     <Users className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-sm font-semibold">All People</div>
+                    <div className="text-sm font-bold">All People</div>
                     <div
-                      className={`text-[11px] ${
+                      className={`text-[11px] font-medium ${
                         !isMultiActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
@@ -212,7 +213,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                     </div>
                   </div>
                 </div>
-                {!isMultiActive && <Check className="w-5 h-5 text-emerald-400" />}
+                {!isMultiActive && <Check className="w-5 h-5 text-emerald-400 stroke-[2.5]" />}
               </button>
             )}
 
@@ -228,8 +229,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                   onClick={() => onToggleActor(actor.name)}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer group ${
                     isSelected
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'hover:bg-white/90 text-slate-800'
+                      ? 'bg-slate-900 text-white shadow-sm border border-slate-800'
+                      : 'hover:bg-slate-50 text-slate-900 border border-transparent hover:border-slate-200'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
@@ -238,12 +239,12 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold truncate leading-tight">
+                        <span className="text-sm font-bold truncate leading-tight">
                           {prof.shortName}
                         </span>
                         {prof.photo && (
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`w-2 h-2 rounded-full ${
                               isSelected ? 'bg-emerald-400' : 'bg-emerald-500'
                             }`}
                             title="Verified portrait available"
@@ -251,15 +252,15 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                         )}
                       </div>
                       <div
-                        className={`text-xs truncate leading-snug ${
-                          isSelected ? 'text-slate-300' : 'text-slate-500'
+                        className={`text-xs truncate leading-snug font-medium ${
+                          isSelected ? 'text-slate-200' : 'text-slate-600'
                         }`}
                       >
                         {prof.role}
                       </div>
                       <div
-                        className={`text-[10px] mono truncate leading-tight mt-0.5 ${
-                          isSelected ? 'text-slate-400' : 'text-slate-400'
+                        className={`text-[11px] mono truncate leading-tight mt-0.5 font-medium ${
+                          isSelected ? 'text-slate-400' : 'text-slate-500'
                         }`}
                       >
                         {prof.organization} • {actor.totalCount} exhibits
@@ -270,7 +271,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                   {/* Multi-Select Checkbox Pill */}
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <div
-                      className={`w-5 h-5 rounded-md flex items-center justify-center border transition-all ${
+                      className={`w-5 h-5 rounded-md flex items-center justify-center border-2 transition-all ${
                         isSelected
                           ? 'bg-emerald-500 border-emerald-400 text-white shadow-2xs'
                           : 'border-slate-300 bg-white group-hover:border-slate-400'
@@ -285,9 +286,9 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
           </div>
 
           {/* Footer */}
-          <div className="px-3.5 py-2 bg-slate-50/90 border-t border-slate-200/70 flex items-center justify-between text-[11px] mono text-slate-500">
+          <div className="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] mono text-slate-600 font-medium">
             <span>Multiple selection supported</span>
-            <span>{selectedActors.length} active</span>
+            <span className="font-semibold text-slate-900">{selectedActors.length} active</span>
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import React from 'react';
-import type { TimelineCard, SessionMessage } from '../types';
-import { X, ExternalLink, ShieldCheck, ArrowRight } from 'lucide-react';
+import type { SessionMessage } from '../types';
+import { X, ExternalLink, ShieldCheck } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 
 interface SelectedInspectorData {
@@ -84,50 +84,53 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Full Expanded Profile Cards for Involved People (No Truncation) */}
-          <div className="glass-card rounded-2xl p-5 mb-5 space-y-3 border border-white/90">
-            <div className="text-[10px] mono text-slate-400 uppercase tracking-wider font-semibold">
+          {/* Full Expanded Profile Cards for Involved People (Larger & More Prominent) */}
+          <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
+            <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
               INVOLVED CUSTODIANS & WITNESSES
             </div>
 
-            {/* Sender / Primary Author Card */}
-            <div className="space-y-1">
-              <span className="text-[10px] mono text-slate-400">FROM / PRIMARY:</span>
-              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/70 border border-slate-200/70 shadow-2xs">
-                <ActorAvatar name={data.from} size="sm" />
+            {/* Sender / Primary Author Card (Prominent Large Card) */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] mono text-slate-500 font-semibold">FROM / PRIMARY:</span>
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+                <ActorAvatar name={data.from} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-slate-900 leading-tight">
+                  <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
                     {data.from}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate leading-snug">
+                  <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
                     {senderProfile.role}
                   </div>
-                  <div className="text-[10px] mono text-slate-400 leading-none mt-0.5">
+                  <div className="text-[11px] mono text-slate-500 leading-none mt-1">
                     {senderProfile.organization}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Recipients Profile Cards (Expanded, No Truncation) */}
+            {/* Recipients Profile Cards (Larger Medium Cards with Full Roles) */}
             {recipients.length > 0 && recipients[0] !== 'All' && (
-              <div className="space-y-1 pt-1">
-                <span className="text-[10px] mono text-slate-400">TO / PARTICIPANTS:</span>
-                <div className="space-y-1.5">
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] mono text-slate-500 font-semibold">TO / PARTICIPANTS:</span>
+                <div className="space-y-2">
                   {recipients.map((rec) => {
                     const prof = getActorProfile(rec);
                     return (
                       <div
                         key={rec}
-                        className="flex items-center gap-3 p-2 rounded-xl bg-white/50 border border-slate-200/60 shadow-2xs"
+                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-slate-300 transition-colors"
                       >
-                        <ActorAvatar name={rec} size="xs" />
+                        <ActorAvatar name={rec} size="md" />
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-slate-900 leading-tight">
+                          <div className="text-sm font-bold text-slate-900 leading-tight">
                             {rec}
                           </div>
-                          <div className="text-[10px] text-slate-500 truncate leading-snug">
+                          <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
                             {prof.role}
+                          </div>
+                          <div className="text-[11px] mono text-slate-400 leading-none mt-1">
+                            {prof.organization}
                           </div>
                         </div>
                       </div>

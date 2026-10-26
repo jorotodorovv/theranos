@@ -7,7 +7,7 @@ export interface ActorProfileMeta {
   role: string;
   organization: string;
   photo?: string;
-  importance: number; // Lower number = higher priority
+  importance: number; // 1 = highest trial importance
   gradient: string;
   ringColor: string;
   accentColor: string;
@@ -15,14 +15,21 @@ export interface ActorProfileMeta {
 
 export const KNOWN_ACTORS: Record<
   string,
-  { role: string; org: string; short: string; photo?: string; gradient: string; importance: number }
+  {
+    role: string;
+    org: string;
+    short: string;
+    photo?: string;
+    gradient: string;
+    importance: number;
+  }
 > = {
   'Elizabeth Holmes': {
     role: 'Founder & CEO',
     org: 'Theranos',
     short: 'Elizabeth Holmes',
     photo: '/avatars/elizabeth_holmes.jpg',
-    gradient: 'from-slate-900 to-slate-800',
+    gradient: 'from-slate-800 to-slate-950',
     importance: 1,
   },
   'Sunny Balwani': {
@@ -30,23 +37,31 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos',
     short: 'Sunny Balwani',
     photo: '/avatars/sunny_balwani.png',
-    gradient: 'from-rose-800 to-slate-900',
+    gradient: 'from-slate-700 to-slate-900',
+    importance: 2,
+  },
+  'Ramesh Sunny Balwani': {
+    role: 'President & COO',
+    org: 'Theranos',
+    short: 'Sunny Balwani',
+    photo: '/avatars/sunny_balwani.png',
+    gradient: 'from-slate-700 to-slate-900',
     importance: 2,
   },
   'Tyler Shultz': {
-    role: 'Assay R&D • Whistleblower',
+    role: 'Assay R&D \u2022 Whistleblower',
     org: 'Key Trial Witness',
     short: 'Tyler Shultz',
     photo: '/avatars/tyler_shultz.jpg',
-    gradient: 'from-amber-600 to-rose-700',
+    gradient: 'from-sky-700 to-blue-900',
     importance: 3,
   },
-  'John Carreyrou': {
-    role: 'Investigative Reporter',
-    org: 'Wall Street Journal',
-    short: 'John Carreyrou',
-    photo: '/avatars/john_carreyrou.jpg',
-    gradient: 'from-neutral-700 to-slate-900',
+  'Erika Cheung': {
+    role: 'Associate CLS \u2022 Whistleblower',
+    org: 'Key Trial Witness',
+    short: 'Erika Cheung',
+    photo: '/avatars/erika_cheung.png',
+    gradient: 'from-cyan-700 to-teal-900',
     importance: 4,
   },
   'Steve Burd': {
@@ -58,7 +73,7 @@ export const KNOWN_ACTORS: Record<
     importance: 5,
   },
   'Dick M Kovacevich': {
-    role: 'Board Member • Former Wells Fargo CEO',
+    role: 'Board Member \u2022 Former Wells Fargo CEO',
     org: 'Theranos Board',
     short: 'Dick Kovacevich',
     photo: '/avatars/dick_kovacevich.jpg',
@@ -66,7 +81,7 @@ export const KNOWN_ACTORS: Record<
     importance: 6,
   },
   'Richard Kovacevich': {
-    role: 'Board Member • Former Wells Fargo CEO',
+    role: 'Board Member \u2022 Former Wells Fargo CEO',
     org: 'Theranos Board',
     short: 'Dick Kovacevich',
     photo: '/avatars/dick_kovacevich.jpg',
@@ -74,7 +89,7 @@ export const KNOWN_ACTORS: Record<
     importance: 6,
   },
   'Gary Roughead': {
-    role: 'Board Member • Ret. US Navy Admiral',
+    role: 'Board Member \u2022 Ret. US Navy Admiral',
     org: 'Theranos Board',
     short: 'Adm. Gary Roughead',
     photo: '/avatars/gary_roughead.jpg',
@@ -82,7 +97,7 @@ export const KNOWN_ACTORS: Record<
     importance: 7,
   },
   'James Mattis': {
-    role: 'Board Member • Gen. USMC',
+    role: 'Board Member \u2022 Gen. USMC',
     org: 'Theranos Board',
     short: 'Gen. James Mattis',
     photo: '/avatars/james_mattis.jpg',
@@ -98,7 +113,7 @@ export const KNOWN_ACTORS: Record<
     importance: 9,
   },
   'George Shultz': {
-    role: 'Board Member • Former SecState',
+    role: 'Board Member \u2022 Former SecState',
     org: 'Theranos Board',
     short: 'George Shultz',
     photo: '/avatars/george_shultz.jpg',
@@ -106,7 +121,7 @@ export const KNOWN_ACTORS: Record<
     importance: 10,
   },
   'William J. Perry': {
-    role: 'Board Member • Former SecDefense',
+    role: 'Board Member \u2022 Former SecDefense',
     org: 'Theranos Board',
     short: 'William J. Perry',
     photo: '/avatars/william_perry.jpg',
@@ -114,120 +129,128 @@ export const KNOWN_ACTORS: Record<
     importance: 11,
   },
   'Henry Kissinger': {
-    role: 'Board Member • Former SecState',
+    role: 'Board Member \u2022 Former SecState',
     org: 'Theranos Board',
     short: 'Henry Kissinger',
     photo: '/avatars/henry_kissinger.jpg',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-slate-800 to-amber-950',
     importance: 12,
   },
   'Sam Nunn': {
-    role: 'Board Member • Former US Senator',
+    role: 'Board Member \u2022 Former US Senator',
     org: 'Theranos Board',
     short: 'Sam Nunn',
     photo: '/avatars/sam_nunn.jpg',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-slate-800 to-indigo-900',
     importance: 13,
   },
   'William Foege': {
-    role: 'Board Member • Former CDC Director',
+    role: 'Board Member \u2022 Former CDC Director',
     org: 'Theranos Board',
     short: 'Dr. William Foege',
     photo: '/avatars/william_foege.jpg',
-    gradient: 'from-slate-800 to-teal-950',
+    gradient: 'from-teal-800 to-slate-900',
     importance: 14,
   },
   'Channing Robertson': {
-    role: 'Board Member • Stanford ChE Professor',
-    org: 'Theranos Board',
-    short: 'Dr. Channing Robertson',
+    role: 'Board Member \u2022 Stanford ChE Prof.',
+    org: 'Theranos Board & Technical Advisor',
+    short: 'Prof. Channing Robertson',
     photo: '/avatars/channing_robertson.png',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-cardinal-800 to-slate-900',
     importance: 15,
+  },
+  'John Carreyrou': {
+    role: 'Investigative Reporter',
+    org: 'Wall Street Journal',
+    short: 'John Carreyrou',
+    photo: '/avatars/john_carreyrou.jpg',
+    gradient: 'from-slate-700 to-slate-900',
+    importance: 16,
   },
   'Dr. Kingshuk Das': {
     role: 'CLIA Laboratory Director',
     org: 'Normandy CLIA Lab',
     short: 'Dr. Kingshuk Das',
     gradient: 'from-teal-700 to-slate-900',
-    importance: 16,
+    importance: 17,
   },
   'Danise Yam': {
     role: 'Corporate Controller & VP Finance',
     org: 'Theranos Finance',
     short: 'Danise Yam',
     gradient: 'from-indigo-700 to-slate-900',
-    importance: 17,
+    importance: 18,
   },
   'Daniel Edlin': {
-    role: 'Project Manager • Office of CEO',
+    role: 'Project Manager \u2022 Office of CEO',
     org: 'CEO Office',
     short: 'Daniel Edlin',
     gradient: 'from-sky-700 to-slate-900',
-    importance: 18,
+    importance: 19,
   },
   'Daniel Young': {
-    role: 'VP • Assay Systems & R&D',
+    role: 'VP \u2022 Assay Systems & R&D',
     org: 'Assay Systems',
     short: 'Daniel Young',
     gradient: 'from-violet-700 to-slate-900',
-    importance: 19,
+    importance: 20,
   },
   'Sandhya Kaippa': {
     role: 'Clinical Laboratory Scientist',
     org: 'Normandy CLIA Lab',
     short: 'Sandhya Kaippa',
     gradient: 'from-fuchsia-700 to-slate-900',
-    importance: 20,
+    importance: 21,
   },
   'Heather King': {
     role: 'General Counsel',
     org: 'Theranos Legal',
     short: 'Heather King',
     gradient: 'from-amber-700 to-slate-900',
-    importance: 21,
+    importance: 22,
   },
   'Christian Holmes': {
     role: 'Commercial Operations Director',
     org: 'Theranos Operations',
     short: 'Christian Holmes',
     gradient: 'from-blue-700 to-slate-900',
-    importance: 22,
+    importance: 23,
   },
   'Sukhdev Bainiwal': {
     role: 'Lead Software Engineer (LIS)',
     org: 'Software Systems',
     short: 'Sukhdev Bainiwal',
     gradient: 'from-cyan-700 to-slate-900',
-    importance: 23,
+    importance: 24,
   },
   'Dr. Donald Tschirhart': {
     role: 'Interim CLIA Laboratory Director',
     org: 'Normandy Lab Oversight',
     short: 'Dr. Donald Tschirhart',
     gradient: 'from-orange-700 to-slate-900',
-    importance: 24,
+    importance: 25,
   },
   'Surekha Gangakhedkar': {
-    role: 'VP • Assay Systems Manager',
+    role: 'VP \u2022 Assay Systems Manager',
     org: 'Assay Operations',
     short: 'Surekha Gangakhedkar',
     gradient: 'from-purple-700 to-slate-900',
-    importance: 25,
+    importance: 26,
   },
   'Sharada Sivaraman': {
     role: 'Clinical Assay Scientist',
     org: 'Validation Team',
     short: 'Sharada Sivaraman',
     gradient: 'from-rose-700 to-slate-900',
-    importance: 26,
+    importance: 27,
   },
   'Arun Mantena': {
     role: 'Financial & Strategic Analyst',
     org: 'Investor Relations',
     short: 'Arun Mantena',
     gradient: 'from-emerald-700 to-slate-900',
-    importance: 27,
+    importance: 28,
   },
 };
 
@@ -292,15 +315,16 @@ interface ActorAvatarProps {
 }
 
 const SIZE_STYLES = {
-  xs: { box: 'w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px]', text: 'text-[9px]', dot: 'w-1.5 h-1.5' },
-  sm: { box: 'w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px]', text: 'text-[11px]', dot: 'w-2 h-2' },
-  md: { box: 'w-10 h-10 min-w-[40px] max-w-[40px] min-h-[40px] max-h-[40px]', text: 'text-xs', dot: 'w-2.5 h-2.5' },
-  lg: { box: 'w-12 h-12 min-w-[48px] max-w-[48px] min-h-[48px] max-h-[48px]', text: 'text-sm', dot: 'w-3 h-3' },
-  xl: { box: 'w-14 h-14 min-w-[56px] max-w-[56px] min-h-[56px] max-h-[56px]', text: 'text-base', dot: 'w-3.5 h-3.5' },
+  xs: { box: 'w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px]', text: 'text-[9px]', ring: 'ring-1.5 ring-white', dot: 'w-1.5 h-1.5' },
+  sm: { box: 'w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px]', text: 'text-[11px]', ring: 'ring-2 ring-white', dot: 'w-2 h-2' },
+  md: { box: 'w-10 h-10 min-w-[40px] max-w-[40px] min-h-[40px] max-h-[40px]', text: 'text-xs', ring: 'ring-2 ring-white', dot: 'w-2.5 h-2.5' },
+  lg: { box: 'w-12 h-12 min-w-[48px] max-w-[48px] min-h-[48px] max-h-[48px]', text: 'text-sm', ring: 'ring-2.5 ring-white', dot: 'w-3 h-3' },
+  xl: { box: 'w-14 h-14 min-w-[56px] max-w-[56px] min-h-[56px] max-h-[56px]', text: 'text-base', ring: 'ring-2.5 ring-white', dot: 'w-3.5 h-3.5' },
 };
 
 /**
  * Clean circular profile avatar with matching circle sizing, border, and aspect ratio.
+ * Perfectly aligns inside flex rows whether rendering a photo or initials.
  */
 export const ActorAvatar: React.FC<ActorAvatarProps> = ({
   name,
@@ -317,13 +341,13 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center flex-shrink-0 select-none ${sz.box} ${className}`}
+      className={`relative flex items-center justify-center flex-shrink-0 select-none ${sz.box} ${className}`}
     >
       <div
         className={`w-full h-full rounded-full relative overflow-hidden flex items-center justify-center transition-all duration-150 box-border ${
           active
-            ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-white shadow-md scale-105'
-            : 'ring-1 ring-slate-200/90 shadow-2xs hover:ring-2 hover:ring-slate-400/80'
+            ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-white shadow-md scale-105 z-10'
+            : `${sz.ring} shadow-2xs hover:scale-105`
         } ${hasPhoto ? 'bg-slate-100' : `bg-gradient-to-br ${profile.gradient}`}`}
       >
         {hasPhoto ? (
@@ -331,12 +355,12 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
             src={profile.photo}
             alt={name}
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover object-center select-none"
+            className="w-full h-full object-cover object-center select-none block"
             loading="lazy"
           />
         ) : (
           <span
-            className={`font-semibold text-white tracking-tight mono ${sz.text} select-none drop-shadow-2xs leading-none`}
+            className={`flex items-center justify-center w-full h-full font-semibold text-white tracking-tight mono ${sz.text} select-none drop-shadow-2xs leading-none text-center`}
           >
             {profile.initials}
           </span>
