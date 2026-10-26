@@ -16,7 +16,7 @@ export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_CO
 interface EvidenceDeckProps {
   cards: TimelineCard[];
   onSelectCard: (card: TimelineCard) => void;
-  selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
 }
@@ -24,7 +24,6 @@ interface EvidenceDeckProps {
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   onSelectCard,
-  selectedTrack,
   selectedActors = [],
   onToggleActor,
 }) => {
@@ -48,17 +47,17 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   }, []);
 
   useLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof window === 'undefined' || !('ResizeObserver' in window)) return;
 
     const observer = new ResizeObserver((entries) => {
+      let changed = false;
       setCardHeights((prev) => {
-        let changed = false;
         const next = { ...prev };
         for (const entry of entries) {
-          const target = entry.target as HTMLElement;
-          const id = target.dataset.cardId;
-          const h = target.offsetHeight;
-          if (id && h > 0 && Math.abs((prev[id] ?? 0) - h) >= 1) {
+          const id = (entry.target as HTMLElement).dataset.cardId;
+          if (!id) continue;
+          const h = (entry.target as HTMLElement).offsetHeight;
+          if (h > 0 && Math.abs((prev[id] ?? 0) - h) >= 1) {
             next[id] = h;
             changed = true;
           }
@@ -78,7 +77,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
   useLayoutEffect(() => {
     measureAllCards();
-  }, [cards, selectedTrack, measureAllCards]);
+  }, [cards, measureAllCards]);
 
   const setCardRef = useCallback((id: string, node: HTMLDivElement | null) => {
     const prevNode = cardNodesRef.current.get(id);
@@ -96,7 +95,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     }
   }, []);
 
-  const { sortedCards, positions, parsedById, totalHeight } = useMemo(
+  const { sortedCards, positions, totalHeight } = useMemo(
     () => calculateTimelineLayout(cards, cardHeights),
     [cards, cardHeights]
   );
@@ -114,69 +113,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
-  if (selectedTrack !== 'all') {
-    const singleTrackCards =
-      selectedTrack === 'public_representation'
-        ? publicCards
-        : selectedTrack === 'regulatory'
-        ? regulatoryCards
-        : privateCards;
-
-    const trackMeta =
-      selectedTrack === 'public_representation'
-        ? {
-            label: 'Public Representation',
-            dotClass: 'bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)]',
-            emptyText: 'No public exhibits in current view.',
-          }
-        : selectedTrack === 'regulatory'
-        ? {
-            label: 'Regulatory & Audits',
-            dotClass: 'bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)]',
-            emptyText: 'No regulatory exhibits in current view.',
-          }
-        : {
-            label: 'Private Reality',
-            dotClass: 'bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)]',
-            emptyText: 'No private reality exhibits in current view.',
-          };
-
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
-          <div className="flex items-center gap-2">
-            <span className={`w-2.5 h-2.5 rounded-full ${trackMeta.dotClass}`}></span>
-            <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
-              {trackMeta.label}
-            </h2>
-          </div>
-          <span className="text-xs mono text-slate-400 font-medium">
-            {singleTrackCards.length} exhibits
-          </span>
-        </div>
-
-        {singleTrackCards.length === 0 ? (
-          <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
-            {trackMeta.emptyText}
-          </div>
-        ) : (
-          singleTrackCards.map((card) => (
-            <EvidenceCard
-              key={card.id}
-              card={card}
-              onSelect={onSelectCard}
-              selectedActors={selectedActors}
-              onToggleActor={onToggleActor}
-            />
-          ))
-        )}
-      </div>
-    );
-  }
-
   return (
     <div>
-      {/* 3-Column Track Headers */}
+      {/* 3-Column Track Headers (Always shown) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
           <div className="flex items-center gap-2">
@@ -238,13 +177,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ref={(node) => setCardRef(card.id, node)}
                   data-card-id={card.id}
                   data-timeline-y={y}
-                  data-timeline-date={parsedById[card.id]?.dateKey}
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
                     left: 0,
                     right: 0,
                   }}
+                  className="transition-[top] duration-200"
                 >
                   <EvidenceCard
                     card={card}
@@ -276,13 +215,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ref={(node) => setCardRef(card.id, node)}
                   data-card-id={card.id}
                   data-timeline-y={y}
-                  data-timeline-date={parsedById[card.id]?.dateKey}
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
                     left: 0,
                     right: 0,
                   }}
+                  className="transition-[top] duration-200"
                 >
                   <EvidenceCard
                     card={card}
@@ -314,13 +253,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ref={(node) => setCardRef(card.id, node)}
                   data-card-id={card.id}
                   data-timeline-y={y}
-                  data-timeline-date={parsedById[card.id]?.dateKey}
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
                     left: 0,
                     right: 0,
                   }}
+                  className="transition-[top] duration-200"
                 >
                   <EvidenceCard
                     card={card}
@@ -335,21 +274,22 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         </div>
       </div>
 
-      {/* Mobile / Tablet Single-Column Chronological Stream */}
+      {/* Mobile / Tablet Stacked Chronological Feed */}
       <div className="lg:hidden space-y-4">
         {sortedCards.length === 0 ? (
           <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
-            No exhibits in current view.
+            No exhibits match the current filter.
           </div>
         ) : (
           sortedCards.map((card) => (
-            <EvidenceCard
-              key={card.id}
-              card={card}
-              onSelect={onSelectCard}
-              selectedActors={selectedActors}
-              onToggleActor={onToggleActor}
-            />
+            <div key={card.id} className="relative">
+              <EvidenceCard
+                card={card}
+                onSelect={onSelectCard}
+                selectedActors={selectedActors}
+                onToggleActor={onToggleActor}
+              />
+            </div>
           ))
         )}
       </div>
