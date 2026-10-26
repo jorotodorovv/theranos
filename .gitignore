@@ -7,3 +7,6 @@ dist/
 build/
 .ocr_cache/
 *.json
+!ui/package.json
+!ui/tsconfig.json
+!ui/public/*.json

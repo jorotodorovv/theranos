@@ -1,0 +1,782 @@
+[
+  {
+    "timestamp_utc": "2014-11-28T19:12:42Z",
+    "display_time": "Nov 28, 2014 \u2022 11:12 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Normandy Lab Disaster Alert",
+    "quote": "Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "bates": "PRH_0000076"
+    },
+    "tags": [
+      "normandy",
+      "disaster",
+      "cellebrite",
+      "lab"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:13:51Z",
+    "display_time": "Nov 28, 2014 \u2022 11:13 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Response on Normandy Lab",
+    "quote": "Meant to be that you're there apparently .. What happened",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "bates": "PRH_0000076"
+    },
+    "tags": [
+      "normandy",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:14:10Z",
+    "display_time": "Nov 28, 2014 \u2022 11:14 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Personnel Failures",
+    "quote": "Between Tina and Max we have a mess.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "bates": "PRH_0000076"
+    },
+    "tags": [
+      "normandy",
+      "personnel",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:33:23Z",
+    "display_time": "Nov 28, 2014 \u2022 11:33 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Agreement on Lab Situation",
+    "quote": "I could not agree more.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 29,
+      "bates": "PRH_0000076"
+    },
+    "tags": [
+      "normandy",
+      "agreement",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:34:24Z",
+    "display_time": "Nov 28, 2014 \u2022 11:34 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Process Bypass",
+    "quote": "We built software to remove human error and human judgment. All day I saw these people use their judgments to work around our processes.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 30,
+      "bates": "PRH_0000077"
+    },
+    "tags": [
+      "normandy",
+      "software",
+      "human error",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-11-28T19:35:10Z",
+    "display_time": "Nov 28, 2014 \u2022 11:35 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Discipline",
+    "quote": "Hold them accountable. We can't have anyone deviating from our validation protocol.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 30,
+      "bates": "PRH_0000077"
+    },
+    "tags": [
+      "protocol",
+      "accountability",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T14:07:15Z",
+    "display_time": "Oct 17, 2015 \u2022 07:07 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on WSJ Expose",
+    "quote": "The amazing thing to me is this is exactly what we experienced at US Healthcare. We cut the cost... and yet the papers in the beginning ripped us.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 7,
+      "bates": "PRH_0000192"
+    },
+    "tags": [
+      "wsj",
+      "carreyrou",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:33:40Z",
+    "display_time": "Oct 17, 2015 \u2022 10:33 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Working on WSJ Response",
+    "quote": "Awesome. Working on it. We are speaking with Rupert Murdoch this afternoon.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 7,
+      "bates": "PRH_0000192"
+    },
+    "tags": [
+      "wsj",
+      "media",
+      "murdoch",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:35:12Z",
+    "display_time": "Oct 17, 2015 \u2022 10:35 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Encouragement",
+    "quote": "We will come out of this stronger than ever. They have no idea what we have built. You are a warrior.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 8,
+      "bates": "PRH_0000193"
+    },
+    "tags": [
+      "encouragement",
+      "wsj",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:36:05Z",
+    "display_time": "Oct 17, 2015 \u2022 10:36 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Affection & Commitment",
+    "quote": "I love you. You are the heartbeat of this company.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 8,
+      "bates": "PRH_0000193"
+    },
+    "tags": [
+      "love",
+      "private",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:38:22Z",
+    "display_time": "Oct 17, 2015 \u2022 10:38 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on NDA Enforcement",
+    "quote": "Love you too. Let's make sure Boies sends legal warning letters to every former employee who talked to Carreyrou.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 9,
+      "bates": "PRH_0000194"
+    },
+    "tags": [
+      "boies",
+      "carreyrou",
+      "legal",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-17T17:40:00Z",
+    "display_time": "Oct 17, 2015 \u2022 10:40 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Legal Action Confirmation",
+    "quote": "Already handled. David is sending the letters today.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387G",
+      "page": 9,
+      "bates": "PRH_0000194"
+    },
+    "tags": [
+      "boies",
+      "legal",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:42:15Z",
+    "display_time": "Sep 23, 2014 \u2022 03:42 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Arizona Readiness",
+    "quote": "We are not ready to launch Walgreens in Arizona. The lab is a disaster. If they audit us tomorrow we are done.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 1,
+      "bates": "PRH_0000012"
+    },
+    "tags": [
+      "walgreens",
+      "arizona",
+      "disaster",
+      "audit",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:45:30Z",
+    "display_time": "Sep 23, 2014 \u2022 03:45 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Board Expectations",
+    "quote": "We have no choice. The board expects this and Walgreens is pushing for immediate rollout in Phoenix.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 1,
+      "bates": "PRH_0000012"
+    },
+    "tags": [
+      "walgreens",
+      "board",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:47:11Z",
+    "display_time": "Sep 23, 2014 \u2022 03:47 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Siemens Analyzer Modifications",
+    "quote": "The FDA audit will uncover the Siemens modifications if we don't fix this. We are running commercial machines with modified dilution protocols.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 2,
+      "bates": "PRH_0000013"
+    },
+    "tags": [
+      "siemens",
+      "fda",
+      "dilution",
+      "advia",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:50:04Z",
+    "display_time": "Sep 23, 2014 \u2022 03:50 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Proprietary Technology Shield",
+    "quote": "We tell them it is proprietary trade secret technology. Nobody looks inside the Edison casing.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 2,
+      "bates": "PRH_0000013"
+    },
+    "tags": [
+      "proprietary",
+      "edison",
+      "trade secrets",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-09-23T22:52:19Z",
+    "display_time": "Sep 23, 2014 \u2022 03:52 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Confidentiality Assurance",
+    "quote": "Understood. Will keep dilution protocols strictly confidential and restricted to senior lab staff.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387A",
+      "page": 3,
+      "bates": "PRH_0000014"
+    },
+    "tags": [
+      "dilution",
+      "confidentiality",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:15:00Z",
+    "display_time": "Jul 20, 2014 \u2022 09:15 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Spiritual Mission",
+    "quote": "We need to pray. God will guide us through this darkness. I have total faith in our destiny.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 14,
+      "bates": "PRH_0000115"
+    },
+    "tags": [
+      "pray",
+      "destiny",
+      "faith",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:18:22Z",
+    "display_time": "Jul 20, 2014 \u2022 09:18 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Changing Healthcare",
+    "quote": "All my strength is with you and this company. We are changing healthcare forever. That is our purpose.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 14,
+      "bates": "PRH_0000115"
+    },
+    "tags": [
+      "purpose",
+      "healthcare",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-07-20T16:21:05Z",
+    "display_time": "Jul 20, 2014 \u2022 09:21 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Defeating Detractors",
+    "quote": "You are my world. We will defeat them all and build the greatest healthcare company on earth.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387E",
+      "page": 15,
+      "bates": "PRH_0000116"
+    },
+    "tags": [
+      "love",
+      "mission",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:17:00Z",
+    "display_time": "Mar 10, 2016 \u2022 09:17 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on CMS Inspector Gary",
+    "quote": "CMS inspector Gary is asking for calibration logs on the proprietary devices. He noticed the dilution ratios on potassium assays.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 3,
+      "bates": "PRH_0000245"
+    },
+    "tags": [
+      "cms",
+      "clia",
+      "inspection",
+      "calibration",
+      "potassium",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:19:45Z",
+    "display_time": "Mar 10, 2016 \u2022 09:19 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Limiting Audit Scope",
+    "quote": "Show him only the cleared tests. Do not show the Edison runs under any circumstance.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 3,
+      "bates": "PRH_0000245"
+    },
+    "tags": [
+      "cms",
+      "clia",
+      "audit",
+      "edison",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:22:10Z",
+    "display_time": "Mar 10, 2016 \u2022 09:22 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani on Dr. Das Refusal",
+    "quote": "Dr. Das is refusing to sign off on the QC reports. He says the coefficient of variation fails clinical standards.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 4,
+      "bates": "PRH_0000246"
+    },
+    "tags": [
+      "das",
+      "qc",
+      "standards",
+      "cv",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2016-03-10T17:25:30Z",
+    "display_time": "Mar 10, 2016 \u2022 09:25 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes on Replacing Lab Director",
+    "quote": "Then we replace Das. Talk to him immediately. We need a lab director who understands what we are accomplishing.",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 4,
+      "bates": "PRH_0000246"
+    },
+    "tags": [
+      "das",
+      "personnel",
+      "cellebrite"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-10-15T14:00:00Z",
+    "display_time": "Oct 15, 2015 \u2022 07:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "John Carreyrou / The Wall Street Journal",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "WSJ Front Page: Hot Startup Theranos Has Struggled With Its Blood Tests",
+    "quote": "A prized startup's rapid rise encounters skepticism over its proprietary blood tests as former employees raise questions.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1106",
+      "page": 1
+    },
+    "tags": [
+      "wsj",
+      "carreyrou",
+      "news"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-06-12T15:00:00Z",
+    "display_time": "Jun 12, 2014 \u2022 08:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "Fortune Magazine",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "Fortune Cover Story: The Next Steve Jobs",
+    "quote": "Elizabeth Holmes is the youngest self-made female billionaire. Theranos has developed a way to run hundreds of tests from a single pinprick of blood.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1250",
+      "page": 1
+    },
+    "tags": [
+      "fortune",
+      "steve jobs",
+      "public"
+    ]
+  },
+  {
+    "timestamp_utc": "2011-03-15T12:53:00Z",
+    "display_time": "Mar 15, 2011 \u2022 05:53 AM",
+    "channel": "document",
+    "track": "public_representation",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Steve Burd (Safeway CEO)"
+      ]
+    },
+    "title": "Safeway Board of Directors Presentation",
+    "quote": "Please see attached presentation for the Safeway Board of Directors meeting. Looking forward to opening Wellness Centers in every Safeway supermarket.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0423",
+      "page": 1
+    },
+    "tags": [
+      "safeway",
+      "burd",
+      "partnership"
+    ]
+  },
+  {
+    "timestamp_utc": "2013-09-08T18:00:00Z",
+    "display_time": "Sep 08, 2013 \u2022 11:00 AM",
+    "channel": "news",
+    "track": "public_representation",
+    "actors": {
+      "from": "Theranos Press Release",
+      "to": [
+        "Public"
+      ]
+    },
+    "title": "Theranos & Walgreens Announce Long-Term Nationwide Partnership",
+    "quote": "Theranos Wellness Centers will launch across Walgreens drugstores nationwide, offering lab tests directly to consumers at a fraction of standard Medicare reimbursement rates.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0812",
+      "page": 1
+    },
+    "tags": [
+      "walgreens",
+      "partnership",
+      "pr"
+    ]
+  },
+  {
+    "timestamp_utc": "2016-03-10T16:17:00Z",
+    "display_time": "Mar 10, 2016 \u2022 09:17 AM",
+    "channel": "document",
+    "track": "regulatory",
+    "actors": {
+      "from": "Dr. Kingshuk Das",
+      "to": [
+        "Dr. Donald Tschirhart"
+      ]
+    },
+    "title": "Das Memorandum on Quality Control Discrepancies",
+    "quote": "CLIA inspection review of patient dilution and daily QC flags indicates multiple analyzer deficiencies. The Edison instruments produce erratic results when compared to Siemens ADVIA benchmarks.",
+    "provenance": {
+      "exhibit": "Trial Exh. 10666",
+      "page": 1
+    },
+    "tags": [
+      "cms",
+      "das",
+      "clia",
+      "qc"
+    ]
+  },
+  {
+    "timestamp_utc": "2009-12-03T22:29:00Z",
+    "display_time": "Dec 03, 2009 \u2022 02:29 PM",
+    "channel": "document",
+    "track": "regulatory",
+    "actors": {
+      "from": "Theranos Assay Systems",
+      "to": [
+        "Constance Cullen (Schering-Plough)"
+      ]
+    },
+    "title": "Multiplexed Assay Validation Protocol Report",
+    "quote": "Theranos Multiplexed Assay Validation Report provided to pharmaceutical partners with altered CV methodology and simulated replicate data.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0259",
+      "page": 1
+    },
+    "tags": [
+      "pharma",
+      "validation",
+      "schering-plough"
+    ]
+  },
+  {
+    "timestamp_utc": "2014-04-15T22:42:00Z",
+    "display_time": "Apr 15, 2014 \u2022 03:42 PM",
+    "channel": "email",
+    "track": "private_reality",
+    "actors": {
+      "from": "Tyler Shultz",
+      "to": [
+        "Sunny Balwani",
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Tyler Shultz Resignation Notice",
+    "quote": "Theranos is clearly not the place for me. Consider this my two week notice. If you prefer I leave today that's fine with me too. The quality control failures and altered data on the validation protocols cannot be justified.",
+    "provenance": {
+      "exhibit": "Trial Exh. 1675",
+      "page": 1
+    },
+    "tags": [
+      "whistleblower",
+      "shultz",
+      "resignation",
+      "qc"
+    ]
+  },
+  {
+    "timestamp_utc": "2015-12-22T19:00:00Z",
+    "display_time": "Dec 22, 2015 \u2022 11:00 AM",
+    "channel": "document",
+    "track": "regulatory",
+    "actors": {
+      "from": "Centers for Medicare & Medicaid Services (CMS)",
+      "to": [
+        "Theranos Newark Laboratory"
+      ]
+    },
+    "title": "CMS Form 2567: Statement of Deficiencies and Plan of Correction",
+    "quote": "Laboratory operations pose immediate jeopardy to patient health and safety. Deficiencies identified in hematology, chemistry, quality control procedures, and personnel qualifications.",
+    "provenance": {
+      "exhibit": "Trial Exh. 2567",
+      "page": 1
+    },
+    "tags": [
+      "cms",
+      "immediate jeopardy",
+      "deficiency",
+      "audit"
+    ]
+  }
+]
