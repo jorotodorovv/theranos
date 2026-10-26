@@ -10,7 +10,7 @@ import { Loader2 } from 'lucide-react';
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActor, setSelectedActor] = useState<string | null>(null);
   const [selectedTrack, setSelectedTrack] = useState<
     'all' | 'private_reality' | 'public_representation' | 'regulatory'
@@ -35,12 +35,15 @@ export default function App() {
     loading,
     error,
     yearDensity,
+    monthDensity,
+    totalMonthDensity,
+    trackMonthDensity,
     actorsList,
     totalRecords,
     visibleCards,
   } = useTimelineDeck({
     searchQuery,
-    selectedYear,
+    selectedDateRange,
     selectedActor,
     selectedTrack,
   });
@@ -115,8 +118,11 @@ export default function App() {
           <>
             {/* Timeline Scrubber */}
             <TimelineScrubber
-              selectedYear={selectedYear}
-              setSelectedYear={setSelectedYear}
+              selectedDateRange={selectedDateRange}
+              setSelectedDateRange={setSelectedDateRange}
+              monthDensity={monthDensity}
+              totalMonthDensity={totalMonthDensity}
+              trackMonthDensity={trackMonthDensity}
               yearDensity={yearDensity}
               selectedTrack={selectedTrack}
               setSelectedTrack={setSelectedTrack}

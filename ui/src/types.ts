@@ -52,6 +52,7 @@ export interface TimelineCard {
 export interface DeckFilterOptions {
   searchQuery?: string;
   selectedYear?: number | null;
+  selectedDateRange?: [string, string] | null;
   selectedActor?: string | null;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedTag?: string | null;
