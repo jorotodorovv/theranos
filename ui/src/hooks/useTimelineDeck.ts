@@ -16,6 +16,7 @@ export function groupTimelineEvents(
   const {
     searchQuery = '',
     selectedYear = null,
+    selectedDateRange = null,
     selectedActor = null,
     selectedActors = [],
     selectedTrack = 'all',
@@ -36,7 +37,15 @@ export function groupTimelineEvents(
   const query = searchQuery.trim().toLowerCase();
   const filtered = rawItems.filter((item) => {
     if (selectedTrack !== 'all' && item.track !== selectedTrack) return false;
-    if (selectedYear && !item.timestamp_utc.startsWith(String(selectedYear))) return false;
+
+    if (selectedDateRange) {
+      const [startMonth, endMonth] = selectedDateRange;
+      const itemMonth = item.timestamp_utc.slice(0, 7);
+      if (itemMonth < startMonth || itemMonth > endMonth) return false;
+    } else if (selectedYear) {
+      if (!item.timestamp_utc.startsWith(String(selectedYear))) return false;
+    }
+
     if (selectedTag && !item.tags.includes(selectedTag)) return false;
 
     if (activeActors.size > 0) {
@@ -51,7 +60,7 @@ export function groupTimelineEvents(
         (item.quote && item.quote.toLowerCase().includes(query)) ||
         item.title.toLowerCase().includes(query) ||
         item.actors.from.toLowerCase().includes(query) ||
-        item.actors.to.some((t) => t.toLowerCase().includes(query)) ||
+        item.actors.to.some((t) => t.toLowerCase() === query) ||
         item.provenance.exhibit.toLowerCase().includes(query);
       if (!matchText) return false;
     }
@@ -157,6 +166,10 @@ export function groupTimelineEvents(
         tags: item.tags,
         image: item.image,
         attachment: item.attachment,
+        audio_file: item.audio_file,
+        audio_url: item.audio_url,
+        transcript: item.transcript,
+        topics: item.topics,
         messages: [
           {
             from: item.actors.from,
@@ -217,6 +230,66 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
       }
     }
     return counts;
+  }, [rawItems]);
+
+  // Aggregate month counts for timeline scrubber (respecting track filter)
+  const monthDensity = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (let yr = 2008; yr <= 2016; yr++) {
+      for (let m = 1; m <= 12; m++) {
+        const key = `${yr}-${String(m).padStart(2, '0')}`;
+        counts[key] = 0;
+      }
+    }
+    const track = options.selectedTrack || 'all';
+    for (const item of rawItems) {
+      if (track !== 'all' && item.track !== track) continue;
+      const key = item.timestamp_utc.slice(0, 7);
+      if (counts[key] !== undefined) {
+        counts[key]++;
+      }
+    }
+    return counts;
+  }, [rawItems, options.selectedTrack]);
+
+  // Total month counts across all tracks (for tooltip context)
+  const totalMonthDensity = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (let yr = 2008; yr <= 2016; yr++) {
+      for (let m = 1; m <= 12; m++) {
+        const key = `${yr}-${String(m).padStart(2, '0')}`;
+        counts[key] = 0;
+      }
+    }
+    for (const item of rawItems) {
+      const key = item.timestamp_utc.slice(0, 7);
+      if (counts[key] !== undefined) {
+        counts[key]++;
+      }
+    }
+    return counts;
+  }, [rawItems]);
+
+  // Track breakdown per month
+  const trackMonthDensity = useMemo(() => {
+    const map: Record<string, Record<string, number>> = {};
+    for (let yr = 2008; yr <= 2016; yr++) {
+      for (let m = 1; m <= 12; m++) {
+        const key = `${yr}-${String(m).padStart(2, '0')}`;
+        map[key] = {
+          private_reality: 0,
+          public_representation: 0,
+          regulatory: 0,
+        };
+      }
+    }
+    for (const item of rawItems) {
+      const key = item.timestamp_utc.slice(0, 7);
+      if (map[key] && map[key][item.track] !== undefined) {
+        map[key][item.track]++;
+      }
+    }
+    return map;
   }, [rawItems]);
 
   // Rich actor profiles sorted by:
@@ -292,6 +365,9 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     loading,
     error,
     yearDensity,
+    monthDensity,
+    totalMonthDensity,
+    trackMonthDensity,
     actorsList,
     actorProfiles,
     totalRecords: rawItems.length,

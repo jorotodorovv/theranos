@@ -1,18 +1,14 @@
 import React from 'react';
-import { Search, MessageSquare, Layers, X, Scale } from 'lucide-react';
+import { Search, X, Scale } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 
 interface NavbarProps {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
-  viewMode: 'deck' | 'messenger';
-  setViewMode: (v: 'deck' | 'messenger') => void;
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
-  selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  setSelectedTrack: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
@@ -22,13 +18,9 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
-  viewMode,
-  setViewMode,
   selectedActors,
   onToggleActor,
   onClearActors,
-  selectedTrack,
-  setSelectedTrack,
   actorProfiles,
   totalRecords,
   visibleCards,
@@ -45,7 +37,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setSearchQuery('');
               onClearActors();
-              setSelectedTrack('all');
             }}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
@@ -87,9 +78,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
         </div>
 
-        {/* View Mode Switcher, Comparison & Stats */}
-        <div className="flex items-center gap-3 flex-wrap justify-end">
-          {/* Comparison Modal Button */}
+        {/* Action Controls & Repository Stats */}
+        <div className="flex items-center gap-3">
           {onOpenComparison && (
             <button
               onClick={onOpenComparison}
@@ -101,32 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          <div className="glass-card p-1 rounded-full flex items-center border border-white/80 shadow-sm">
-            <button
-              onClick={() => setViewMode('deck')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
-                viewMode === 'deck'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>3-Column Deck</span>
-            </button>
-            <button
-              onClick={() => setViewMode('messenger')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
-                viewMode === 'messenger'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Messenger Feed</span>
-            </button>
-          </div>
-
-          <div className="hidden xl:flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3 py-1.5 rounded-full border border-white/80">
+          <div className="flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-xs">
             <span className="font-semibold text-slate-800">{visibleCards}</span>
             <span>cards</span>
             <span className="text-slate-300">/</span>

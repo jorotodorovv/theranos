@@ -1,13 +1,29 @@
 import React from 'react';
-import { X, Scale, ExternalLink, ShieldCheck, AlertTriangle, Eye, ArrowRightLeft } from 'lucide-react';
+import { X, Scale, ExternalLink, ShieldCheck } from 'lucide-react';
 
 interface ComparisonModalProps {
   isOpen: boolean;
   onClose: () => void;
+  blobBaseUrl?: string;
 }
 
-export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClose }) => {
+export const ComparisonModal: React.FC<ComparisonModalProps> = ({
+  isOpen,
+  onClose,
+  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || '/',
+}) => {
   if (!isOpen) return null;
+
+  const normalizedBase = blobBaseUrl.endsWith('/') ? blobBaseUrl : `${blobBaseUrl}/`;
+  const edisonImg = normalizedBase.startsWith('http')
+    ? `${normalizedBase}assets/exhibits/exhibit_5388_edison.png`
+    : '/assets/exhibits/exhibit_5388_edison.png';
+  const adviaImg = normalizedBase.startsWith('http')
+    ? `${normalizedBase}assets/exhibits/exhibit_5389_siemens_advia.png`
+    : '/assets/exhibits/exhibit_5389_siemens_advia.png';
+
+  const edisonPdf = `${normalizedBase}${encodeURIComponent('Trial Exh. 5388')}.pdf`;
+  const adviaPdf = `${normalizedBase}${encodeURIComponent('Trial Exh. 5389')}.pdf`;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto ios-font flex items-center justify-center p-4 sm:p-6 lg:p-10">
@@ -72,7 +88,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClos
               {/* Photo Card */}
               <div className="rounded-2xl overflow-hidden border border-slate-200/80 bg-white shadow-inner mb-4 relative group">
                 <img
-                  src="/assets/exhibits/exhibit_5388_edison.png"
+                  src={edisonImg}
                   alt="Trial Exhibit 5388 - Photo of Edison Analyzer"
                   className="w-full h-64 object-contain bg-slate-900/5 p-2"
                 />
@@ -110,7 +126,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClos
             {/* Action Download / Open PDF */}
             <div className="mt-6 pt-4 border-t border-teal-200/50">
               <a
-                href="/attachments/trial_exh_5388_photo_edison.pdf"
+                href={edisonPdf}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-mono font-medium flex items-center justify-center gap-2 transition-colors shadow-xs"
@@ -139,7 +155,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClos
               {/* Photo Card */}
               <div className="rounded-2xl overflow-hidden border border-slate-200/80 bg-white shadow-inner mb-4 relative group">
                 <img
-                  src="/assets/exhibits/exhibit_5389_siemens_advia.png"
+                  src={adviaImg}
                   alt="Trial Exhibit 5389 - Photo of Siemens ADVIA 1800"
                   className="w-full h-64 object-contain bg-slate-900/5 p-2"
                 />
@@ -177,7 +193,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClos
             {/* Action Download / Open PDF */}
             <div className="mt-6 pt-4 border-t border-rose-200/50">
               <a
-                href="/attachments/trial_exh_5389_photo_siemens_advia.pdf"
+                href={adviaPdf}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-mono font-medium flex items-center justify-center gap-2 transition-colors shadow-xs"
@@ -190,7 +206,7 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({ isOpen, onClos
 
         </div>
 
-        {/* Footer Witnesses / Testimonies Reference */}
+        {/* Footer */}
         <div className="mt-8 p-4 rounded-2xl bg-slate-100 border border-slate-200/90 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 gap-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />

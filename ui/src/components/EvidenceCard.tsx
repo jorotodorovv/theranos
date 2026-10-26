@@ -1,6 +1,6 @@
 import React from 'react';
 import type { TimelineCard } from '../types';
-import { ExternalLink, Paperclip, FileSpreadsheet, FileText } from 'lucide-react';
+import { ExternalLink, Headphones, Volume2, Paperclip, FileSpreadsheet } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 
 interface EvidenceCardProps {
@@ -16,11 +16,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   selectedActors = [],
   onToggleActor,
 }) => {
+  const isAudio = card.channel === 'audio';
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
 
-  // Track badge colors
-  const trackBorderClass = isPublic
+  // Track border colors
+  const trackBorderClass = isAudio
+    ? 'hover:border-purple-500/60'
+    : isPublic
     ? 'hover:border-teal-500/60'
     : isRegulatory
     ? 'hover:border-amber-500/60'
@@ -40,12 +43,17 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ${trackBorderClass}`}
+      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font ${trackBorderClass}`}
     >
       {/* Top Header Row */}
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
         <span className="truncate">{card.display_time}</span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          {isAudio && (
+            <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
+              <Headphones className="w-2.5 h-2.5" /> AUDIO
+            </span>
+          )}
           {card.is_session && (
             <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-medium text-[10px]">
               {card.message_count} MSGS
@@ -73,6 +81,37 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-mono">
             {card.provenance.exhibit}
           </div>
+        </div>
+      )}
+
+      {/* Audio Clip Preview Banner */}
+      {isAudio && (
+        <div className="my-2.5 p-3 rounded-2xl bg-purple-50/70 border border-purple-200/60 flex items-center gap-3 shadow-inner">
+          <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+            <Volume2 className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-slate-900 truncate">
+              {card.audio_file || 'Investor Call Audio Clip'}
+            </div>
+            <div className="text-[10px] text-purple-700 mono font-medium">
+              Jury Deliberation Replay Exhibit • Dec 20, 2013
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Topics pills */}
+      {card.topics && card.topics.length > 0 && (
+        <div className="flex flex-wrap gap-1 mb-2.5">
+          {card.topics.slice(0, 3).map((topic, i) => (
+            <span
+              key={i}
+              className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 font-medium"
+            >
+              {topic}
+            </span>
+          ))}
         </div>
       )}
 
@@ -134,7 +173,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           )}
         </div>
       ) : (
-        /* Standalone Document / Email Quote */
+        /* Standalone Document / Email / Audio Quote */
         card.anchor_quote && (
           <p className="text-xs text-slate-700 leading-relaxed italic mb-4 line-clamp-4 pl-3 border-l-2 border-slate-300">
             "{card.anchor_quote}"
@@ -163,7 +202,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         </div>
       )}
 
-      {/* Footer Metadata Row with Perfectly Matched Avatar Circles */}
+      {/* Footer Metadata Row with Matched Avatar Circles */}
       <div className="flex items-center justify-between pt-3 border-t border-slate-200/60 text-[11px] mono text-slate-400 mt-2 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center -space-x-1.5 flex-shrink-0 h-6">

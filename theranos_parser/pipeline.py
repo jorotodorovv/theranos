@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,13 +17,14 @@ import pdfplumber
 from theranos_parser.models import TrialEvidenceItem, ChannelType
 from theranos_parser.parsers import (
     BaseParser,
+    AudioTranscriptParser,
     CellebriteParser,
     EmailParser,
     DocumentParser,
 )
 
 EXHIBIT_REGEX = re.compile(
-    r"(?:Trial\s+Exh\.?\s*([0-9]+[A-Za-z]?)|TX\s*([0-9]+[A-Za-z]?)|DX\s*([0-9]+[A-Za-z]?)|Exh\.?\s*([0-9]+[A-Za-z]?))",
+    r"(?:Trial[\s\-_]+Exh\.?[\s\-_]*([0-9]+(?:[\-_][0-9]+)?[A-Za-z]?)|TX[\s\-_]*([0-9]+(?:[\-_][0-9]+)?[A-Za-z]?)|DX[\s\-_]*([0-9]+(?:[\-_][0-9]+)?[A-Za-z]?)|Exh\.?[\s\-_]*([0-9]+(?:[\-_][0-9]+)?[A-Za-z]?))",
     re.IGNORECASE,
 )
 
@@ -42,6 +44,7 @@ class EvidencePipeline:
     ):
         if parsers is None:
             self.parsers: List[BaseParser] = [
+                AudioTranscriptParser(),
                 CellebriteParser(),
                 EmailParser(),
                 DocumentParser(),
@@ -49,7 +52,7 @@ class EvidencePipeline:
         else:
             self.parsers = parsers
         self.enable_ocr = enable_ocr
-        self.cache_dir = cache_dir or Path("/home/j0r0/.t3/projects/theranos/.ocr_cache")
+        self.cache_dir = cache_dir or Path(os.getenv("OCR_CACHE_DIR", ".ocr_cache"))
         if self.enable_ocr:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -108,6 +111,19 @@ class EvidencePipeline:
                 ):
                     break
 
+            # 0. Audio Transcript handling (single or multi-page transcripts):
+            audio_parser = next((p for p in self.parsers if isinstance(p, AudioTranscriptParser)), None)
+            if audio_parser and any(audio_parser.can_parse(txt, []) for _, txt in pages_text[:1]):
+                full_audio_text = "\n".join(txt for _, txt in pages_text)
+                provenance = {
+                    "exhibit": exhibit_name,
+                    "page": 1,
+                    "filename": path.name,
+                }
+                audio_items = audio_parser.parse(full_audio_text, [], provenance)
+                if audio_items:
+                    return audio_items
+
             # 1. Multi-page email thread handling:
             # If the PDF is an email chain spanning multiple pages, stitch the pages together
             # with page trackers so that messages crossing page boundaries are parsed intact.
@@ -162,7 +178,7 @@ class EvidencePipeline:
                     provenance,
                     allow_document_fallback=not has_structured_comms,
                 )
-                if any(it.channel in (ChannelType.IMESSAGE, ChannelType.EMAIL) for it in page_items):
+                if any(it.channel in (ChannelType.IMESSAGE, ChannelType.EMAIL, ChannelType.AUDIO) for it in page_items):
                     has_structured_comms = True
                 items.extend(page_items)
 
