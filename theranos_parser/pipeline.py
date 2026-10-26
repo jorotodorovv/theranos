@@ -72,7 +72,8 @@ class EvidencePipeline:
 
         with pdfplumber.open(path) as pdf:
             total_pages = len(pdf.pages)
-            has_structured_comms = False
+            pages_text: List[tuple[int, str]] = []
+            pages_tables: List[tuple[int, list]] = []
 
             for page_idx, page in enumerate(pdf.pages, start=1):
                 page_text = page.extract_text() or ""
@@ -95,7 +96,54 @@ class EvidencePipeline:
                     if ocr_text:
                         page_text = ocr_text
 
-                # Prefer filename exhibit if specific (e.g. 5387A vs 5387, or Attachment)
+                pages_text.append((page_idx, page_text))
+                pages_tables.append((page_idx, page_tables))
+
+                # If this is a large multi-page report attachment (e.g. 20p validation report or 90p Aranca report)
+                # and page 1 has document record, skip OCRing dozens of chart pages
+                if (
+                    page_idx >= 1
+                    and total_pages >= 15
+                    and ("attachment" in path.name.lower() or "report" in path.name.lower())
+                ):
+                    break
+
+            # 1. Multi-page email thread handling:
+            # If the PDF is an email chain spanning multiple pages, stitch the pages together
+            # with page trackers so that messages crossing page boundaries are parsed intact.
+            email_parser = next((p for p in self.parsers if isinstance(p, EmailParser)), None)
+            is_email_doc = (
+                "email" in path.name.lower()
+                and "attachment" not in path.name.lower()
+            ) or (
+                email_parser is not None
+                and any(email_parser.can_parse(txt, []) for _, txt in pages_text[:2])
+                and not any(k in path.name.lower() for k in ("texts", "5387", "photo", "article"))
+            )
+
+            if is_email_doc and email_parser and total_pages > 1:
+                stitched = []
+                for p_idx, p_txt in pages_text:
+                    cleaned_p = re.sub(r"Trial\s+Exh\.\s*[\w\d\s]+\s*Page\s*\d+", "", p_txt, flags=re.I)
+                    cleaned_p = re.sub(r"FOIA Confidential Treatment Requested[^\n]*", "", cleaned_p, flags=re.I)
+                    cleaned_p = re.sub(r"TS-\d+", "", cleaned_p, flags=re.I)
+                    stitched.append(f"\n=== TRIAL_PAGE_{p_idx} ===\n" + cleaned_p)
+
+                full_email_text = "\n".join(stitched)
+                provenance = {
+                    "exhibit": exhibit_name,
+                    "page": 1,
+                    "filename": path.name,
+                }
+                email_items = email_parser.parse(full_email_text, [], provenance)
+                if email_items:
+                    return email_items
+
+            # 2. Standard page-by-page dispatch for chat transcripts, single-page docs, etc.
+            has_structured_comms = False
+            for page_idx, page_text in pages_text:
+                page_tables = pages_tables[page_idx - 1][1] if page_idx <= len(pages_tables) else []
+
                 inferred_text_exh = self._infer_exhibit_from_text(page_text)
                 if exhibit_name != f"Trial Exh. {path.stem}":
                     page_exhibit = exhibit_name
@@ -117,17 +165,6 @@ class EvidencePipeline:
                 if any(it.channel in (ChannelType.IMESSAGE, ChannelType.EMAIL) for it in page_items):
                     has_structured_comms = True
                 items.extend(page_items)
-
-                # If this is a large multi-page report attachment (e.g. 20p validation report or 90p Aranca report)
-                # and we already extracted its document record on page 1, skip OCRing dozens of chart pages
-                if (
-                    page_idx >= 1
-                    and total_pages >= 15
-                    and ("attachment" in path.name.lower() or "report" in path.name.lower())
-                    and items
-                    and all(it.channel == ChannelType.DOCUMENT for it in items)
-                ):
-                    break
 
         return items
 
@@ -220,8 +257,8 @@ class EvidencePipeline:
                 seen.add(key)
                 unique_items.append(item)
 
-        unique_items.sort(key=lambda x: x.timestamp_utc)
-        return unique_items
+        sorted_items = sorted(unique_items, key=lambda x: x.timestamp_utc)
+        return sorted_items
 
     def to_json(
         self, items: List[TrialEvidenceItem], indent: int = 2

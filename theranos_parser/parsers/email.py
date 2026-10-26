@@ -58,14 +58,17 @@ class EmailParser(BaseParser):
     )
 
     FOOTER_PATTERNS = [
-        re.compile(r'["\']?Email Firewall["\']? made the following annotations.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'PRIVILEGED AND CONFIDENTIAL COMMUNICATION.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'IME?ORTANT\s*[-\u2014\u2013]\s*This electronic transmission.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'CONFIDENTIAL\s+[A-Z0-9_]+.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'Confidential\s+THPFM[0-9]+.*', re.IGNORECASE | re.DOTALL),
-        re.compile(r'FOIA Confidential Treatment Requested.*', re.IGNORECASE | re.DOTALL),
+        re.compile(r'["\']?Email Firewall["\']? made the following annotations.*?(?=-----Original Message|\Z)', re.IGNORECASE | re.DOTALL),
+        re.compile(r'PRIVILEGED AND CONFIDENTIAL COMMUNICATION.*?(?=-----Original Message|\Z)', re.IGNORECASE | re.DOTALL),
+        re.compile(r'IME?ORTANT\s*[-\u2014\u2013]\s*This electronic transmission.*?(?=-----Original Message|\Z)', re.IGNORECASE | re.DOTALL),
+        re.compile(r'CONFIDENTIAL\s+[A-Z0-9_]+[^\n]*', re.IGNORECASE),
+        re.compile(r'Confidential\s+THPFM[0-9]+[^\n]*', re.IGNORECASE),
+        re.compile(r'FOIA Confidential Treatment Requested[^\n]*', re.IGNORECASE),
+        re.compile(r'Fed\.\s*R\.\s*Crim\.\s*P\.\s*6\(e\)\s*material[^\n]*', re.IGNORECASE),
         re.compile(r'Trial Exh\.\s*[\w\d\s]+', re.IGNORECASE),
-        re.compile(r'This message contains confidential information.*', re.IGNORECASE | re.DOTALL),
+        re.compile(r'This message contains confidential information.*?(?=-----Original Message|\Z)', re.IGNORECASE | re.DOTALL),
+        re.compile(r'This communication and any attached files may contain privileged.*?(?=-----Original Message|\Z)', re.IGNORECASE | re.DOTALL),
+        re.compile(r'Aranca is an ISO 27001[^\n]*', re.IGNORECASE),
     ]
 
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
@@ -108,7 +111,16 @@ class EmailParser(BaseParser):
         segments = self._split_thread_segments(unwrapped_text)
 
         for segment in segments:
-            item = self._parse_single_email(segment, exhibit, page)
+            # Check if text contains page tracking markers
+            seg_pos = unwrapped_text.find(segment[:60]) if len(segment) >= 60 else unwrapped_text.find(segment)
+            seg_page = page
+            if seg_pos != -1:
+                pm = list(re.finditer(r"===\s*TRIAL_PAGE_(\d+)\s*===", unwrapped_text[:seg_pos]))
+                if pm:
+                    seg_page = int(pm[-1].group(1))
+
+            clean_segment = re.sub(r"===\s*TRIAL_PAGE_\d+\s*===", "", segment)
+            item = self._parse_single_email(clean_segment, exhibit, seg_page)
             if item:
                 items.append(item)
 
@@ -275,9 +287,15 @@ class EmailParser(BaseParser):
         if not pure_body or len(pure_body) < 15 or is_conversational_noise(pure_body):
             return None
 
-        # Sanitize subject line from stamped exhibit labels and Bates stamps
+        # Sanitize subject line from stamped exhibit labels, Bates stamps, and OCR collisions
         raw_subj = re.sub(
-            r"(?:inform)?E#b?[Rr]?pet[a-z0-9\s]*\d+|\b(?:Trial\s+Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+)\b.*",
+            r"informE#b?[Rr]?pet[a-z0-9\s]*\d*",
+            "information request",
+            raw_subj,
+            flags=re.I,
+        )
+        raw_subj = re.sub(
+            r"\b(?:Trial\s+Exh\.|Page\s+\d+|TS-\d+|FOIA\b|PRH_\d+)\b.*",
             "",
             raw_subj,
             flags=re.I,
@@ -320,7 +338,7 @@ class EmailParser(BaseParser):
         )
 
     def _extract_body(self, email_text: str) -> str:
-        """Removes From/To/Sent/Subject headers and returns body text."""
+        """Removes From/To/Sent/Subject headers and returns clean body text without leading '>' markers."""
         lines = email_text.splitlines()
         body_lines: List[str] = []
         in_header = True
@@ -360,8 +378,9 @@ class EmailParser(BaseParser):
                 # If we have seen at least one header key, anything else marks the body start
                 if seen_header_key:
                     in_header = False
-                    body_lines.append(line)
+                    body_lines.append(unquoted)
             else:
-                body_lines.append(line)
+                if unquoted:
+                    body_lines.append(unquoted)
 
         return "\n".join(body_lines).strip()
