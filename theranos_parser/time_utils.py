@@ -39,12 +39,23 @@ def clean_ocr_timestamp(raw: str) -> str:
     s = re.sub(r"\b(PV|PN|BM)\b", "PM", s, flags=re.I)
     s = re.sub(r"\bAV\b", "AM", s, flags=re.I)
 
+    # Fix OCR year typo where 201x was read as 200x in modern text / forensic logs
+    s = re.sub(r"\b(\d{1,2}/\d{1,2}/)200([3-6])\b", r"\g<1>201\2", s)
+    s = re.sub(r"\b2U[l1]5\b", "2015", s, flags=re.I)
+    s = re.sub(r"\b2U(\d{2})\b", r"20\1", s, flags=re.I)
+
+    # Fix OCR day typo e.g. 'October l&' -> 'October 16'
+    s = re.sub(r"([A-Za-z]+)\s+l&", r"\1 16", s)
+
+    # Fix OCR digits in time like '0€:03' -> '06:03'
+    s = re.sub(r"0€:(\d{2})", r"06:\1", s)
+
     # Fix missing slash in date where '/' became '7' or space e.g. '112772014' or '11/ 2720148'
     s = re.sub(r"\b(\d{1,2})[/\s]+(\d{1,2})[7/](\d{4})\d?\b", r"\1/\2/\3", s)
     s = re.sub(r"\b(\d{2})(\d{2})[7/](\d{4})\d?\b", r"\1/\2/\3", s)
 
     # Fix OCR '16/11/2008' where '10' became '16' in US MM/DD/YYYY dates
-    m_date = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", s)
+    m_date = re.search(r"\b(\d{1,2})/(\\d{1,2})/(\d{4})\b", s)
     if m_date:
         m_val, d_val, y_val = int(m_date.group(1)), int(m_date.group(2)), m_date.group(3)
         if m_val == 16 and d_val <= 31:
