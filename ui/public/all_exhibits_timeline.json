@@ -168,6 +168,180 @@
     }
   },
   {
+    "timestamp_utc": "2008-11-06T19:14:00Z",
+    "display_time": "Nov 06, 2008 • 11:14 AM",
+    "channel": "email",
+    "track": "private_reality",
+    "actors": {
+      "from_actor": "Craig Lipset",
+      "to": [
+        "Elizabeth Holmes",
+        "Shane Weber",
+        "Gary Frenzel"
+      ]
+    },
+    "title": "Follow up to our meeting",
+    "quote": "Gary — Please coordinate with Shane Weber, who leads our Diagnostics group here in NY.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0159",
+      "page": 3,
+      "filename": "Trial Exh. 0159 Email.pdf",
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "email"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "audio_duration": null,
+    "transcript": null,
+    "topics": [],
+    "image": null,
+    "attachment": null
+  },
+  {
+    "timestamp_utc": "2008-11-06T21:32:00Z",
+    "display_time": "Nov 06, 2008 • 01:32 PM",
+    "channel": "email",
+    "track": "regulatory",
+    "actors": {
+      "from_actor": "Elizabeth Holmes",
+      "to": [
+        "Craig Lipset"
+      ]
+    },
+    "title": "Follow up to our meeting",
+    "quote": "4 System CV post-calibration (inter-intra reader, cartridge, and assay) %: <10",
+    "provenance": {
+      "exhibit": "Trial Exh. 0159",
+      "page": 4,
+      "filename": "Trial Exh. 0159 Email.pdf",
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "pfizer",
+      "dilution",
+      "board",
+      "accuracy-issues",
+      "personal-relationship",
+      "email"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "audio_duration": null,
+    "transcript": null,
+    "topics": [],
+    "image": null,
+    "attachment": null
+  },
+  {
+    "timestamp_utc": "2008-11-07T04:19:00Z",
+    "display_time": "Nov 06, 2008 • 08:19 PM",
+    "channel": "email",
+    "track": "private_reality",
+    "actors": {
+      "from_actor": "Gary Frenzel",
+      "to": [
+        "Craig Lipset",
+        "Elizabeth Holmes",
+        "Shane Weber"
+      ]
+    },
+    "title": "Follow up to our meeting",
+    "quote": "We have a series of conference calls in the morning but think we can have the right group together after 11:00 am BST.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0159",
+      "page": 3,
+      "filename": "Trial Exh. 0159 Email.pdf",
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "email"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "audio_duration": null,
+    "transcript": null,
+    "topics": [],
+    "image": null,
+    "attachment": null
+  },
+  {
+    "timestamp_utc": "2008-11-10T18:36:00Z",
+    "display_time": "Nov 10, 2008 • 10:36 AM",
+    "channel": "email",
+    "track": "regulatory",
+    "actors": {
+      "from_actor": "Shane Weber",
+      "to": [
+        "Gary Frenzel"
+      ]
+    },
+    "title": "Follow up fo our meeting",
+    "quote": "Yes, Thursday, 1 PM West Coast, 4 PM East coast works for a teleconf.",
+    "provenance": {
+      "exhibit": "Trial Exh. 0159",
+      "page": 1,
+      "filename": "Trial Exh. 0159 Email.pdf",
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "pfizer",
+      "board",
+      "accuracy-issues",
+      "email"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "audio_duration": null,
+    "transcript": null,
+    "topics": [],
+    "image": null,
+    "attachment": null
+  },
+  {
+    "timestamp_utc": "2008-11-11T03:19:04Z",
+    "display_time": "Nov 10, 2008 • 07:19 PM",
+    "channel": "email",
+    "track": "public_representation",
+    "actors": {
+      "from_actor": "Gary Frenzel",
+      "to": [
+        "Ian Gibbons",
+        "Stefan Hristu"
+      ]
+    },
+    "title": "Follow up to our meeting",
+    "quote": "hey guys this is the response from Pfizer, we are not to respond yet. G Gary Frenzel Senior Manager Assay Systems Theranos 3200 Hillview Ave, Palo Alto, Ca 94304",
+    "provenance": {
+      "exhibit": "Trial Exh. 0159",
+      "page": 1,
+      "filename": "Trial Exh. 0159 Email.pdf",
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "pfizer",
+      "email"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "audio_duration": null,
+    "transcript": null,
+    "topics": [],
+    "image": null,
+    "attachment": null
+  },
+  {
     "timestamp_utc": "2009-12-03T22:29:00Z",
     "display_time": "Dec 03, 2009 • 02:29 PM",
     "channel": "email",
@@ -754,16 +928,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "not when i send it",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Awesome. Then we just need to communicate that to her 00255 bcd if they do any meeting about us then by very definition , a0600ab6beab ther r violating the NDA",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
-      "page": 2,
+      "page": 3,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -783,16 +957,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Awesome. Then we just need to communicate that to her 00255 bcd if they do any meeting about us then by very definition , a0600ab6beab ther r violating the NDA",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "not when i send it",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
-      "page": 3,
+      "page": 2,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -4124,16 +4298,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "am dealing with that, sunmybalwani €ah 2003 Hsunnybakvan|/Sean2003;ebad",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "I am dealing with that",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 9,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 10,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -4153,16 +4327,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "I am dealing with that",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "am dealing with that, sunmybalwani €ah 2003 Hsunnybakvan|/Sean2003;ebad",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 10,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 9,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -10129,16 +10303,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "They also care about our mission to do good because they |5ur|ny Balwani",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "They also care about our mission to do good because they",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 21,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 23,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -10158,16 +10332,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "They also care about our mission to do good because they",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "They also care about our mission to do good because they |5ur|ny Balwani",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 23,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 21,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -11333,16 +11507,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Coordinates Walgreens Store Rollout",
-    "quote": "They told our team Inwag meeting that they don't Intend (o open more PSCs unti July because we missed their it",
+    "title": "Balwani Coordinates Walgreens Store Rollout",
+    "quote": "They teld our team inwag meeting that they don't intend to",
     "provenance": {
-      "exhibit": "Trial Exh. 5387B",
-      "page": 5,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 24,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -11362,16 +11536,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Coordinates Walgreens Store Rollout",
-    "quote": "They teld our team inwag meeting that they don't intend to",
+    "title": "Holmes Coordinates Walgreens Store Rollout",
+    "quote": "They told our team Inwag meeting that they don't Intend (o open more PSCs unti July because we missed their it",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 24,
+      "exhibit": "Trial Exh. 5387B",
+      "page": 5,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -11623,16 +11797,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
+    "title": "Balwani Sends Internal Text Update",
     "quote": "Fundamentally we need to stop fighting fires by not creating",
     "provenance": {
-      "exhibit": "Trial Exh. 5387B",
-      "page": 5,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 24,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -11652,16 +11826,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
+    "title": "Holmes Sends Internal Text Update",
     "quote": "Fundamentally we need to stop fighting fires by not creating",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 24,
+      "exhibit": "Trial Exh. 5387B",
+      "page": 5,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -14826,16 +15000,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
+    "title": "Balwani Sends Internal Text Update",
     "quote": "We will execute this year",
     "provenance": {
-      "exhibit": "Trial Exh. 5387A",
-      "page": 2,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 35,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -14855,16 +15029,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
+    "title": "Holmes Sends Internal Text Update",
     "quote": "We will execute this year",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 35,
+      "exhibit": "Trial Exh. 5387A",
+      "page": 2,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -18910,35 +19084,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "We must hitour velume goals now. [sunny Batwani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387C",
-      "page": 5,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-04-10T09:35:44Z",
-    "display_time": "Apr 10, 2015 • 02:35 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -18968,35 +19113,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "We must hitour velume goals now. Sunny Babwani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 43,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-04-10T09:35:44Z",
-    "display_time": "Apr 10, 2015 • 02:35 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -19004,35 +19120,6 @@
     },
     "title": "Balwani Sends Internal Text Update",
     "quote": "I was meditating on this meeting all night and all day",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 45,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-04-10T09:35:44Z",
-    "display_time": "Apr 10, 2015 • 02:35 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "You nailed it",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 45,
@@ -19137,21 +19224,21 @@
     "topics": []
   },
   {
-    "timestamp_utc": "2015-04-11T23:55:22Z",
-    "display_time": "Apr 11, 2015 • 04:55 PM",
+    "timestamp_utc": "2015-04-10T09:35:44Z",
+    "display_time": "Apr 10, 2015 • 02:35 AM",
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Need a day by day plan for hiv cartridge",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "We must hitour velume goals now. [sunny Batwani",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 46,
+      "exhibit": "Trial Exh. 5387C",
+      "page": 5,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -19166,8 +19253,8 @@
     "topics": []
   },
   {
-    "timestamp_utc": "2015-04-11T23:55:28Z",
-    "display_time": "Apr 11, 2015 • 04:55 PM",
+    "timestamp_utc": "2015-04-10T09:35:44Z",
+    "display_time": "Apr 10, 2015 • 02:35 AM",
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
@@ -19177,7 +19264,65 @@
       ]
     },
     "title": "Holmes Sends Internal Text Update",
-    "quote": "Exactly",
+    "quote": "We must hitour velume goals now. Sunny Babwani",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 43,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-04-10T09:35:44Z",
+    "display_time": "Apr 10, 2015 • 02:35 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "You nailed it",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 45,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-04-11T23:55:22Z",
+    "display_time": "Apr 11, 2015 • 04:55 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Need a day by day plan for hiv cartridge",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 46,
@@ -19236,6 +19381,35 @@
     },
     "title": "Balwani Sends Internal Text Update",
     "quote": "For next 3 years 2015-16-17 do only California NY az and",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 46,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-04-11T23:55:28Z",
+    "display_time": "Apr 11, 2015 • 04:55 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Exactly",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 46,
@@ -20245,35 +20419,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Absolutely sunny Bahvani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 46,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-04-20T22:47:12Z",
-    "display_time": "Apr 20, 2015 • 03:47 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -20371,6 +20516,35 @@
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 49,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-04-20T22:47:12Z",
+    "display_time": "Apr 20, 2015 • 03:47 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Absolutely sunny Bahvani",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 46,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -20854,6 +21028,35 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Good. Let do it",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 52,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-04-21T05:03:31Z",
+    "display_time": "Apr 20, 2015 • 10:03 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
       "from": "Elizabeth Holmes",
       "to": [
         "Sunny Balwani"
@@ -20890,35 +21093,6 @@
     },
     "title": "Holmes Sends Internal Text Update",
     "quote": "Charlie rose likely early June",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 52,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-04-21T05:03:31Z",
-    "display_time": "Apr 20, 2015 • 10:03 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Good. Let do it",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 52,
@@ -21319,13 +21493,13 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "It's possible he talks to docs first day and does draw second",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Seems like this guy is looking to write something negative",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 53,
@@ -21348,13 +21522,13 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Seems like this guy is looking to write something negative",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "It's possible he talks to docs first day and does draw second",
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 53,
@@ -28234,93 +28408,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "That's wihy Sunny Bahwani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 70,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-07T05:36:48Z",
-    "display_time": "May 06, 2015 • 10:36 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Yop Sunny Bakwani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 70,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-07T05:36:48Z",
-    "display_time": "May 06, 2015 • 10:36 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "So he said that for sure. Amazing",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 73,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-07T05:36:48Z",
-    "display_time": "May 06, 2015 • 10:36 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -28461,6 +28548,93 @@
     "topics": []
   },
   {
+    "timestamp_utc": "2015-05-07T05:36:48Z",
+    "display_time": "May 06, 2015 • 10:36 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "That's wihy Sunny Bahwani",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 70,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-05-07T05:36:48Z",
+    "display_time": "May 06, 2015 • 10:36 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Yop Sunny Bakwani",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 70,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-05-07T05:36:48Z",
+    "display_time": "May 06, 2015 • 10:36 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "So he said that for sure. Amazing",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 73,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
     "timestamp_utc": "2015-05-07T05:37:15Z",
     "display_time": "May 06, 2015 • 10:37 PM",
     "channel": "imessage",
@@ -28524,16 +28698,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Many many said how honored and inspired by me including",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Many many said bow honored and inspired by me including fElizabeth Holmes",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 71,
+      "exhibit": "Trial Exh. 5387F",
+      "page": 9,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -28553,16 +28727,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Many many said bow honored and inspired by me including fElizabeth Holmes",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Many many said how honored and inspired by me including",
     "provenance": {
-      "exhibit": "Trial Exh. 5387F",
-      "page": 9,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 71,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -29375,6 +29549,36 @@
         "Elizabeth Holmes"
       ]
     },
+    "title": "Balwani Coordinates Walgreens Store Rollout",
+    "quote": "We will talk about wag when u r back n",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 77,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "walgreens",
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-05-12T23:51:12Z",
+    "display_time": "May 12, 2015 • 04:51 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
     "title": "Balwani Sends Internal Text Update",
     "quote": "Cvs won't happen for another year",
     "provenance": {
@@ -29415,36 +29619,6 @@
       "audio_url": null
     },
     "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-12T23:51:12Z",
-    "display_time": "May 12, 2015 • 04:51 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani Coordinates Walgreens Store Rollout",
-    "quote": "We will talk about wag when u r back n",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 77,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "walgreens",
       "imessage"
     ],
     "audio_file": null,
@@ -30011,35 +30185,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "lust like 3 years ago",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387C",
-      "page": 8,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-13T00:06:08Z",
-    "display_time": "May 12, 2015 • 05:06 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -30108,6 +30253,35 @@
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 77,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-05-13T00:06:08Z",
+    "display_time": "May 12, 2015 • 05:06 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "lust like 3 years ago",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387C",
+      "page": 8,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -30301,35 +30475,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "i g Stk s ol oo srneone fon | Sy e SRR £ Erabeth Aol | BB MNewark lab probably bugs lab. Working on getting that",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387B",
-      "page": 14,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-05-13T07:36:16Z",
-    "display_time": "May 13, 2015 • 12:36 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -30369,6 +30514,35 @@
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 80,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-05-13T07:36:16Z",
+    "display_time": "May 13, 2015 • 12:36 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "i g Stk s ol oo srneone fon | Sy e SRR £ Erabeth Aol | BB MNewark lab probably bugs lab. Working on getting that",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387B",
+      "page": 14,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -30941,16 +31115,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Yeah. And we wil also take legal action once this is behind |sunny Batwani (I S15)|E/izabeth Holmes l -Sié",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Yeah. And we will also take legal action once this is behind",
     "provenance": {
-      "exhibit": "Trial Exh. 5387B",
-      "page": 15,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 81,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -30970,16 +31144,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Yeah. And we will also take legal action once this is behind",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Yeah. And we wil also take legal action once this is behind |sunny Batwani (I S15)|E/izabeth Holmes l -Sié",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 81,
+      "exhibit": "Trial Exh. 5387B",
+      "page": 15,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -33374,16 +33548,16 @@
     "channel": "imessage",
     "track": "public_representation",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Board meeting ok? Sunny Batwani",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Board meeting ok?",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 87,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 91,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -33404,16 +33578,16 @@
     "channel": "imessage",
     "track": "public_representation",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Board meeting ok?",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Board meeting ok? Sunny Batwani",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 91,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 87,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -35089,64 +35263,6 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Focus Sunny Bahwani £515",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387B",
-      "page": 22,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-07-29T01:40:00Z",
-    "display_time": "Jul 28, 2015 • 06:40 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Elizabeth Holmes",
-      "to": [
-        "Sunny Balwani"
-      ]
-    },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Focus Sunny Bahwani",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 90,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-07-29T01:40:00Z",
-    "display_time": "Jul 28, 2015 • 06:40 PM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
       "from": "Sunny Balwani",
       "to": [
         "Elizabeth Holmes"
@@ -35186,6 +35302,64 @@
     "provenance": {
       "exhibit": "Trial Exh. 5387H",
       "page": 94,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-07-29T01:40:00Z",
+    "display_time": "Jul 28, 2015 • 06:40 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Focus Sunny Bahwani £515",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387B",
+      "page": 22,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-07-29T01:40:00Z",
+    "display_time": "Jul 28, 2015 • 06:40 PM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
+      "from": "Elizabeth Holmes",
+      "to": [
+        "Sunny Balwani"
+      ]
+    },
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Focus Sunny Bahwani",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387D",
+      "page": 90,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -38470,16 +38644,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Elizabeth Holmes",
+      "from": "Sunny Balwani",
       "to": [
-        "Sunny Balwani"
+        "Elizabeth Holmes"
       ]
     },
-    "title": "Holmes Sends Internal Text Update",
-    "quote": "Last week Sunny Bahvani",
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "Last week",
     "provenance": {
-      "exhibit": "Trial Exh. 5387D",
-      "page": 104,
+      "exhibit": "Trial Exh. 5387H",
+      "page": 108,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -38499,16 +38673,16 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
-      "from": "Sunny Balwani",
+      "from": "Elizabeth Holmes",
       "to": [
-        "Elizabeth Holmes"
+        "Sunny Balwani"
       ]
     },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "Last week",
+    "title": "Holmes Sends Internal Text Update",
+    "quote": "Last week Sunny Bahvani",
     "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 108,
+      "exhibit": "Trial Exh. 5387D",
+      "page": 104,
       "filename": null,
       "bates": null,
       "audio_file": null,
@@ -40277,6 +40451,35 @@
     "channel": "imessage",
     "track": "private_reality",
     "actors": {
+      "from": "Sunny Balwani",
+      "to": [
+        "Elizabeth Holmes"
+      ]
+    },
+    "title": "Balwani Sends Internal Text Update",
+    "quote": "But ok",
+    "provenance": {
+      "exhibit": "Trial Exh. 5387H",
+      "page": 117,
+      "filename": null,
+      "bates": null,
+      "audio_file": null,
+      "audio_url": null
+    },
+    "tags": [
+      "imessage"
+    ],
+    "audio_file": null,
+    "audio_url": null,
+    "transcript": null,
+    "topics": []
+  },
+  {
+    "timestamp_utc": "2015-10-15T17:30:42Z",
+    "display_time": "Oct 15, 2015 • 10:30 AM",
+    "channel": "imessage",
+    "track": "private_reality",
+    "actors": {
       "from": "Elizabeth Holmes",
       "to": [
         "Sunny Balwani"
@@ -40316,35 +40519,6 @@
     "provenance": {
       "exhibit": "Trial Exh. 5387D",
       "page": 112,
-      "filename": null,
-      "bates": null,
-      "audio_file": null,
-      "audio_url": null
-    },
-    "tags": [
-      "imessage"
-    ],
-    "audio_file": null,
-    "audio_url": null,
-    "transcript": null,
-    "topics": []
-  },
-  {
-    "timestamp_utc": "2015-10-15T17:30:42Z",
-    "display_time": "Oct 15, 2015 • 10:30 AM",
-    "channel": "imessage",
-    "track": "private_reality",
-    "actors": {
-      "from": "Sunny Balwani",
-      "to": [
-        "Elizabeth Holmes"
-      ]
-    },
-    "title": "Balwani Sends Internal Text Update",
-    "quote": "But ok",
-    "provenance": {
-      "exhibit": "Trial Exh. 5387H",
-      "page": 117,
       "filename": null,
       "bates": null,
       "audio_file": null,
