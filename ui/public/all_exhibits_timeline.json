@@ -7267,13 +7267,7 @@
       "walgreens",
       "public_representation"
     ],
-    "image": "assets/exhibits/exhibit_5388_edison.png",
-    "attachment": {
-      "filename": "Trial Exh. 5388 Photo of Edison.pdf",
-      "url": "attachments/trial_exh_5388_photo_edison.pdf",
-      "type": "pdf",
-      "size": "603 KB"
-    }
+    "image": "assets/exhibits/exhibit_5388_edison.png"
   },
   {
     "timestamp_utc": "2013-09-09T14:05:00Z",
@@ -7301,13 +7295,7 @@
       "photo",
       "private_reality"
     ],
-    "image": "assets/exhibits/exhibit_5389_siemens_advia.png",
-    "attachment": {
-      "filename": "Trial Exh. 5389 Photo Siemens ADVIA.pdf",
-      "url": "attachments/trial_exh_5389_photo_siemens_advia.pdf",
-      "type": "pdf",
-      "size": "665 KB"
-    }
+    "image": "assets/exhibits/exhibit_5389_siemens_advia.png"
   },
   {
     "timestamp_utc": "2013-09-10T21:15:24Z",

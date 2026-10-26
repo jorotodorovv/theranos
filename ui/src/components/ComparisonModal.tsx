@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, Scale, ExternalLink, ShieldCheck } from 'lucide-react';
+import { X, Scale, ShieldCheck } from 'lucide-react';
+import { resolveBlobUrl } from '../utils/blob';
 
 interface ComparisonModalProps {
   isOpen: boolean;
@@ -10,20 +11,12 @@ interface ComparisonModalProps {
 export const ComparisonModal: React.FC<ComparisonModalProps> = ({
   isOpen,
   onClose,
-  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || '/',
+  blobBaseUrl,
 }) => {
   if (!isOpen) return null;
 
-  const normalizedBase = blobBaseUrl.endsWith('/') ? blobBaseUrl : `${blobBaseUrl}/`;
-  const edisonImg = normalizedBase.startsWith('http')
-    ? `${normalizedBase}assets/exhibits/exhibit_5388_edison.png`
-    : '/assets/exhibits/exhibit_5388_edison.png';
-  const adviaImg = normalizedBase.startsWith('http')
-    ? `${normalizedBase}assets/exhibits/exhibit_5389_siemens_advia.png`
-    : '/assets/exhibits/exhibit_5389_siemens_advia.png';
-
-  const edisonPdf = `${normalizedBase}${encodeURIComponent('Trial Exh. 5388')}.pdf`;
-  const adviaPdf = `${normalizedBase}${encodeURIComponent('Trial Exh. 5389')}.pdf`;
+  const edisonImg = resolveBlobUrl('assets/exhibits/exhibit_5388_edison.png', blobBaseUrl);
+  const adviaImg = resolveBlobUrl('assets/exhibits/exhibit_5389_siemens_advia.png', blobBaseUrl);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto ios-font flex items-center justify-center p-4 sm:p-6 lg:p-10">
@@ -122,19 +115,6 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Action Download / Open PDF */}
-            <div className="mt-6 pt-4 border-t border-teal-200/50">
-              <a
-                href={edisonPdf}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-mono font-medium flex items-center justify-center gap-2 transition-colors shadow-xs"
-              >
-                <span>View Full Court Exhibit PDF (Exh. 5388)</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
           </div>
 
           {/* Column 2: Private Reality (Trial Exh. 5389 - Siemens ADVIA) */}
@@ -188,19 +168,6 @@ export const ComparisonModal: React.FC<ComparisonModalProps> = ({
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Action Download / Open PDF */}
-            <div className="mt-6 pt-4 border-t border-rose-200/50">
-              <a
-                href={adviaPdf}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-mono font-medium flex items-center justify-center gap-2 transition-colors shadow-xs"
-              >
-                <span>View Full Court Exhibit PDF (Exh. 5389)</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
             </div>
           </div>
 
