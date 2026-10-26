@@ -802,12 +802,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                           <span className="font-semibold text-slate-600">{msg.from.split(' ')[0]}</span>
                           <span className="text-slate-300">•</span>
                           <span>{msgTime || msgDate}</span>
-                          {msg.page && (
-                            <>
-                              <span className="text-slate-300">•</span>
-                              <span className="text-slate-400">p.{msg.page}</span>
-                            </>
-                          )}
                         </span>
 
                         {/* Authentic Bubble with Tail */}

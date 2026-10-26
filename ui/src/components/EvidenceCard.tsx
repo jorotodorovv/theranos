@@ -223,7 +223,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                 : 'iMessage Extract'}
             </span>
             <span className="mono">
-              {card.provenance.bates || `${card.provenance.exhibit} • p.${card.provenance.page}`}
+              {card.provenance.bates || card.provenance.exhibit}
             </span>
           </div>
 
