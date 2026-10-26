@@ -164,6 +164,10 @@ export function groupTimelineEvents(
         message_count: 1,
         provenance: item.provenance,
         tags: item.tags,
+        audio_file: item.audio_file,
+        audio_url: item.audio_url,
+        transcript: item.transcript,
+        topics: item.topics,
         messages: [
           {
             from: item.actors.from,

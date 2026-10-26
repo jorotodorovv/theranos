@@ -9,6 +9,7 @@ from theranos_parser.pipeline import EvidencePipeline
 from theranos_parser.parsers.cellebrite import CellebriteParser
 from theranos_parser.parsers.email import EmailParser
 from theranos_parser.parsers.document import DocumentParser
+from theranos_parser.parsers.audio import AudioTranscriptParser
 
 
 def test_timestamp_normalization_pst():
@@ -210,6 +211,37 @@ def test_output_json_schema():
     assert isinstance(record["tags"], list)
 
 
+
+def test_audio_transcript_parsing():
+    sample_transcript = """
+    THERANOS INVESTOR UPDATE CALL — OFFICIAL TRIAL EXHIBIT TRANSCRIPT
+    TRIAL EXHIBIT 1348-6
+
+    Audio File Source: Trial Exh. 1348-6.wav
+    Exhibit Identifier: Trial Exhibit 1348-6
+    Primary Speaker(s): Investor Questioner, Elizabeth Holmes
+    Key Topics Covered: Private status & stealth advantages, Military applications (Afghanistan Medevac & Special Ops)
+
+    Verbatim Transcript
+    Questioner: "Hi Elizabeth. I was also curious if there is a military aspect that you are going to pursue."
+    Elizabeth Holmes: "In terms of the military aspect of this, military is a big deal for us... the ability to take a technology like this and put it in flight specifically on a medevac has the potential to change survival rates."
+    United States v. Elizabeth A. Holmes, et al. Page 1
+    """
+    parser = AudioTranscriptParser()
+    assert parser.can_parse(sample_transcript, [])
+    items = parser.parse(sample_transcript, [], {"exhibit": "Trial Exh. 1348-6", "page": 1})
+    assert len(items) == 1
+    item = items[0]
+    assert item.channel == ChannelType.AUDIO
+    assert item.track == TrackType.PUBLIC_REPRESENTATION
+    assert item.provenance.exhibit == "Trial Exh. 1348-6"
+    assert item.audio_file == "Trial Exh. 1348-6.wav"
+    assert "blob.yourdomain.com/audio" in (item.audio_url or "")
+    assert "medevac" in (item.quote or "").lower()
+    assert "jury_requested" in item.tags
+    assert len(item.transcript or "") > 20
+
+
 if __name__ == "__main__":
     test_timestamp_normalization_pst()
     test_timestamp_normalization_pdt()
@@ -220,5 +252,6 @@ if __name__ == "__main__":
     test_email_truncated_header_exclusion()
     test_cellebrite_fallback_text_parsing()
     test_email_parsing()
+    test_audio_transcript_parsing()
     test_output_json_schema()
     print("All tests passed successfully!")
