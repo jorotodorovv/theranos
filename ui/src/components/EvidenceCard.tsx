@@ -57,32 +57,60 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         {card.title}
       </h3>
 
-      {/* Session Preview: Chat Bubbles */}
+      {/* Session Preview: Authentic iOS Chat Bubbles */}
       {card.is_session && card.messages.length > 1 ? (
-        <div className="space-y-2 my-3 p-3 rounded-xl bg-slate-50/60 border border-slate-200/60 text-xs">
+        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium px-1 pb-1 border-b border-slate-100">
+            <span>iMessage Session</span>
+            <span className="mono">PRH_0000076</span>
+          </div>
+
           {card.messages.slice(0, 2).map((msg, idx) => {
             const isSunny = msg.from.includes('Sunny') || msg.from.includes('Balwani');
             return (
               <div
                 key={idx}
-                className={`flex flex-col ${isSunny ? 'items-start max-w-[88%]' : 'items-end max-w-[88%] ml-auto'}`}
+                className={`flex flex-col relative ${
+                  isSunny ? 'items-start max-w-[88%]' : 'items-end max-w-[88%] ml-auto'
+                }`}
               >
-                <span className="text-[10px] mono text-slate-400 mb-0.5">
+                <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">
                   {msg.from.split(' ')[0]} • {msg.display_time.split('•')[1] || msg.display_time}
                 </span>
+
                 <div
-                  className={`p-2.5 text-xs rounded-xl shadow-2xs leading-relaxed ${
-                    isSunny ? 'bubble-sunny text-slate-800' : 'bubble-elizabeth text-slate-900'
+                  className={`relative p-2.5 text-xs leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
+                    isSunny
+                      ? 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
+                      : 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
                   }`}
                 >
                   {msg.text}
+
+                  {/* Mini Apple Tail */}
+                  {isSunny ? (
+                    <svg
+                      className="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]"
+                      viewBox="0 0 14 17"
+                    >
+                      <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="absolute -bottom-[0.5px] -right-[5px] w-[11px] h-[14px] pointer-events-none fill-[#007aff]"
+                      viewBox="0 0 14 17"
+                    >
+                      <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
+                    </svg>
+                  )}
                 </div>
               </div>
             );
           })}
+
           {card.messages.length > 2 && (
-            <div className="text-center pt-1 text-[11px] mono text-slate-400 hover:text-slate-600">
-              +{card.messages.length - 2} more messages in exchange...
+            <div className="text-center pt-1 text-[11px] font-medium text-blue-600 hover:text-blue-800">
+              + View all {card.messages.length} messages in conversation ↗
             </div>
           )}
         </div>

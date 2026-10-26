@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
       background: radial-gradient(circle at 15% 15%, #f1f5f9 0%, #e2e8f0 40%, #f8fafc 100%);
       min-height: 100vh;
       color: #0f172a;
@@ -18,6 +18,10 @@
     }
     .mono {
       font-family: 'JetBrains Mono', monospace;
+    }
+    .ios-font {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .glass-panel {
       background: rgba(255, 255, 255, 0.65);
@@ -51,15 +55,27 @@
     .track-regulatory:hover { border-color: rgba(217, 119, 6, 0.5); }
     .track-private:hover { border-color: rgba(225, 29, 72, 0.5); }
 
+    /* Authentic iOS Message Bubbles */
     .bubble-sunny {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid rgba(226, 232, 240, 0.95);
-      border-bottom-left-radius: 4px;
+      background-color: #e9e9eb;
+      color: #000000;
     }
     .bubble-elizabeth {
-      background: rgba(15, 23, 42, 0.06);
-      border: 1px solid rgba(15, 23, 42, 0.08);
-      border-bottom-right-radius: 4px;
+      background: linear-gradient(180deg, #1d8cf8 0%, #007aff 100%);
+      color: #ffffff;
+    }
+    .bubble-elizabeth-sms {
+      background: linear-gradient(180deg, #30d158 0%, #34c759 100%);
+      color: #ffffff;
+    }
+
+    @keyframes springPop {
+      0% { transform: scale(0.8); opacity: 0; }
+      60% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-spring-pop {
+      animation: springPop 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
     }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -139,8 +155,9 @@
         <button class="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
           3-Column Deck
         </button>
-        <button class="px-3.5 py-1.5 rounded-full glass-card text-slate-600 text-xs font-medium hover:text-slate-900">
-          Holmes ↔ Balwani Chat
+        <button onclick="openChatSession('Nov 28, 2014', 'Trial Exh. 5387D', 29, 6)" class="px-3.5 py-1.5 rounded-full glass-card text-slate-700 text-xs font-medium hover:text-slate-950 flex items-center gap-2 border border-white/80 shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+          <span>Holmes ↔ Balwani Chat (1,582)</span>
         </button>
       </div>
 
@@ -321,41 +338,81 @@
           <span class="text-xs mono text-slate-400">1,527 verified</span>
         </div>
 
-        <div data-actors="Elizabeth Holmes,Sunny Balwani" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openChatSession('Oct 17, 2015', 'Trial Exh. 5387G', 7, 101)">
+        <!-- THREAD CAPSULE 1: Post-WSJ Panic Exchange (101 Messages Chunk) -->
+        <div data-actors="Elizabeth Holmes,Sunny Balwani" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden ios-font" onclick="openChatSession('Oct 17, 2015', 'Trial Exh. 5387G', 7, 101)">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Oct 17, 2015 • All Day</span>
-            <span class="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">101 MESSAGES IN SESSION</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-semibold text-[10px]">101 MESSAGES</span>
           </div>
           <h3 class="font-semibold text-slate-900 text-base mb-2">Holmes & Balwani: Response to WSJ Expose</h3>
           
-          <div class="space-y-2.5 my-3 p-3 rounded-xl bg-slate-50/50 border border-slate-200/50 text-xs">
-            <div class="flex flex-col items-start max-w-[85%]">
-              <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 7:07 PM</span>
-              <div class="bubble-sunny p-2.5 text-slate-800 shadow-sm">
-                The amazing thing to me is this is exactly what we experienced at US Healthcare.
+          <!-- Authentic iOS Mini Bubbles Preview -->
+          <div class="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/85 border border-slate-200/70 text-xs shadow-inner">
+            <div class="flex flex-col items-start max-w-[88%] relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">Sunny Balwani • 7:07 PM</span>
+              <div class="relative bubble-sunny p-2.5 text-xs text-slate-900 leading-relaxed rounded-[16px] rounded-bl-[3px] shadow-xs">
+                The amazing thing to me is this is exactly what we experienced at US Healthcare. We cut the cost... and yet the papers in the beginning ripped us.
+                <svg class="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
               </div>
             </div>
-            <div class="flex flex-col items-end max-w-[85%] ml-auto">
-              <span class="text-[10px] mono text-slate-400 mb-1">Elizabeth Holmes • 10:33 PM</span>
-              <div class="bubble-elizabeth p-2.5 text-slate-900 shadow-sm">
+            <div class="flex flex-col items-end max-w-[88%] ml-auto relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">Elizabeth Holmes • 10:33 PM</span>
+              <div class="relative bubble-elizabeth p-2.5 text-xs text-white leading-relaxed rounded-[16px] rounded-br-[3px] shadow-xs">
                 Awesome. Working on it.
+                <svg class="absolute -bottom-[0.5px] -right-[5px] w-[11px] h-[14px] pointer-events-none fill-[#007aff]" viewBox="0 0 14 17"><path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" /></svg>
+                <div class="absolute -top-2.5 -left-2 z-10 flex items-center justify-center bg-white rounded-full px-1 py-0.2 shadow-sm border border-slate-100"><span class="text-[10px]">❤️</span></div>
               </div>
+              <span class="text-[9px] text-slate-400 pr-1 pt-0.5">Delivered</span>
             </div>
           </div>
 
           <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
             <div class="flex items-center gap-2">
               <div class="flex items-center -space-x-1.5 flex-shrink-0">
-                <img src="/avatars/elizabeth_holmes.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
-                <img src="/avatars/sunny_balwani.png" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1 ring-slate-200" />
+                <img src="/avatars/elizabeth_holmes.jpg" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1.5 ring-white" />
+                <img src="/avatars/sunny_balwani.png" class="w-6 h-6 min-w-[24px] max-w-[24px] min-h-[24px] max-h-[24px] rounded-full object-cover ring-1.5 ring-white" />
               </div>
               <span>Holmes ↔ Balwani Session</span>
             </div>
-            <span class="text-rose-600 font-medium">TX 5387G • View all 101 ↗</span>
+            <span class="text-blue-600 font-medium">TX 5387G • View all 101 ↗</span>
           </div>
         </div>
 
-        <div data-actors="Tyler Shultz,Sunny Balwani,Elizabeth Holmes" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 1675', 1, 'Tyler Shultz', 'Sunny Balwani', 'Consider this my two week notice')">
+        <!-- THREAD CAPSULE 2: Normandy Lab Meltdown (Nov 28, 2014) -->
+        <div data-actors="Elizabeth Holmes,Sunny Balwani" class="evidence-card glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden ios-font" onclick="openChatSession('Nov 28, 2014', 'Trial Exh. 5387D', 29, 6)">
+          <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
+            <span>Nov 28, 2014 • 11:12 PM – 11:34 PM</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-semibold text-[10px]">6 MESSAGES</span>
+          </div>
+          <h3 class="font-semibold text-slate-900 text-base mb-2">Balwani: Normandy Lab Disaster</h3>
+          
+          <div class="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/85 border border-slate-200/70 text-xs shadow-inner">
+            <div class="flex flex-col items-start max-w-[88%] relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">Sunny Balwani • 11:12 PM</span>
+              <div class="relative bubble-sunny p-2.5 text-xs text-slate-900 leading-relaxed rounded-[16px] rounded-bl-[3px] shadow-xs">
+                Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this...
+                <svg class="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
+                <div class="absolute -top-2.5 -right-2 z-10 flex items-center justify-center bg-white rounded-full px-1 py-0.2 shadow-sm border border-slate-100"><span class="text-[10px]">‼️</span></div>
+              </div>
+            </div>
+            <div class="flex flex-col items-end max-w-[88%] ml-auto relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1 font-medium">Elizabeth Holmes • 11:13 PM</span>
+              <div class="relative bubble-elizabeth p-2.5 text-xs text-white leading-relaxed rounded-[16px] rounded-br-[3px] shadow-xs">
+                Meant to be that you're there apparently .. What happened
+                <svg class="absolute -bottom-[0.5px] -right-[5px] w-[11px] h-[14px] pointer-events-none fill-[#007aff]" viewBox="0 0 14 17"><path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" /></svg>
+              </div>
+              <span class="text-[9px] text-slate-400 pr-1 pt-0.5">Delivered</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-3 border-t border-slate-200/50 text-[11px] mono text-slate-400">
+            <span>Holmes ↔ Balwani Session</span>
+            <span class="text-blue-600 font-medium">TX 5387D • p. 29 ↗</span>
+          </div>
+        </div>
+
+        <!-- Single Whistleblower Email -->
+        <div class="glass-card track-private rounded-2xl p-5 cursor-pointer relative overflow-hidden" onclick="openDrawer('Trial Exh. 1675', 1, 'Tyler Shultz', 'Sunny Balwani', 'Consider this my two week notice')">
           <div class="flex items-center justify-between text-xs mono text-slate-400 mb-2">
             <span>Apr 15, 2014 • 03:42 PM</span>
             <span class="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[10px]">WHISTLEBLOWER</span>
@@ -382,24 +439,24 @@
 
   </main>
 
-  <!-- Slide-Over Forensic Drawer with Profile Cards (No Truncation) -->
-  <aside id="inspectorDrawer" class="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/70 p-8 z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto">
+  <!-- Slide-Over Forensic Drawer (Glassmorphic Inspector & iOS Messenger) -->
+  <aside id="inspectorDrawer" class="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/70 p-6 sm:p-8 z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between overflow-y-auto ios-font">
     <div>
       <div class="flex items-center justify-between pb-4 border-b border-slate-200/60 mb-5">
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
-          <h3 id="drawerHeaderTitle" class="font-semibold text-slate-900 text-sm mono">FORENSIC TRANSCRIPT INSPECTOR</h3>
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+          <h3 id="drawerHeaderTitle" class="font-semibold text-slate-900 text-sm mono">FORENSIC EVIDENCE INSPECTOR</h3>
         </div>
-        <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-700 p-1 rounded-full glass-card">
+        <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
       <!-- Exhibit Metadata Card -->
-      <div class="glass-card rounded-2xl p-5 mb-5 space-y-2.5 text-xs mono">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-2 text-xs mono">
         <div class="flex justify-between text-slate-500">
           <span>EXHIBIT ID:</span>
-          <span id="drawerExhibit" class="font-semibold text-slate-900">Trial Exh. 5387D</span>
+          <span id="drawerExhibit" class="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded">Trial Exh. 5387D</span>
         </div>
         <div class="flex justify-between text-slate-500">
           <span>PAGE REFERENCE:</span>
@@ -414,12 +471,14 @@
       </div>
 
       <!-- Transcript Body Area -->
-      <div id="drawerTranscriptContainer" class="glass-card rounded-2xl p-6 mb-6 border border-white/90 space-y-4"></div>
+      <div id="drawerTranscriptContainer" class="rounded-3xl mb-5">
+        <!-- Will be populated dynamically by JS -->
+      </div>
     </div>
 
     <!-- Direct Blob Storage Action Button -->
     <div class="pt-4 border-t border-slate-200/60">
-      <a id="drawerBlobLink" href="#" target="_blank" class="w-full py-3 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm">
+      <a id="drawerBlobLink" href="#" target="_blank" class="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm">
         <span>OPEN RAW EXHIBIT PDF IN BLOB STORAGE</span>
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
       </a>
@@ -577,10 +636,52 @@
         const text = card.innerText.toLowerCase();
         card.style.display = !q || text.includes(q) ? '' : 'none';
       });
+    let currentChannelMode = 'imessage';
+
+    function toggleChannelMode() {
+      currentChannelMode = currentChannelMode === 'imessage' ? 'sms' : 'imessage';
+      const container = document.getElementById('drawerTranscriptContainer');
+      const outgoingBubbles = container.querySelectorAll('.ios-outgoing-bubble');
+      const outgoingTails = container.querySelectorAll('.ios-outgoing-tail');
+      const modeLabels = container.querySelectorAll('.ios-mode-label');
+      const sendButtons = container.querySelectorAll('.ios-send-btn');
+      const input = document.getElementById('iosInputBox');
+
+      outgoingBubbles.forEach(b => {
+        if (currentChannelMode === 'sms') {
+          b.classList.remove('bubble-elizabeth');
+          b.classList.add('bubble-elizabeth-sms');
+        } else {
+          b.classList.remove('bubble-elizabeth-sms');
+          b.classList.add('bubble-elizabeth');
+        }
+      });
+
+      outgoingTails.forEach(t => {
+        t.style.fill = currentChannelMode === 'sms' ? '#34c759' : '#007aff';
+      });
+
+      modeLabels.forEach(l => {
+        l.innerText = currentChannelMode === 'sms' ? 'Text Message • SMS' : 'iMessage';
+      });
+
+      sendButtons.forEach(btn => {
+        if (currentChannelMode === 'sms') {
+          btn.classList.remove('bg-blue-600');
+          btn.classList.add('bg-emerald-600');
+        } else {
+          btn.classList.remove('bg-emerald-600');
+          btn.classList.add('bg-blue-600');
+        }
+      });
+
+      if (input) {
+        input.placeholder = currentChannelMode === 'sms' ? 'Text Message' : 'iMessage';
+      }
     }
 
     function openDrawer(exhibit, page, sender, recipient, quote) {
-      document.getElementById('drawerHeaderTitle').innerText = 'FORENSIC INSPECTOR';
+      document.getElementById('drawerHeaderTitle').innerText = 'FORENSIC EVIDENCE INSPECTOR';
       document.getElementById('drawerExhibit').innerText = exhibit;
       document.getElementById('drawerPage').innerText = 'Page ' + page;
       
@@ -603,13 +704,15 @@
 
       const container = document.getElementById('drawerTranscriptContainer');
       container.innerHTML = `
-        <div class="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200">
-          <span>COURT RECORD</span>
-          <span>EXHIBIT EVIDENCE</span>
-        </div>
-        <p class="text-xs text-slate-800 italic leading-relaxed my-2">"${quote}"</p>
-        <div class="text-[11px] text-slate-500">
-          Direct forensic record admitted in <em>U.S. v. Elizabeth A. Holmes</em>.
+        <div class="glass-card rounded-2xl p-6 border border-white/90 space-y-4">
+          <div class="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200">
+            <span>COURT RECORD</span>
+            <span>EXHIBIT EVIDENCE</span>
+          </div>
+          <p class="text-xs text-slate-800 italic leading-relaxed my-2">"${quote}"</p>
+          <div class="text-[11px] text-slate-500 pt-3 border-t border-slate-200">
+            Direct forensic record admitted in <em>U.S. v. Elizabeth A. Holmes</em>.
+          </div>
         </div>
       `;
 
@@ -639,28 +742,149 @@
 
       const container = document.getElementById('drawerTranscriptContainer');
       container.innerHTML = `
-        <div class="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200 mb-2">
-          <span>SESSION: ${date}</span>
-          <span>BATES: PRH_0000076</span>
-        </div>
-        <div class="space-y-3">
-          <div class="flex flex-col items-start max-w-[90%]">
-            <span class="text-[10px] mono text-slate-400 mb-1">Sunny Balwani • 11:12:42 PM</span>
-            <div class="bubble-sunny p-3 text-xs text-slate-800 shadow-sm">
-              Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this.
+        <!-- Authentic iOS iPhone Shell -->
+        <div class="bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xl flex flex-col">
+          {/* iOS Status Bar */}
+          <div class="bg-white pt-2.5 px-5 pb-1 flex items-center justify-between text-[11px] font-semibold text-slate-900 border-b border-slate-100 select-none">
+            <span>9:41</span>
+            <div class="w-16 h-4 bg-black rounded-full"></div>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-bold">5G</span>
+              <div class="w-4 h-2 border border-slate-900 rounded-2xs p-0.5"><div class="h-full w-full bg-slate-900"></div></div>
             </div>
           </div>
-          <div class="flex flex-col items-end max-w-[90%] ml-auto">
-            <span class="text-[10px] mono text-slate-400 mb-1">Elizabeth Holmes • 11:13:51 PM</span>
-            <div class="bubble-elizabeth p-3 text-xs text-slate-900 shadow-sm">
-              Meant to be that you're there apparently .. What happened
+
+          <!-- iOS Messages Nav Bar -->
+          <div class="bg-white/95 px-4 py-2 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 text-white font-semibold text-xs flex items-center justify-center">
+                SB
+              </div>
+              <div>
+                <div class="text-xs font-semibold text-slate-900 flex items-center gap-1">
+                  <span>Sunny Balwani</span>
+                  <span class="text-slate-400 text-[10px]">›</span>
+                </div>
+                <div class="ios-mode-label text-[10px] text-slate-400 font-medium">iMessage</div>
+              </div>
             </div>
+
+            <!-- Mode Switcher Pill -->
+            <button onclick="toggleChannelMode()" class="px-2.5 py-1 rounded-full text-[10px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors">
+              Toggle iMessage / SMS
+            </button>
+          </div>
+
+          <!-- Forensic Extraction Badge -->
+          <div class="bg-slate-50 px-4 py-1 text-[10px] mono text-slate-500 flex justify-between border-b border-slate-100">
+            <span>SESSION: ${date}</span>
+            <span>BATES: PRH_0000076</span>
+          </div>
+
+          <!-- Message Stream -->
+          <div id="iosChatStream" class="p-4 space-y-3 bg-white max-h-[460px] overflow-y-auto">
+            <div class="text-center my-2 text-[10px] font-medium text-slate-400">${date}</div>
+
+            <!-- Bubble 1: Sunny -->
+            <div class="flex flex-col items-start max-w-[88%] relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">Sunny Balwani • 11:12:42 PM</span>
+              <div class="relative bubble-sunny p-3 text-[13.5px] leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
+                Normandy lab is a fucking disaster zone. Glad I came here. Will work on fixing this.
+                <svg class="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
+                <div class="absolute -top-2.5 -right-2 z-10 flex items-center justify-center bg-white rounded-full px-1.5 py-0.5 shadow-sm border border-slate-100"><span class="text-xs">‼️</span></div>
+              </div>
+            </div>
+
+            <!-- Bubble 2: Elizabeth -->
+            <div class="flex flex-col items-end max-w-[88%] ml-auto relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">Elizabeth Holmes • 11:13:51 PM</span>
+              <div class="relative ios-outgoing-bubble bubble-elizabeth p-3 text-[13.5px] text-white leading-relaxed rounded-[18px] rounded-br-[4px] shadow-xs">
+                Meant to be that you're there apparently .. What happened
+                <svg class="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none ios-outgoing-tail fill-[#007aff]" viewBox="0 0 14 17"><path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" /></svg>
+              </div>
+              <span class="text-[10px] text-slate-400 pr-1 pt-0.5">Delivered</span>
+            </div>
+
+            <!-- Bubble 3: Sunny -->
+            <div class="flex flex-col items-start max-w-[88%] relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">Sunny Balwani • 11:14:10 PM</span>
+              <div class="relative bubble-sunny p-3 text-[13.5px] leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
+                Between Tina and Max we have a mess.
+                <svg class="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
+              </div>
+            </div>
+
+            <!-- Bubble 4: Elizabeth -->
+            <div class="flex flex-col items-end max-w-[88%] ml-auto relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">Elizabeth Holmes • 11:33:23 PM</span>
+              <div class="relative ios-outgoing-bubble bubble-elizabeth p-3 text-[13.5px] text-white leading-relaxed rounded-[18px] rounded-br-[4px] shadow-xs">
+                I could not agree more.
+                <svg class="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none ios-outgoing-tail fill-[#007aff]" viewBox="0 0 14 17"><path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" /></svg>
+                <div class="absolute -top-2.5 -left-2 z-10 flex items-center justify-center bg-white rounded-full px-1.5 py-0.5 shadow-sm border border-slate-100"><span class="text-xs">❤️</span></div>
+              </div>
+              <span class="text-[10px] text-slate-400 pr-1 pt-0.5">Delivered</span>
+            </div>
+
+            <!-- Bubble 5: Sunny -->
+            <div class="flex flex-col items-start max-w-[88%] relative">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">Sunny Balwani • 11:34:24 PM</span>
+              <div class="relative bubble-sunny p-3 text-[13.5px] leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
+                We built software to remove human error and human judgment. All day I saw these people use their judgments to work around our processes.
+                <svg class="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
+              </div>
+            </div>
+          </div>
+          <!-- iOS Composer -->
+          <div class="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
+            <button class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-bold">+</button>
+            <input id="iosInputBox" type="text" placeholder="iMessage" class="flex-1 bg-white border border-slate-200 rounded-full px-3.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" onkeydown="if(event.key==='Enter') sendMockMessage()">
+            <button onclick="sendMockMessage()" class="ios-send-btn w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">↑</button>
           </div>
         </div>
       `;
 
       document.getElementById('drawerBlobLink').href = 'https://blob.yourdomain.com/exhibits/' + encodeURIComponent(exhibit) + '.pdf#page=' + page;
       document.getElementById('inspectorDrawer').classList.remove('translate-x-full');
+    }
+
+    function sendMockMessage() {
+      const input = document.getElementById('iosInputBox');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const stream = document.getElementById('iosChatStream');
+      const isSms = currentChannelMode === 'sms';
+      const bubbleClass = isSms ? 'bubble-elizabeth-sms' : 'bubble-elizabeth';
+      const tailFill = isSms ? '#34c759' : '#007aff';
+
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'flex flex-col items-end max-w-[88%] ml-auto relative animate-spring-pop';
+      msgDiv.innerHTML = `
+        <span class="text-[10px] text-slate-400 mb-0.5 px-1">Elizabeth Holmes • Just now</span>
+        <div class="relative ios-outgoing-bubble ${bubbleClass} p-3 text-[13.5px] text-white leading-relaxed rounded-[18px] rounded-br-[4px] shadow-xs">
+          ${text}
+          <svg class="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none ios-outgoing-tail" style="fill: ${tailFill}" viewBox="0 0 14 17"><path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" /></svg>
+        </div>
+        <span class="text-[10px] text-slate-400 pr-1 pt-0.5">Delivered</span>
+      `;
+      stream.appendChild(msgDiv);
+      input.value = '';
+      stream.scrollTop = stream.scrollHeight;
+
+      // Simulated Sunny reply
+      setTimeout(() => {
+        const replyDiv = document.createElement('div');
+        replyDiv.className = 'flex flex-col items-start max-w-[88%] relative animate-spring-pop';
+        replyDiv.innerHTML = `
+          <span class="text-[10px] text-slate-400 mb-0.5 px-1">Sunny Balwani • Just now</span>
+          <div class="relative bubble-sunny p-3 text-[13.5px] text-slate-900 leading-relaxed rounded-[18px] rounded-bl-[4px] shadow-xs">
+            Working on fixing this now. Between Tina and Max we have a mess.
+            <svg class="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]" viewBox="0 0 14 17"><path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" /></svg>
+          </div>
+        `;
+        stream.appendChild(replyDiv);
+        stream.scrollTop = stream.scrollHeight;
+      }, 1200);
     }
 
     function closeDrawer() {
