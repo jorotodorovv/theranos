@@ -10,11 +10,8 @@ import { getActorProfile } from './components/ActorAvatar';
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
-  const [selectedTrack, setSelectedTrack] = useState<
-    'all' | 'private_reality' | 'public_representation' | 'regulatory'
-  >('all');
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<{
@@ -33,14 +30,15 @@ export default function App() {
     loading,
     error,
     yearDensity,
+    monthDensity,
     actorProfiles,
     totalRecords,
     visibleCards,
   } = useTimelineDeck({
     searchQuery,
-    selectedYear,
+    selectedDateRange,
     selectedActors,
-    selectedTrack,
+    selectedTrack: 'all',
   });
 
   const handleToggleActor = (actor: string) => {
@@ -80,8 +78,6 @@ export default function App() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
-        selectedTrack={selectedTrack}
-        setSelectedTrack={setSelectedTrack}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -139,18 +135,16 @@ export default function App() {
 
             {/* Timeline Scrubber */}
             <TimelineScrubber
-              selectedYear={selectedYear}
-              setSelectedYear={setSelectedYear}
+              selectedDateRange={selectedDateRange}
+              setSelectedDateRange={setSelectedDateRange}
+              monthDensity={monthDensity}
               yearDensity={yearDensity}
-              selectedTrack={selectedTrack}
-              setSelectedTrack={setSelectedTrack}
             />
 
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck
               cards={cards}
               onSelectCard={handleSelectCard}
-              selectedTrack={selectedTrack}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
             />

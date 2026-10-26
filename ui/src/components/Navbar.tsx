@@ -9,8 +9,8 @@ interface NavbarProps {
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
-  selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  setSelectedTrack: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
+  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
   totalRecords: number;
   visibleCards: number;
@@ -22,7 +22,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedActors,
   onToggleActor,
   onClearActors,
-  selectedTrack,
   setSelectedTrack,
   actorProfiles,
   totalRecords,
@@ -39,7 +38,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setSearchQuery('');
               onClearActors();
-              setSelectedTrack('all');
+              setSelectedTrack?.('all');
             }}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
@@ -50,7 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </div>
 
-        {/* Search & Account Switcher Bar */}
+        {/* Search & Filter Bar */}
         <div className="flex items-center gap-3 flex-1 max-w-2xl w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
