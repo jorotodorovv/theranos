@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -51,7 +52,7 @@ class EvidencePipeline:
         else:
             self.parsers = parsers
         self.enable_ocr = enable_ocr
-        self.cache_dir = cache_dir or Path("/home/j0r0/.t3/projects/theranos/.ocr_cache")
+        self.cache_dir = cache_dir or Path(os.getenv("OCR_CACHE_DIR", ".ocr_cache"))
         if self.enable_ocr:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
 

@@ -40,7 +40,7 @@ interface ForensicInspectorDrawerProps {
 export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
-  blobBaseUrl = 'https://blob.yourdomain.com/exhibits/',
+  blobBaseUrl = (import.meta.env.VITE_BLOB_BASE_URL as string) || 'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/',
 }) => {
   if (!data) return null;
 
@@ -50,9 +50,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     data.exhibit.includes('1348') ||
     data.exhibit.includes('1349');
 
-  const blobPdfUrl = `${blobBaseUrl}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
+  const rawBase = data.blobBaseUrl || blobBaseUrl;
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const blobPdfUrl = `${normalizedBase}${encodeURIComponent(data.exhibit)}.pdf#page=${data.page}`;
   const blobAudioUrl =
-    data.audio_url || `${blobBaseUrl}audio/${encodeURIComponent(data.audio_file || '')}`;
+    data.audio_url || `${normalizedBase}audio/${encodeURIComponent(data.audio_file || '')}`;
 
   const isCellebriteChat =
     !isAudioExhibit &&
