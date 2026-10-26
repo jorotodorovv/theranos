@@ -11,5 +11,7 @@ build/
 !ui/tsconfig.json
 !ui/public/*.json
 ui/public/exhibits
+ui/public/attachments
+staged_exhibits/
 *.local
 node_modules/
