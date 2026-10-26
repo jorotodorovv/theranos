@@ -12,9 +12,6 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActor, setSelectedActor] = useState<string | null>(null);
-  const [selectedTrack, setSelectedTrack] = useState<
-    'all' | 'private_reality' | 'public_representation' | 'regulatory'
-  >('all');
   const [viewMode, setViewMode] = useState<'deck' | 'messenger'>('deck');
 
   // Slide-over drawer state
@@ -34,10 +31,7 @@ export default function App() {
     cards,
     loading,
     error,
-    yearDensity,
     monthDensity,
-    totalMonthDensity,
-    trackMonthDensity,
     actorsList,
     totalRecords,
     visibleCards,
@@ -45,7 +39,7 @@ export default function App() {
     searchQuery,
     selectedDateRange,
     selectedActor,
-    selectedTrack,
+    selectedTrack: 'all',
   });
 
   const handleSelectCard = (card: TimelineCard) => {
@@ -94,8 +88,6 @@ export default function App() {
         setViewMode={setViewMode}
         selectedActor={selectedActor}
         setSelectedActor={setSelectedActor}
-        selectedTrack={selectedTrack}
-        setSelectedTrack={setSelectedTrack}
         actorsList={actorsList}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -121,19 +113,13 @@ export default function App() {
               selectedDateRange={selectedDateRange}
               setSelectedDateRange={setSelectedDateRange}
               monthDensity={monthDensity}
-              totalMonthDensity={totalMonthDensity}
-              trackMonthDensity={trackMonthDensity}
-              yearDensity={yearDensity}
-              selectedTrack={selectedTrack}
-              setSelectedTrack={setSelectedTrack}
             />
 
-            {/* Main Content: Deck or Messenger */}
+            {/* Main Content: 3-Column Deck or Messenger */}
             {viewMode === 'deck' ? (
               <EvidenceDeck
                 cards={cards}
                 onSelectCard={handleSelectCard}
-                selectedTrack={selectedTrack}
               />
             ) : (
               <MessengerView

@@ -8,8 +8,8 @@ interface NavbarProps {
   setViewMode: (v: 'deck' | 'messenger') => void;
   selectedActor: string | null;
   setSelectedActor: (a: string | null) => void;
-  selectedTrack: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  setSelectedTrack: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
+  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
+  setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorsList: string[];
   totalRecords: number;
   visibleCards: number;
@@ -22,8 +22,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   setViewMode,
   selectedActor,
   setSelectedActor,
-  selectedTrack,
-  setSelectedTrack,
   actorsList,
   totalRecords,
   visibleCards,
@@ -34,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         
         {/* Brand & Identity */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer" onClick={() => { setSearchQuery(''); setSelectedActor(null); setSelectedTrack('all'); }}>
+          <div className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer" onClick={() => { setSearchQuery(''); setSelectedActor(null); }}>
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
             <span className="font-semibold">theranos</span>
           </div>
@@ -102,15 +100,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              <span>Messenger Feed</span>
+              <span>Holmes ↔ Balwani Chat</span>
             </button>
           </div>
 
-          <div className="hidden xl:flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3 py-1.5 rounded-full border border-white/80">
-            <span className="font-semibold text-slate-800">{visibleCards}</span>
-            <span>cards</span>
-            <span className="text-slate-300">/</span>
-            <span>{totalRecords} records</span>
+          <div className="hidden sm:flex items-center gap-2 text-xs glass-card px-3 py-1.5 rounded-full border border-white/80">
+            <span className="mono text-slate-500 font-medium">
+              {visibleCards} of {totalRecords} records
+            </span>
           </div>
         </div>
 
