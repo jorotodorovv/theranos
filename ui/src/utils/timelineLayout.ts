@@ -1,4 +1,5 @@
 import type { TimelineCard } from '../types';
+import { getEraForYear, type EraInfo } from './eras';
 
 export interface ParsedCardDateTime {
   year: number;
@@ -97,11 +98,18 @@ export function estimateCardHeight(card: TimelineCard): number {
   return 155;
 }
 
+export interface EraMarkerLayout {
+  year: number;
+  era: EraInfo;
+  y: number;
+}
+
 export interface TimelineLayoutResult {
   sortedCards: TimelineCard[];
   positions: Record<string, number>;
   parsedById: Record<string, ParsedCardDateTime>;
   totalHeight: number;
+  eraMarkers: EraMarkerLayout[];
 }
 
 export const SAME_COLUMN_GAP = 16; // Matches Tailwind space-y-4 (1rem)
@@ -115,6 +123,16 @@ export function calculateTimelineLayout(
   cards: TimelineCard[],
   cardHeights: Record<string, number>
 ): TimelineLayoutResult {
+  if (cards.length === 0) {
+    return {
+      sortedCards: [],
+      positions: {},
+      parsedById: {},
+      totalHeight: 0,
+      eraMarkers: [],
+    };
+  }
+
   const parsedById: Record<string, ParsedCardDateTime> = {};
   for (const card of cards) {
     parsedById[card.id] = parseCardDateTime(card);
@@ -130,6 +148,9 @@ export function calculateTimelineLayout(
     if (utcCmp !== 0) return utcCmp;
     return a.id.localeCompare(b.id);
   });
+
+  const eraMarkers: EraMarkerLayout[] = [];
+  const seenYears = new Set<number>();
 
   const positions: Record<string, number> = {};
   const colBottom: Record<TimelineCard['track'], number> = {
@@ -154,7 +175,19 @@ export function calculateTimelineLayout(
     let y = 0;
 
     if (i === 0 || !prevParsed) {
-      y = 0;
+      // First card: place the initial era marker at the very top
+      seenYears.add(parsed.year);
+      eraMarkers.push({
+        year: parsed.year,
+        era: getEraForYear(parsed.year),
+        y: 0,
+      });
+
+      const initialCardTop = 48;
+      y = initialCardTop;
+      colBottom.public_representation = initialCardTop;
+      colBottom.regulatory = initialCardTop;
+      colBottom.private_reality = initialCardTop;
     } else if (parsed.dateKey === prevParsed.dateKey) {
       // Same calendar day, month, and year
       if (card.track === prevTrack) {
@@ -166,14 +199,24 @@ export function calculateTimelineLayout(
             ? 0
             : Math.round(20 + Math.min(1, deltaMinutes / 720) * 68);
         const minFromPrevDate =
-          maxBottomBeforeCurrentDate > 0 ? maxBottomBeforeCurrentDate + currentDateGap : 0;
+          maxBottomBeforeCurrentDate > 0 ? maxBottomBeforeCurrentDate + currentDateGap : 48;
         y = Math.max(colBottom[card.track], minFromPrevDate, prevY + timeOffset);
       }
     } else {
       // New date, month, or year: advance below all cards from earlier dates
       maxBottomBeforeCurrentDate = overallMaxBottom;
+
       if (parsed.year !== prevParsed.year) {
-        currentDateGap = 32;
+        const eraY = maxBottomBeforeCurrentDate + 20;
+        if (!seenYears.has(parsed.year)) {
+          seenYears.add(parsed.year);
+          eraMarkers.push({
+            year: parsed.year,
+            era: getEraForYear(parsed.year),
+            y: eraY,
+          });
+        }
+        currentDateGap = 64; // Spacing for era marker banner
       } else if (parsed.month !== prevParsed.month) {
         currentDateGap = 24;
       } else {
@@ -196,6 +239,7 @@ export function calculateTimelineLayout(
     sortedCards,
     positions,
     parsedById,
-    totalHeight: overallMaxBottom,
+    totalHeight: overallMaxBottom + 20,
+    eraMarkers,
   };
 }

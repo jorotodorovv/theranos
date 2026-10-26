@@ -5,12 +5,14 @@ import {
   calculateTimelineLayout,
   type ParsedCardDateTime,
   type TimelineLayoutResult,
+  type EraMarkerLayout,
   parseCardDateTime,
   estimateCardHeight,
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
+import { getEraForYear, type EraInfo } from '../utils/eras';
 
-export type { ParsedCardDateTime, TimelineLayoutResult };
+export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
 
 interface EvidenceDeckProps {
@@ -95,7 +97,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     }
   }, []);
 
-  const { sortedCards, positions, totalHeight } = useMemo(
+  const { sortedCards, positions, totalHeight, eraMarkers, parsedById } = useMemo(
     () => calculateTimelineLayout(cards, cardHeights),
     [cards, cardHeights]
   );
@@ -113,13 +115,49 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
+  // Determine current active era from the visible/sorted exhibits
+  const currentEra: EraInfo | null = useMemo(() => {
+    if (sortedCards.length === 0) return null;
+    const firstParsed = parsedById[sortedCards[0].id];
+    if (!firstParsed) return null;
+    return getEraForYear(firstParsed.year);
+  }, [sortedCards, parsedById]);
+
   return (
     <div>
+      {/* Dynamic Active Era Pinpoint Bar with Visible Obvious Dot */}
+      {currentEra && (
+        <div className="mb-5 px-4 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Visible Obvious Dot */}
+            <span className="relative flex h-3.5 w-3.5 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
+              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.9)] ring-2 ring-amber-200" />
+            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold mono text-slate-800 tracking-wide">
+                TIMELINE ERA:
+              </span>
+              <span className="text-xs font-bold text-slate-900">
+                {currentEra.name}
+              </span>
+              <span className="text-slate-300 text-xs hidden sm:inline">•</span>
+              <span className="text-xs font-semibold text-amber-700 truncate">
+                {currentEra.milestone}
+              </span>
+            </div>
+          </div>
+          <span className="text-[11px] mono text-slate-500 shrink-0">
+            {sortedCards.length} {sortedCards.length === 1 ? 'exhibit' : 'exhibits'} chronologically aligned
+          </span>
+        </div>
+      )}
+
       {/* 3-Column Track Headers (Always shown) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)]"></span>
+            <span className="w-3.5 h-3.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)] ring-2 ring-teal-200"></span>
             <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
               Public Representation
             </h2>
@@ -131,7 +169,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)]"></span>
+            <span className="w-3.5 h-3.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)] ring-2 ring-amber-200"></span>
             <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
               Regulatory & Audits
             </h2>
@@ -143,7 +181,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)]"></span>
+            <span className="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)] ring-2 ring-rose-200"></span>
             <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
               Private Reality
             </h2>
@@ -159,13 +197,53 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         className="hidden lg:grid lg:grid-cols-3 gap-6 items-start relative"
         style={{ minHeight: totalHeight > 0 ? `${totalHeight}px` : undefined }}
       >
+        {/* Full-width Era Milestone Dividers Spanning Across Columns */}
+        {eraMarkers.map((marker) => (
+          <div
+            key={`era-divider-${marker.year}`}
+            style={{
+              position: 'absolute',
+              top: `${marker.y}px`,
+              left: 0,
+              right: 0,
+              zIndex: 20,
+            }}
+            className="flex items-center justify-center pointer-events-none py-1"
+          >
+            {/* Horizontal Lineage Spine Guide Line */}
+            <div className="absolute left-0 right-0 h-[1.5px] bg-gradient-to-r from-teal-300/60 via-amber-400/80 to-rose-300/60" />
+
+            {/* Era Milestone Badge with VISIBLE OBVIOUS DOT */}
+            <div className="relative pointer-events-auto flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-lg border border-slate-700/80 backdrop-blur-md transition-all hover:scale-105">
+              {/* Visible Obvious Dot */}
+              <span className="relative flex h-3.5 w-3.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
+                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.95)] ring-2 ring-white/50" />
+              </span>
+              <span className="text-[11px] font-bold tracking-wider mono text-white uppercase">
+                {marker.era.name}
+              </span>
+              <span className="text-slate-500 text-xs">•</span>
+              <span className="text-xs font-semibold text-amber-300">
+                {marker.era.milestone}
+              </span>
+            </div>
+          </div>
+        ))}
+
         {/* Column 1: Public Representation */}
         <div
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
+          {/* Vertical Lineage Line */}
+          <div
+            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-teal-400/60 via-teal-300/40 to-teal-400/60 pointer-events-none rounded-full"
+            style={{ zIndex: 1 }}
+          />
+
           {publicCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
               No public exhibits in current view.
             </div>
           ) : (
@@ -180,11 +258,23 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
-                    left: 0,
+                    left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200"
+                  className="transition-[top] duration-200 group/lineage"
                 >
+                  {/* Lineage Node on the Vertical Line */}
+                  <div
+                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    style={{ zIndex: 2 }}
+                  >
+                    {/* Lineage Dot centered on the vertical line at 14px */}
+                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
+                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
+                      <div className="w-[14px] h-[2px] bg-teal-400/80" />
+                    </div>
+                  </div>
+
                   <EvidenceCard
                     card={card}
                     onSelect={onSelectCard}
@@ -202,8 +292,14 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
+          {/* Vertical Lineage Line */}
+          <div
+            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-amber-400/60 via-amber-300/40 to-amber-400/60 pointer-events-none rounded-full"
+            style={{ zIndex: 1 }}
+          />
+
           {regulatoryCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
               No regulatory exhibits in current view.
             </div>
           ) : (
@@ -218,11 +314,22 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
-                    left: 0,
+                    left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200"
+                  className="transition-[top] duration-200 group/lineage"
                 >
+                  {/* Lineage Node on the Vertical Line */}
+                  <div
+                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    style={{ zIndex: 2 }}
+                  >
+                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
+                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
+                      <div className="w-[14px] h-[2px] bg-amber-400/80" />
+                    </div>
+                  </div>
+
                   <EvidenceCard
                     card={card}
                     onSelect={onSelectCard}
@@ -240,8 +347,14 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           className="relative w-full"
           style={{ height: totalHeight > 0 ? `${totalHeight}px` : undefined }}
         >
+          {/* Vertical Lineage Line */}
+          <div
+            className="absolute left-[13px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-rose-400/60 via-rose-300/40 to-rose-400/60 pointer-events-none rounded-full"
+            style={{ zIndex: 1 }}
+          />
+
           {privateCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8">
               No private reality exhibits in current view.
             </div>
           ) : (
@@ -256,11 +369,22 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   style={{
                     position: 'absolute',
                     top: `${y}px`,
-                    left: 0,
+                    left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200"
+                  className="transition-[top] duration-200 group/lineage"
                 >
+                  {/* Lineage Node on the Vertical Line */}
+                  <div
+                    className="absolute -left-[32px] top-5 flex items-center pointer-events-none"
+                    style={{ zIndex: 2 }}
+                  >
+                    <div className="relative flex items-center justify-center w-[28px] h-[14px]">
+                      <div className="w-3.5 h-3.5 rounded-full ring-4 ring-white shadow-sm bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)] transition-all duration-200 group-hover/lineage:scale-125" />
+                      <div className="w-[14px] h-[2px] bg-rose-400/80" />
+                    </div>
+                  </div>
+
                   <EvidenceCard
                     card={card}
                     onSelect={onSelectCard}
@@ -275,22 +399,67 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       </div>
 
       {/* Mobile / Tablet Stacked Chronological Feed */}
-      <div className="lg:hidden space-y-4">
+      <div className="lg:hidden relative pl-8 space-y-4">
+        {/* Mobile Vertical Lineage Spine */}
+        <div
+          className="absolute left-3 top-0 bottom-0 w-[2px] bg-slate-300 pointer-events-none rounded-full"
+          style={{ zIndex: 1 }}
+        />
+
         {sortedCards.length === 0 ? (
           <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
             No exhibits match the current filter.
           </div>
         ) : (
-          sortedCards.map((card) => (
-            <div key={card.id} className="relative">
-              <EvidenceCard
-                card={card}
-                onSelect={onSelectCard}
-                selectedActors={selectedActors}
-                onToggleActor={onToggleActor}
-              />
-            </div>
-          ))
+          sortedCards.map((card, idx) => {
+            const parsed = parsedById[card.id];
+            const prevCard = idx > 0 ? sortedCards[idx - 1] : null;
+            const prevParsed = prevCard ? parsedById[prevCard.id] : null;
+            const isNewYear = !prevParsed || (parsed && parsed.year !== prevParsed.year);
+            const era = parsed ? getEraForYear(parsed.year) : null;
+
+            const isPublic = card.track === 'public_representation';
+            const isRegulatory = card.track === 'regulatory';
+
+            return (
+              <React.Fragment key={card.id}>
+                {isNewYear && era && (
+                  <div className="py-2 -ml-8 flex items-center justify-center">
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-xs">
+                      <span className="relative flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
+                      </span>
+                      <span>{era.name}: {era.milestone}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="relative group/mlineage">
+                  {/* Mobile Lineage Dot */}
+                  <div className="absolute -left-[27px] top-5 flex items-center pointer-events-none">
+                    <div
+                      className={`w-3 h-3 rounded-full ring-3 ring-white shadow-xs ${
+                        isPublic
+                          ? 'bg-teal-500'
+                          : isRegulatory
+                          ? 'bg-amber-500'
+                          : 'bg-rose-500'
+                      }`}
+                    />
+                    <div className="w-[8px] h-[1.5px] bg-slate-300" />
+                  </div>
+
+                  <EvidenceCard
+                    card={card}
+                    onSelect={onSelectCard}
+                    selectedActors={selectedActors}
+                    onToggleActor={onToggleActor}
+                  />
+                </div>
+              </React.Fragment>
+            );
+          })
         )}
       </div>
     </div>
