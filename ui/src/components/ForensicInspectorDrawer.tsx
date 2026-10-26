@@ -124,7 +124,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     filename: data.filename,
   });
 
-  const attachmentBlobUrl = data.attachment?.url
+  const attachmentBlobUrl = data.attachment?.filename
+    ? resolveBlobUrl(`attachments/${data.attachment.filename}`, base)
+    : data.attachment?.url
     ? resolveBlobUrl(data.attachment.url, base)
     : '';
   const imageBlobUrl = data.image ? resolveBlobUrl(data.image, base) : '';

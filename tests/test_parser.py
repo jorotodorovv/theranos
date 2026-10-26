@@ -269,12 +269,12 @@ def test_document_photo_and_headline_parsing():
     # Photo exhibits 5388 and 5389
     edison_items = doc_parser.parse("US-REPORTS-0035936", [], {"exhibit": "Trial Exh. 5388", "page": 1})
     assert len(edison_items) == 1
-    assert edison_items[0].image == "/assets/exhibits/exhibit_5388_edison.png"
+    assert edison_items[0].image == "assets/exhibits/exhibit_5388_edison.png"
     assert edison_items[0].provenance.bates == "US-REPORTS-0035936"
 
     advia_items = doc_parser.parse("US-REPORTS-0035935", [], {"exhibit": "Trial Exh. 5389", "page": 1})
     assert len(advia_items) == 1
-    assert advia_items[0].image == "/assets/exhibits/exhibit_5389_siemens_advia.png"
+    assert advia_items[0].image == "assets/exhibits/exhibit_5389_siemens_advia.png"
     assert advia_items[0].provenance.bates == "US-REPORTS-0035935"
 
     # AudioTranscriptParser must NOT fabricate items on non-audio exhibits
@@ -298,6 +298,8 @@ def test_spreadsheet_parsing():
         assert "$337,677,717.72" in items[1].quote
         assert items[0].attachment is not None
         assert items[0].attachment.type == "xlsx"
+        assert items[0].attachment.url == "attachments/Trial Exh. 5172 Theranos Cash Balance.xlsx"
+        assert items[0].attachment.filename == "Trial Exh. 5172 Theranos Cash Balance.xlsx"
 
 
 def test_output_json_schema():

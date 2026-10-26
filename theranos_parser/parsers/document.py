@@ -80,7 +80,7 @@ class DocumentParser(BaseParser):
             "title": "Forensic Photo: Theranos Edison 3.0 Prototype",
             "quote": "Physical courtroom exhibit photograph showing the Theranos TSPU ('Edison' 3.0) desktop cartridge reader inside the Palo Alto laboratory (Bates US-REPORTS-0035936).",
             "bates": "US-REPORTS-0035936",
-            "image": "/assets/exhibits/exhibit_5388_edison.png",
+            "image": "assets/exhibits/exhibit_5388_edison.png",
             "tags": ["document", "edison", "fda"],
         },
         "5389": {
@@ -91,7 +91,7 @@ class DocumentParser(BaseParser):
             "title": "Forensic Photo: Siemens ADVIA 1800 Commercial Analyzer",
             "quote": "Physical courtroom exhibit photograph showing the third-party Siemens ADVIA 1800 Chemistry System used in Theranos's hidden 'Normandy' clinical laboratory to run patient blood samples (Bates US-REPORTS-0035935).",
             "bates": "US-REPORTS-0035935",
-            "image": "/assets/exhibits/exhibit_5389_siemens_advia.png",
+            "image": "assets/exhibits/exhibit_5389_siemens_advia.png",
             "tags": ["document", "siemens", "advia", "normandy", "validation"],
         },
     }
@@ -217,9 +217,9 @@ class DocumentParser(BaseParser):
                 quote = "Fair Market Value of Common Stock of Theranos, Inc. as of March 25, 2015: $19.27 per share (IRC 409A Valuation Report)."
             attachment = EvidenceAttachment(
                 filename="Trial Exh. 5206 Email Attachment.xlsm",
-                url="/attachments/trial_exh_5206_attachment.xlsm",
+                url="attachments/Trial Exh. 5206 Email Attachment.xlsm",
                 type="xlsm",
-                size="545 KB",
+                size="3.4 MB",
             )
 
         title = self._find_headline(text, is_aranca, is_validation) or generate_title(

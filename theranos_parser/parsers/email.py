@@ -487,16 +487,16 @@ class EmailParser(BaseParser):
         if "0143" in exhibit and page == 1:
             attachment = EvidenceAttachment(
                 filename="Trial Exh. 0143 Attachment.xls",
-                url="/attachments/trial_exh_0143_attachment.xls",
+                url="attachments/Trial Exh. 0143 Attachment.xls",
                 type="xls",
-                size="55 KB",
+                size="629 KB",
             )
         elif "5206" in exhibit and page == 1 and "aranca" in norm_from.lower():
             attachment = EvidenceAttachment(
                 filename="Trial Exh. 5206 Email Attachment.xlsm",
-                url="/attachments/trial_exh_5206_attachment.xlsm",
+                url="attachments/Trial Exh. 5206 Email Attachment.xlsm",
                 type="xlsm",
-                size="545 KB",
+                size="3.4 MB",
             )
 
         return TrialEvidenceItem(

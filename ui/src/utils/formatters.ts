@@ -72,7 +72,7 @@ export function cleanEvidenceTitle(
   t = t.replace(/\bFoliow\b/gi, 'Follow');
   t = t.replace(/\btomrorow\b/gi, 'tomorrow');
   t = t.replace(/\bTherancs\b/gi, 'Theranos');
-  t = t.replace(/10\/1[&¢]\/15/g, '10/16/15');
+  t = t.replace(/10\/1[&\u00a2]\/15/g, '10/16/15');
   t = t.replace(/^sunif dhawan$/i, 'Sunil Dhawan');
   t = t.replace(/^sunil dhawan$/i, 'Sunil Dhawan');
   t = t.replace(/\s+&\s*$/, '');
@@ -94,7 +94,7 @@ export function cleanEvidenceQuote(
   }
 
   // Convert Skype XML emoticon markup e.g. <ss type="smile">:)</ss> or <55 type="smile">:}</ss>
-  q = q.replace(/<(?:ss|55)\s+types?="smile">[^<]*<\/?[fs]s>/gi, '🙂');
+  q = q.replace(/<(?:ss|55)\s+types?="smile">[^<]*<\/?[fs]s>/gi, '\ud83d\ude42');
 
   // Convert XML duration tag in server log email (<duration>l:25:52.227343</duration>)
   q = q.replace(/<duration>l:/gi, ' <duration>1:');
@@ -216,7 +216,7 @@ export function filterDisplayTags(tags: string[] | undefined): string[] {
 function unwrapTranscriptParagraphs(rawBlock: string): string[] {
   const cleaned = rawBlock
     .trim()
-    .replace(/^["“]+|["”]+$/g, '')
+    .replace(/^["\u201c]+|["\u201d]+$/g, '')
     .replace(/\bexec\s+ution\b/gi, 'execution')
     .replace(/\bdecisionm\b/gi, 'decision-making')
     .replace(/\bout-ofpocket\b/gi, 'out-of-pocket')
@@ -250,14 +250,14 @@ function unwrapTranscriptParagraphs(rawBlock: string): string[] {
           /^(And so|And as|In addition|Uh the retail|But as we|And because|And there are)/i.test(currLine));
 
       if (isParagraphTransition) {
-        paragraphs.push(currentPara.replace(/^["“]+|["”]+$/g, '').trim());
+        paragraphs.push(currentPara.replace(/^["\u201c]+|["\u201d]+$/g, '').trim());
         currentPara = currLine;
       } else {
         currentPara += ' ' + currLine;
       }
     }
     if (currentPara) {
-      paragraphs.push(currentPara.replace(/^["“]+|["”]+$/g, '').trim());
+      paragraphs.push(currentPara.replace(/^["\u201c]+|["\u201d]+$/g, '').trim());
     }
   }
 
@@ -344,13 +344,18 @@ export function resolveBlobUrls(options: {
   const { exhibit, page, baseUrl, audioFile, audioUrl } = options;
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
 
-  const blobPdfUrl = `${normalizedBase}${encodeURIComponent(exhibit)}.pdf#page=${page || 1}`;
+  // In R2 blob storage, Trial Exh. 1349-1 PDF and WAV are stored with a space before -1 ("Trial Exh. 1349 -1")
+  const pdfExhibitName =
+    exhibit === 'Trial Exh. 1349-1' ? 'Trial Exh. 1349 -1' : exhibit;
+  const blobPdfUrl = `${normalizedBase}${encodeURIComponent(pdfExhibitName)}.pdf#page=${page || 1}`;
 
   // Ignore placeholder 'blob.yourdomain.com' URLs from parser output so configured R2 baseUrl is used
   const hasRealAudioUrl =
     Boolean(audioUrl) && !audioUrl!.includes('blob.yourdomain.com');
 
-  const resolvedAudioFile = audioFile || `${exhibit}.wav`;
+  const resolvedAudioFile =
+    audioFile ||
+    (exhibit === 'Trial Exh. 1349-1' ? 'Trial Exh. 1349 -1.wav' : `${exhibit}.wav`);
   const blobAudioUrl = hasRealAudioUrl
     ? audioUrl!
     : `${normalizedBase}audio/${encodeURIComponent(resolvedAudioFile)}`;

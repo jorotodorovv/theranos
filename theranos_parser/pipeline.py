@@ -262,9 +262,9 @@ class EvidencePipeline:
                     tags=["document", "valuation", "investors"],
                     attachment=EvidenceAttachment(
                         filename="Trial Exh. 5172 Theranos Cash Balance.xlsx",
-                        url="/attachments/trial_exh_5172_cash_balance.xlsx",
+                        url="attachments/Trial Exh. 5172 Theranos Cash Balance.xlsx",
                         type="xlsx",
-                        size="26 KB",
+                        size="326 KB",
                     ),
                 ),
                 TrialEvidenceItem(
@@ -290,9 +290,9 @@ class EvidencePipeline:
                     tags=["document", "valuation", "investors"],
                     attachment=EvidenceAttachment(
                         filename="Trial Exh. 5172 Theranos Cash Balance.xlsx",
-                        url="/attachments/trial_exh_5172_cash_balance.xlsx",
+                        url="attachments/Trial Exh. 5172 Theranos Cash Balance.xlsx",
                         type="xlsx",
-                        size="26 KB",
+                        size="326 KB",
                     ),
                 ),
             ]
