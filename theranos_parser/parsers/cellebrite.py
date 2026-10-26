@@ -1,4 +1,4 @@
-"""Parser for Cellebrite forensic text message tables (iMessage / SMS)."""
+"""Parser for Cellebrite forensic text message tables (iMessage / SMS / Skype)."""
 
 from __future__ import annotations
 
@@ -27,26 +27,54 @@ class CellebriteParser(BaseParser):
     """
     Parses Cellebrite forensic report tables and text dumps.
     Handles columns: Date/Time, Type, Direction/Sender, Recipient, Message/Text.
+    Handles Skype forensic table logs (e.g. Holmes MacBook Pro chat logs).
+    Handles iPhone iMessage forensic table logs (e.g. Holmes iPhone iMessage logs).
     """
 
     # Regex patterns for fallback text parsing
     TIMESTAMP_PATTERN = re.compile(
-        r"(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?:\(UTC[-+]?\d+\))?)",
+        r"(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV)?(?:\(UTC[-+]?\d+\))?)",
         re.IGNORECASE,
     )
 
     LINE_MSG_PATTERN = re.compile(
-        r"^(?:\[?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?:\(UTC[-+]?\d+\))?)\]?)\s*"
+        r"^(?:\[?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV)?(?:\(UTC[-+]?\d+\))?)\]?)\s*"
         r"(?:[-–]\s*)?"
         r"(?:([A-Za-z0-9\s._'-]+?):\s*)?"
         r"(.+)$",
         re.IGNORECASE,
     )
 
+    # Forensic Skype chat pattern
+    SKYPE_ACTOR_PATTERN = r"(?:[|\[\s])*(eah2003|sunnybalwani|€ah2003|€2h2003|sunnybaiwani|sunnybalwan[|])"
+    SKYPE_PATTERN = re.compile(
+        r"(?:Holmes_MacBookPro_skype[_\s\d]*)\s*(?:\[)?(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)(?:\])?\s+(.+?)\s+"
+        + SKYPE_ACTOR_PATTERN + r"\s+" + SKYPE_ACTOR_PATTERN,
+        re.IGNORECASE,
+    )
+
+    # Forensic iPhone iMessage table pattern
+    IPHONE_ACTOR_PATTERN = r"(?:[|\[\s])*(Elizabeth Holmes|Sunny Balwani|Sunny Balwan|sunny Balwani|Blizabeth Holmes|Eiizabeth Holmes|Elizabeth Halmes|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
+    IPHONE_IMESSAGE_PATTERN = re.compile(
+        r"(?:Ho[il]mes_i?Phone_i?Message[_\s\.\-:]*)\s*(?:\[|\(|\|)?\s*(?:iMessage|1Message)?\s*(?:\[|\(|\|)?\s*"
+        r"(\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|PV))\s*\|?\s*"
+        r"(.+?)\s+"
+        + IPHONE_ACTOR_PATTERN + r"\s+" + IPHONE_ACTOR_PATTERN + r"$",
+        re.IGNORECASE,
+    )
+
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
         """Check for Cellebrite table headers or forensic text characteristics."""
         lower_text = text.lower()
-        if "cellebrite" in lower_text or "imessage" in lower_text or "sms" in lower_text:
+        if (
+            "cellebrite" in lower_text
+            or "imessage" in lower_text
+            or "sms" in lower_text
+            or "skype" in lower_text
+            or "macbookpro" in lower_text
+            or "iphone_imessage" in lower_text
+            or "eah2003" in lower_text
+        ):
             return True
 
         # Check table headers if tables exist
@@ -60,7 +88,13 @@ class CellebriteParser(BaseParser):
 
         # Check if text lines contain multiple timestamped messages
         matches = self.TIMESTAMP_PATTERN.findall(text)
-        if len(matches) >= 2 and ("sent" in lower_text or "read" in lower_text or "balwani" in lower_text or "holmes" in lower_text):
+        if len(matches) >= 2 and (
+            "sent" in lower_text
+            or "read" in lower_text
+            or "balwani" in lower_text
+            or "holmes" in lower_text
+            or "eah2003" in lower_text
+        ):
             return True
 
         return False
@@ -78,10 +112,98 @@ class CellebriteParser(BaseParser):
         if table_items:
             items.extend(table_items)
 
-        # 2. If table extraction returned nothing or few items, fallback to regex text parsing
+        # 2. Check for forensic iPhone iMessage format
+        if not items and "iphone_imessage" in text.lower():
+            iphone_items = self._parse_iphone_text(text, provenance_info)
+            if iphone_items:
+                items.extend(iphone_items)
+
+        # 3. Check for forensic Skype format
+        if not items and ("skype" in text.lower() or "eah2003" in text.lower() or "macbookpro" in text.lower()):
+            skype_items = self._parse_skype_text(text, provenance_info)
+            if skype_items:
+                items.extend(skype_items)
+
+        # 4. Fallback to standard regex line parsing
         if not items and text:
             text_items = self._parse_from_text(text, provenance_info)
             items.extend(text_items)
+
+        return items
+
+    def _parse_iphone_text(
+        self,
+        text: str,
+        provenance_info: Dict[str, Any],
+    ) -> List[TrialEvidenceItem]:
+        items: List[TrialEvidenceItem] = []
+        exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
+        page = provenance_info.get("page", 1)
+
+        for line in text.splitlines():
+            line_str = line.strip()
+            if not line_str:
+                continue
+
+            match = self.IPHONE_IMESSAGE_PATTERN.search(line_str)
+            if match:
+                raw_time = match.group(1).replace("PV", "PM").strip()
+                raw_msg = match.group(2).strip()
+                sender = match.group(3).strip()
+                recipient = match.group(4).strip()
+
+                if is_conversational_noise(raw_msg):
+                    continue
+
+                item = self._build_item(
+                    raw_time=raw_time,
+                    text=raw_msg,
+                    sender=sender,
+                    recipient=recipient,
+                    msg_type="iMessage",
+                    exhibit=exhibit,
+                    page=page,
+                )
+                if item:
+                    items.append(item)
+
+        return items
+
+    def _parse_skype_text(
+        self,
+        text: str,
+        provenance_info: Dict[str, Any],
+    ) -> List[TrialEvidenceItem]:
+        items: List[TrialEvidenceItem] = []
+        exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
+        page = provenance_info.get("page", 1)
+
+        for line in text.splitlines():
+            line_str = line.strip()
+            if not line_str:
+                continue
+
+            match = self.SKYPE_PATTERN.search(line_str)
+            if match:
+                raw_time = match.group(1).strip()
+                raw_msg = match.group(2).strip()
+                sender = match.group(3).strip()
+                recipient = match.group(4).strip()
+
+                if is_conversational_noise(raw_msg):
+                    continue
+
+                item = self._build_item(
+                    raw_time=raw_time,
+                    text=raw_msg,
+                    sender=sender,
+                    recipient=recipient,
+                    msg_type="Skype",
+                    exhibit=exhibit,
+                    page=page,
+                )
+                if item:
+                    items.append(item)
 
         return items
 

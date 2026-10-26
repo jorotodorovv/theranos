@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
+import tempfile
+import urllib.parse
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 import pdfplumber
@@ -26,9 +30,10 @@ class EvidencePipeline:
     """
     Coordinates extraction across PDF files and text inputs,
     delegates to registered parsers, and normalizes into a sorted chronological JSON array.
+    Supports automatic OCR fallback using Tesseract for scanned exhibit PDFs.
     """
 
-    def __init__(self, parsers: Optional[List[BaseParser]] = None):
+    def __init__(self, parsers: Optional[List[BaseParser]] = None, enable_ocr: bool = True):
         if parsers is None:
             self.parsers: List[BaseParser] = [
                 CellebriteParser(),
@@ -37,6 +42,7 @@ class EvidencePipeline:
             ]
         else:
             self.parsers = parsers
+        self.enable_ocr = enable_ocr
 
     def parse_pdf(
         self,
@@ -44,7 +50,12 @@ class EvidencePipeline:
         fallback_exhibit: Optional[str] = None,
     ) -> List[TrialEvidenceItem]:
         """Ingests a PDF file, extracting pages, tables, and text."""
-        path = Path(pdf_path)
+        # Unquote URL-encoded paths if passed
+        resolved_str = urllib.parse.unquote(str(pdf_path))
+        if resolved_str.startswith("file://"):
+            resolved_str = resolved_str[7:]
+
+        path = Path(resolved_str)
         if not path.exists():
             raise FileNotFoundError(f"PDF not found: {path}")
 
@@ -55,6 +66,17 @@ class EvidencePipeline:
             for page_idx, page in enumerate(pdf.pages, start=1):
                 page_text = page.extract_text() or ""
                 page_tables = page.extract_tables() or []
+
+                # If text is virtually empty or only contains bates stamp footer, try OCR fallback
+                is_scanned = (
+                    len(page_text.strip()) < 40
+                    or bool(re.fullmatch(r"[\s\.\n\r]*Trial\s+Exh\.\s*[\w\d\s]+", page_text.strip(), re.I))
+                )
+
+                if is_scanned and self.enable_ocr:
+                    ocr_text = self._ocr_page(page)
+                    if ocr_text:
+                        page_text = ocr_text
 
                 # Try to detect exhibit stamp on page if not found in filename
                 page_exhibit = self._infer_exhibit_from_text(page_text) or exhibit_name
@@ -69,6 +91,24 @@ class EvidencePipeline:
                 items.extend(page_items)
 
         return items
+
+    def _ocr_page(self, page) -> str:
+        """Runs Tesseract OCR on a pdfplumber page image."""
+        if not shutil.which("tesseract"):
+            return ""
+        try:
+            img = page.to_image(resolution=200)
+            with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
+                img.save(tmp.name)
+                res = subprocess.run(
+                    ["tesseract", tmp.name, "stdout", "-l", "eng"],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                return res.stdout or ""
+        except Exception:
+            return ""
 
     def parse_raw_text(
         self,
@@ -113,7 +153,6 @@ class EvidencePipeline:
         unique_items: List[TrialEvidenceItem] = []
 
         for item in items:
-            # Deduplicate by key attributes: timestamp, sender, quote or title
             key = (item.timestamp_utc, item.actors.from_actor, item.title, item.quote)
             if key not in seen:
                 seen.add(key)
@@ -136,7 +175,6 @@ class EvidencePipeline:
         if match:
             num = match.group(1) or match.group(2) or match.group(3)
             return f"Trial Exh. {num}"
-        # Fallback to base filename without extension
         return f"Trial Exh. {Path(filename).stem}"
 
     def _infer_exhibit_from_text(self, text: str) -> Optional[str]:

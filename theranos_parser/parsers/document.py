@@ -28,14 +28,30 @@ class DocumentParser(BaseParser):
     trial contracts/agreements, and news publications (e.g., WSJ articles).
     """
 
+    # Primary publication dates
     DATE_PATTERNS = [
-        re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b", re.IGNORECASE),
+        re.compile(
+            r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t)?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s*(\d{1,2}),?\s*(\d{4}(?:\s+\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?(?:\s*[A-Z]{2,3})?)?)",
+            re.IGNORECASE,
+        ),
         re.compile(r"\b(\d{1,2}/\d{1,2}/\d{4})\b"),
-        re.compile(r"\b(Date:\s*([^\n\r]+))", re.IGNORECASE),
+        re.compile(r"\bDate:\s*([^\n\r]+)", re.IGNORECASE),
     ]
 
-    WSJ_PATTERN = re.compile(r"(wall\s+street\s+journal|wsj\.com|carreyrou)", re.IGNORECASE)
-    REGULATORY_AGENCY_PATTERN = re.compile(r"(food\s+and\s+drug\s+administration|fda|centers\s+for\s+medicare|cms|clia|department\s+of\s+health)", re.IGNORECASE)
+    BYLINE_PATTERN = re.compile(
+        r"^By\s+([A-Za-z\s\.\-]+?)(?:\s*\n|$)", re.IGNORECASE | re.MULTILINE
+    )
+
+    HEADLINE_PATTERNS = [
+        re.compile(r"THE\s+WEEKEND\s+INTERVIEW\s*\n+([^\n]+)", re.IGNORECASE),
+        re.compile(r"(?:^|\n)([A-Z][a-zA-Z\s,:'\"\-–—]{10,80})\s*\n+A\s+Stanford\s+dropout", re.IGNORECASE),
+    ]
+
+    WSJ_PATTERN = re.compile(r"(wall\s+street\s+journal|wsj\.com|carreyrou|joseph\s+rago)", re.IGNORECASE)
+    REGULATORY_AGENCY_PATTERN = re.compile(
+        r"(food\s+and\s+drug\s+administration|fda|centers\s+for\s+medicare|cms|clia|department\s+of\s+health)",
+        re.IGNORECASE,
+    )
 
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
         """Determines if the document is an article, regulatory audit, or formal notice."""
@@ -44,7 +60,9 @@ class DocumentParser(BaseParser):
         lower = text.lower()
         if self.WSJ_PATTERN.search(lower):
             return True
-        if self.REGULATORY_AGENCY_PATTERN.search(lower) and ("inspection" in lower or "notice" in lower or "deficiency" in lower):
+        if self.REGULATORY_AGENCY_PATTERN.search(lower) and (
+            "inspection" in lower or "notice" in lower or "deficiency" in lower
+        ):
             return True
         if "agreement" in lower or "contract" in lower or "amendment" in lower:
             return True
@@ -63,7 +81,7 @@ class DocumentParser(BaseParser):
         exhibit = provenance_info.get("exhibit", "Trial Exh. Unknown")
         page = provenance_info.get("page", 1)
 
-        # Detect date
+        # Detect publication / document date (ignoring browser print footers)
         raw_date = self._find_date(text)
         if not raw_date:
             return items
@@ -79,7 +97,12 @@ class DocumentParser(BaseParser):
 
         if is_news:
             channel = ChannelType.NEWS
-            author = "John Carreyrou / The Wall Street Journal"
+            author_match = self.BYLINE_PATTERN.search(text)
+            if author_match:
+                byline_author = author_match.group(1).strip()
+                author = f"{byline_author} / The Wall Street Journal"
+            else:
+                author = "The Wall Street Journal"
             recipient = "Public"
         elif is_regulatory:
             channel = ChannelType.DOCUMENT
@@ -94,7 +117,10 @@ class DocumentParser(BaseParser):
         norm_to = normalize_recipient_list(recipient)
         track = classify_track(text, channel)
         quote = extract_key_quote(text)
-        title = generate_title(norm_from, norm_to, text, channel)
+
+        # Find headline if available
+        title = self._find_headline(text) or generate_title(norm_from, norm_to, text, channel)
+
         tags = extract_tags(text)
         if channel.value not in tags:
             tags.append(channel.value)
@@ -113,12 +139,29 @@ class DocumentParser(BaseParser):
         items.append(item)
         return items
 
+    def _find_headline(self, text: str) -> Optional[str]:
+        for pat in self.HEADLINE_PATTERNS:
+            m = pat.search(text)
+            if m:
+                headline = m.group(1).strip()
+                words = headline.split()
+                if 3 <= len(words) <= 10:
+                    return " ".join(words[:6])
+        return None
+
     def _find_date(self, text: str) -> Optional[str]:
+        # Filter out web browser print footers e.g. "5/8/2018, 9:24 AM"
+        cleaned = re.sub(
+            r"\d{1,2}/\d{1,2}/\d{4},?\s*\d{1,2}:\d{2}\s*(?:AM|PM)", "", text, flags=re.I
+        )
         for pat in self.DATE_PATTERNS:
-            match = pat.search(text)
+            match = pat.search(cleaned)
             if match:
-                # If matched group 2 (e.g. from Date:\s*...) use it, else group 0
-                return match.group(2) if match.lastindex and match.lastindex >= 2 else match.group(0)
+                if match.lastindex and match.lastindex >= 3:
+                    m, d, y = match.group(1), match.group(2), match.group(3)
+                    y_clean = re.sub(r"^(\d{4})(\d{1,2}:\d{2})", r"\1 \2", y)
+                    return f"{m} {d}, {y_clean}"
+                return match.group(0)
         return None
 
     def _detect_agency(self, text: str) -> str:

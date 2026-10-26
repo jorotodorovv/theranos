@@ -26,18 +26,39 @@ from theranos_parser.classifier import (
 class EmailParser(BaseParser):
     """
     Parses unstructured email threads and executive memos from PDFs or extracted text.
-    Extracts Date, From, To, Cc, Subject, and Body.
+    Extracts Date, From, To, Cc, Subject, and Body across multi-turn thread segments.
     """
 
-    # Email header patterns (allowing optional leading indentation)
-    FROM_PATTERN = re.compile(r"^\s*From:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+    # Email header patterns (allowing optional OCR prefixes/bullets/indentation)
+    FROM_PATTERN = re.compile(
+        r"^(?:[^\w\s]*|\w?\s+)?From:\s*(.+)$", re.IGNORECASE | re.MULTILINE
+    )
     SENT_PATTERN = re.compile(
-        r"^\s*(?:Sent|Date):\s*([A-Za-z]+,?\s+[A-Za-z]+\s+\d{1,2},?\s+\d{4}.*|\d{1,2}/\d{1,2}/\d{2,4}.*)$",
+        r"^(?:[^\w\s]*|\w?\s+)?(?:Sent|Date):\s*([A-Za-z]+,?\s+[A-Za-z]+\s+\d{1,2},?\s+\d{4}.*|\d{1,2}/\d{1,2}/\d{2,4}.*)$",
         re.IGNORECASE | re.MULTILINE,
     )
-    TO_PATTERN = re.compile(r"^\s*To:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
-    CC_PATTERN = re.compile(r"^\s*Cc:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
-    SUBJECT_PATTERN = re.compile(r"^\s*Subject:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+    TO_PATTERN = re.compile(
+        r"^(?:[^\w\s]*|\w?\s+)?To:\s*(.+)$", re.IGNORECASE | re.MULTILINE
+    )
+    CC_PATTERN = re.compile(
+        r"^(?:[^\w\s]*|\w?\s+)?Cc:\s*(.+)$", re.IGNORECASE | re.MULTILINE
+    )
+    SUBJECT_PATTERN = re.compile(
+        r"^(?:[^\w\s]*|\w?\s+)?Subject:\s*(.+)$", re.IGNORECASE | re.MULTILINE
+    )
+
+    # Thread divider pattern (handling OCR en-dashes, em-dashes, zeros, hyphens)
+    DIVIDER_PATTERN = re.compile(
+        r"[-—–_0-]{2,}\s*Original Message\s*[-—–_0-]{2,}", re.IGNORECASE
+    )
+
+    # Footer / disclaimer patterns to strip
+    FOOTER_PATTERNS = [
+        re.compile(r'["\']?Email Firewall["\']? made the following annotations.*', re.IGNORECASE | re.DOTALL),
+        re.compile(r'CONFIDENTIAL\s+[A-Z0-9_]+.*', re.IGNORECASE | re.DOTALL),
+        re.compile(r'Trial Exh\.\s*[\w\d\s]+', re.IGNORECASE),
+        re.compile(r'This message contains confidential information.*', re.IGNORECASE | re.DOTALL),
+    ]
 
     def can_parse(self, text: str, tables: List[List[List[str | None]]]) -> bool:
         """Determines if the text contains email headers."""
@@ -73,30 +94,32 @@ class EmailParser(BaseParser):
 
     def _split_thread_segments(self, text: str) -> List[str]:
         """Splits an email chain into individual messages."""
-        lines = text.splitlines()
-        segments: List[List[str]] = []
-        current: List[str] = []
+        # Split first by explicit divider comments
+        raw_chunks = self.DIVIDER_PATTERN.split(text)
+        segments: List[str] = []
 
-        for line in lines:
-            trimmed = line.strip()
-            if re.match(r"^-{3,}\s*Original Message\s*-{3,}$", trimmed, re.IGNORECASE):
-                if current:
-                    segments.append(current)
-                    current = []
-            elif re.match(r"^From:\s*", trimmed, re.IGNORECASE) and current:
-                # Potential start of earlier chained message
-                current_has_from = any(l.strip().lower().startswith("from:") for l in current)
-                if current_has_from:
-                    segments.append(current)
-                    current = []
+        for chunk in raw_chunks:
+            # Further check if chunk contains nested From: headers
+            lines = chunk.splitlines()
+            current: List[str] = []
+            for line in lines:
+                trimmed = line.strip()
+                if self.FROM_PATTERN.match(trimmed) and current:
+                    # If current segment already has a From:, start a new segment
+                    if any(self.FROM_PATTERN.match(l.strip()) for l in current):
+                        segments.append("\n".join(current))
+                        current = []
                 current.append(line)
-            else:
-                current.append(line)
+            if current:
+                segments.append("\n".join(current))
 
-        if current:
-            segments.append(current)
+        return [seg for seg in segments if any(l.strip() for l in seg.splitlines())]
 
-        return ["\n".join(seg) for seg in segments if any(l.strip() for l in seg)]
+    def _clean_actor_str(self, raw: str) -> str:
+        """Strip mailto annotations and raw email brackets."""
+        cleaned = re.sub(r"\[mailto:[^\]]+\]", "", raw, flags=re.IGNORECASE)
+        cleaned = re.sub(r"<[^>]+>", "", cleaned)
+        return cleaned.strip()
 
     def _parse_single_email(
         self,
@@ -122,13 +145,23 @@ class EmailParser(BaseParser):
         if not body or is_conversational_noise(body):
             return None
 
+        # Clean body footers
+        for foot_pat in self.FOOTER_PATTERNS:
+            body = foot_pat.sub("", body).strip()
+
+        if not body or is_conversational_noise(body):
+            return None
+
         try:
             timestamp_utc, display_time, _ = parse_and_normalize_timestamp(raw_sent)
         except Exception:
             return None
 
-        norm_from = normalize_actor_name(raw_from)
-        norm_to = normalize_recipient_list(raw_to)
+        clean_from = self._clean_actor_str(raw_from)
+        clean_to = self._clean_actor_str(raw_to)
+
+        norm_from = normalize_actor_name(clean_from)
+        norm_to = normalize_recipient_list(clean_to)
         channel = ChannelType.EMAIL
         track = classify_track(f"{raw_subj}\n{body}", channel)
         quote = extract_key_quote(body)
@@ -159,7 +192,7 @@ class EmailParser(BaseParser):
         for line in lines:
             sline = line.strip().lower()
             if in_header:
-                if any(sline.startswith(k) for k in header_keys) or not sline:
+                if any(k in sline for k in header_keys) or not sline:
                     continue
                 else:
                     in_header = False

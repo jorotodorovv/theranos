@@ -5,11 +5,31 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Dict
 from dateutil import parser as date_parser
 
 PACIFIC_TZ = ZoneInfo("America/Los_Angeles")
+EASTERN_TZ = ZoneInfo("America/New_York")
+CENTRAL_TZ = ZoneInfo("America/Chicago")
+MOUNTAIN_TZ = ZoneInfo("America/Denver")
 UTC_TZ = timezone.utc
+
+TZINFOS: Dict[str, ZoneInfo] = {
+    "PT": PACIFIC_TZ,
+    "PST": PACIFIC_TZ,
+    "PDT": PACIFIC_TZ,
+    "ET": EASTERN_TZ,
+    "EST": EASTERN_TZ,
+    "EDT": EASTERN_TZ,
+    "CT": CENTRAL_TZ,
+    "CST": CENTRAL_TZ,
+    "CDT": CENTRAL_TZ,
+    "MT": MOUNTAIN_TZ,
+    "MST": MOUNTAIN_TZ,
+    "MDT": MOUNTAIN_TZ,
+    "UTC": UTC_TZ,
+    "GMT": UTC_TZ,
+}
 
 
 def parse_and_normalize_timestamp(
@@ -32,10 +52,10 @@ def parse_and_normalize_timestamp(
         offset_hours = int(offset_match.group(1))
         tz = timezone(timedelta(hours=offset_hours))
         cleaned_no_tz = re.sub(r"\(UTC[+-]?\d+\)", "", cleaned, flags=re.IGNORECASE).strip()
-        parsed_dt = date_parser.parse(cleaned_no_tz, fuzzy=True).replace(tzinfo=tz)
+        parsed_dt = date_parser.parse(cleaned_no_tz, fuzzy=True, tzinfos=TZINFOS).replace(tzinfo=tz)
     else:
         try:
-            parsed_dt = date_parser.parse(cleaned, fuzzy=True)
+            parsed_dt = date_parser.parse(cleaned, fuzzy=True, tzinfos=TZINFOS)
         except Exception as e:
             raise ValueError(f"Unable to parse timestamp '{raw_time_str}': {e}") from e
 

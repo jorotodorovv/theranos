@@ -6,18 +6,30 @@ import re
 from typing import List, Optional, Tuple
 from theranos_parser.models import ChannelType, TrackType
 
-# Known key figures in the Theranos trials
+# Known key figures in the Theranos trials and OCR variations
 ACTOR_CANONICAL_MAP = {
     "elizabeth holmes": "Elizabeth Holmes",
     "elizabeth": "Elizabeth Holmes",
     "eh": "Elizabeth Holmes",
     "eholmes": "Elizabeth Holmes",
+    "eah2003": "Elizabeth Holmes",
+    "€ah2003": "Elizabeth Holmes",
+    "€2h2003": "Elizabeth Holmes",
+    "blizabeth holmes": "Elizabeth Holmes",
+    "bizabeth holmes": "Elizabeth Holmes",
+    "eiizabeth holmes": "Elizabeth Holmes",
+    "elizabeth halmes": "Elizabeth Holmes",
     "eholmes@theranos.com": "Elizabeth Holmes",
     "ramesh balwani": "Sunny Balwani",
     "ramesh \"sunny\" balwani": "Sunny Balwani",
     "sunny balwani": "Sunny Balwani",
     "sunny": "Sunny Balwani",
     "sb": "Sunny Balwani",
+    "sunnybalwani": "Sunny Balwani",
+    "sunnybaiwani": "Sunny Balwani",
+    "sunnybalwan|": "Sunny Balwani",
+    "sunny balwan": "Sunny Balwani",
+    "isunnybalwani": "Sunny Balwani",
     "sbalwani@theranos.com": "Sunny Balwani",
     "erika cheung": "Erika Cheung",
     "tyler shultz": "Tyler Shultz",
@@ -30,6 +42,8 @@ ACTOR_CANONICAL_MAP = {
     "channing robertson": "Channing Robertson",
     "david boies": "David Boies",
     "john carreyrou": "John Carreyrou",
+    "joseph rago": "Joseph Rago",
+    "steve burd": "Steve Burd",
     "christian holmes": "Christian Holmes",
     "james mattis": "General James Mattis",
     "george shultz": "George Shultz",
@@ -39,21 +53,21 @@ ACTOR_CANONICAL_MAP = {
 DAMNING_PHRASE_PATTERNS = [
     re.compile(r"([^.?!;]*\b(dilut(ed?|ion)|siemens|normandy|advia|fake|faking|pray|prayer|bullshit|hide|hiding|destroy|deleted?|whistleblower|inaccurat(e|y)|fail(ed|ing)?\s+qc|void(ed)?\s+results?)\b[^.?!;]*)", re.IGNORECASE),
     re.compile(r"([^.?!;]*\b(fda|cms|clia|inspection|audit|deficienc(y|ies)|form\s+483|warning\s+letter|subpoena)\b[^.?!;]*)", re.IGNORECASE),
-    re.compile(r"([^.?!;]*\b(not\s+ready|don't\s+have|never\s+tested|cannot\s+do|impossible|fabricat(ed?|ion))\b[^.?!;]*)", re.IGNORECASE),
+    re.compile(r"([^.?!;]*\b(not\s+ready|don't\s+have|never\s+tested|cannot\s+do|impossible|fabricat(ed?|ion)|fingerstick|missed\s+deadlines?|daunting|obstacles?|surprises?)\b[^.?!;]*)", re.IGNORECASE),
 ]
 
-REGULATORY_KEYWORDS = {
+REGULATORY_KEYWORDS = [
     "cms", "fda", "clia", "audit", "inspection", "inspector", "deficiency",
-    "deficiencies", "form 483", "warning letter", "cap", "proficiency",
+    "deficiencies", "form 483", "warning letter", "proficiency",
     "sanctions", "compliance", "regulatory", "validation report",
-}
+]
 
-PUBLIC_KEYWORDS = {
+PUBLIC_KEYWORDS = [
     "wsj", "wall street journal", "press", "carreyrou", "article",
     "fortune", "walgreens launch", "safeway", "announcement",
     "interview", "tedmed", "investor", "valuation", "shares", "pitch",
     "board meeting", "presentation", "public",
-}
+]
 
 TAG_KEYWORDS = {
     "walgreens": "walgreens",
@@ -76,6 +90,9 @@ TAG_KEYWORDS = {
     "whistleblower": "whistleblower",
     "accuracy": "accuracy-issues",
     "proficiency": "proficiency-testing",
+    "fingerstick": "fingerstick-claims",
+    "skype": "skype",
+    "relationship": "personal-relationship",
 }
 
 
@@ -93,8 +110,11 @@ def normalize_actor_name(raw_name: str) -> str:
             return ACTOR_CANONICAL_MAP[email]
         cleaned = re.sub(r"<[^>]+>", "", cleaned).strip()
 
-    # Strip quotes and extraneous punctuation
-    cleaned = re.sub(r'["\'<>]', '', cleaned).strip()
+    # Strip mailto annotations
+    cleaned = re.sub(r"\[mailto:[^\]]+\]", "", cleaned, flags=re.IGNORECASE)
+
+    # Strip quotes, brackets, and extraneous OCR noise
+    cleaned = re.sub(r'["\'<>|]', '', cleaned).strip()
     lower = cleaned.lower()
     return ACTOR_CANONICAL_MAP.get(lower, cleaned)
 
@@ -118,15 +138,23 @@ def classify_track(text: str, channel: ChannelType) -> TrackType:
     """Classify into regulatory, public_representation, or private_reality."""
     lower = text.lower()
 
-    # Regulatory signals take highest precedence
-    if any(k in lower for k in REGULATORY_KEYWORDS):
-        return TrackType.REGULATORY
-
-    # Public statements, press, or news
-    if channel == ChannelType.NEWS or any(k in lower for k in PUBLIC_KEYWORDS):
+    if channel == ChannelType.NEWS:
+        # News articles are public representation by definition unless strictly reproducing a regulatory notice
+        if "warning letter" in lower or "form 483" in lower:
+            return TrackType.REGULATORY
         return TrackType.PUBLIC_REPRESENTATION
 
-    # Internal communications (iMessage, internal email threads) default to private reality
+    # Regulatory signals with word boundary checks
+    for k in REGULATORY_KEYWORDS:
+        if re.search(r"\b" + re.escape(k) + r"\b", lower):
+            return TrackType.REGULATORY
+
+    # Public statements, press, or public outreach
+    for k in PUBLIC_KEYWORDS:
+        if re.search(r"\b" + re.escape(k) + r"\b", lower):
+            return TrackType.PUBLIC_REPRESENTATION
+
+    # Internal communications (iMessage, Skype, internal email threads) default to private reality
     return TrackType.PRIVATE_REALITY
 
 
@@ -140,15 +168,16 @@ def extract_key_quote(text: str) -> Optional[str]:
         match = pat.search(text)
         if match:
             candidate = match.group(1).strip()
-            # Clean up leading/trailing quotes and punctuation
-            candidate = re.sub(r'^["\'\s\(\[]+|["\'\s\)\]]+$', '', candidate).strip()
+            # Clean up leading/trailing quotes, pipes, underscores
+            candidate = re.sub(r'^[\s"\'_|\(\[]+|[\s"\'_|\)\]]+$', '', candidate).strip()
             if len(candidate) > 10 and len(candidate.split()) >= 3:
                 return candidate
 
     # If short and punchy overall message (e.g. 5 to 25 words)
     words = text.split()
     if 4 <= len(words) <= 30:
-        return text.strip()
+        cleaned = re.sub(r'^[\s"\'_|\(\[]+|[\s"\'_|\)\]]+$', '', text).strip()
+        return cleaned
 
     return None
 
@@ -174,6 +203,8 @@ def generate_title(
             return " ".join(words[:5])
 
     lower = text.lower()
+    if "fingerstick" in lower:
+        return f"{sender_first} Questions Public Fingerstick Claims"
     if "dilut" in lower:
         return f"{sender_first} Details Sample Dilution Protocol"
     if "siemens" in lower:
@@ -209,6 +240,6 @@ def extract_tags(text: str) -> List[str]:
     lower = text.lower()
     tags = []
     for kw, tag in TAG_KEYWORDS.items():
-        if kw in lower and tag not in tags:
+        if re.search(r"\b" + re.escape(kw) + r"\b", lower) and tag not in tags:
             tags.append(tag)
     return tags

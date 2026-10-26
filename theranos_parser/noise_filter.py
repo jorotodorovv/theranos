@@ -8,6 +8,7 @@ from typing import Set
 # Normalized lower-case exact phrases that constitute conversational noise
 EXACT_NOISE_PHRASES: Set[str] = {
     "ok",
+    "0k",
     "k",
     "kk",
     "okay",
@@ -52,6 +53,14 @@ EXACT_NOISE_PHRASES: Set[str] = {
     "see you soon",
     "see you",
     "talk soon",
+    "boo",
+    "hrrfr",
+    "hrvfr",
+    "hrvfr tiger",
+    "perfect",
+    "perfect:",
+    "did you see it?",
+    "how did people react?",
 }
 
 # Regex patterns for system indicators or automated reactions

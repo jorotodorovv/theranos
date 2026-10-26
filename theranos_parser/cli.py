@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import argparse
 import sys
+import urllib.parse
 from pathlib import Path
 from theranos_parser.pipeline import EvidencePipeline
+
+
+def resolve_input_path(raw_path_str: str) -> Path:
+    """Decodes URL-encoded paths (e.g. %20 for spaces) and strips file:// schemes."""
+    decoded = urllib.parse.unquote(raw_path_str.strip())
+    if decoded.startswith("file://"):
+        decoded = decoded[7:]
+    return Path(decoded)
 
 
 def main() -> None:
@@ -31,9 +40,14 @@ def main() -> None:
         action="store_true",
         help="Treat input files as raw text dumps instead of PDFs",
     )
+    parser.add_argument(
+        "--no-ocr",
+        action="store_true",
+        help="Disable automatic Tesseract OCR fallback on scanned PDF pages",
+    )
 
     args = parser.parse_args()
-    pipeline = EvidencePipeline()
+    pipeline = EvidencePipeline(enable_ocr=not args.no_ocr)
     all_items = []
 
     if not args.inputs or (len(args.inputs) == 1 and args.inputs[0] == "-"):
@@ -45,9 +59,9 @@ def main() -> None:
         all_items.extend(items)
     else:
         for inp in args.inputs:
-            path = Path(inp)
+            path = resolve_input_path(inp)
             if not path.exists():
-                print(f"Error: file not found: {inp}", file=sys.stderr)
+                print(f"Error: file not found: {path}", file=sys.stderr)
                 continue
 
             if args.raw or path.suffix.lower() in [".txt", ".log", ".csv", ".tsv"]:
