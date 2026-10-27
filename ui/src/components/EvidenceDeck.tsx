@@ -105,57 +105,24 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [cards, cardHeights]
   );
 
-  // Dynamically track which Era marker is currently active in the vertical timeline
+  // Dynamic dock top position for sticky era markers (just under sticky navbar + scrubber)
+  const [stickyDockTop, setStickyDockTop] = useState(130);
+
   useEffect(() => {
-    if (eraMarkers.length === 0) {
-      onActiveEraChange?.(null);
-      return;
-    }
-
-    const checkActiveEra = () => {
-      if (!deckContainerRef.current) return;
-      const deckRect = deckContainerRef.current.getBoundingClientRect();
-      // Viewport position relative to deck top:
-      // The sticky header + scrubber capsule takes ~140px
-      const relativeY = -deckRect.top + 160;
-
-      if (relativeY < 0) {
-        // User hasn't reached the deck exhibits yet
-        onActiveEraChange?.(null);
-        return;
-      }
-
-      let activeMarker = eraMarkers[0];
-      for (const marker of eraMarkers) {
-        if (relativeY >= marker.y) {
-          activeMarker = marker;
-        } else {
-          break;
-        }
-      }
-
-      onActiveEraChange?.(activeMarker.era);
+    const updateStickyDockTop = () => {
+      const navEl = document.querySelector('header');
+      const navHeight = navEl ? navEl.offsetHeight : 64;
+      // Scrubber capsule is fixed at navHeight + 8 (~72px) and is ~46px tall.
+      // Docking just under the scrubber with 8px margin gives ~128-132px.
+      setStickyDockTop(navHeight + 8 + 48 + 8);
     };
 
-    window.addEventListener('scroll', checkActiveEra, { passive: true });
-    window.addEventListener('resize', checkActiveEra, { passive: true });
-    checkActiveEra();
-
-    const lenis = (window as unknown as {
-      __lenis?: { on: (ev: string, cb: () => void) => void; off: (ev: string, cb: () => void) => void };
-    }).__lenis;
-    if (lenis) {
-      lenis.on('scroll', checkActiveEra);
-    }
-
+    updateStickyDockTop();
+    window.addEventListener('resize', updateStickyDockTop);
     return () => {
-      window.removeEventListener('scroll', checkActiveEra);
-      window.removeEventListener('resize', checkActiveEra);
-      if (lenis) {
-        lenis.off('scroll', checkActiveEra);
-      }
+      window.removeEventListener('resize', updateStickyDockTop);
     };
-  }, [eraMarkers, onActiveEraChange]);
+  }, []);
 
   const publicCards = useMemo(
     () => sortedCards.filter((c) => c.track === 'public_representation'),
@@ -278,49 +245,70 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         className="hidden lg:grid lg:grid-cols-3 gap-6 items-start relative"
         style={{ minHeight: totalHeight > 0 ? `${totalHeight}px` : undefined }}
       >
-        {/* Full-width Era Milestone Dividers Spanning Across Columns */}
-        {eraMarkers.map((marker) => (
-          <div
-            key={`era-divider-${marker.year}`}
-            id={`era-marker-${marker.year}`}
-            data-era-year={marker.year}
-            style={{
-              position: 'absolute',
-              top: `${marker.y}px`,
-              left: 0,
-              right: 0,
-              zIndex: 20,
-            }}
-            className="flex items-center justify-center pointer-events-none px-4 select-none scroll-mt-36"
-          >
-            {/* Left Horizontal Era Guide Line */}
-            <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300/70 to-slate-300/90" />
+        {/* Full-width Era Milestone Sections: clips and slides each era badge till the next one */}
+        {eraMarkers.map((marker, idx) => {
+          const nextMarker = idx < eraMarkers.length - 1 ? eraMarkers[idx + 1] : null;
+          const eraHeight = nextMarker
+            ? nextMarker.y - marker.y
+            : Math.max(300, totalHeight - marker.y);
 
-            {/* Era Milestone Badge */}
-            <div className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-md border border-slate-700/80 backdrop-blur-md transition-all hover:scale-[1.02]">
-              {/* Refined Steady Glow Dot matching era color */}
-              <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span
-                  className="relative inline-flex rounded-full h-2.5 w-2.5"
-                  style={{
-                    backgroundColor: marker.era.color || '#f59e0b',
-                    boxShadow: `0 0 8px ${marker.era.color || '#f59e0b'}`,
-                  }}
-                />
-              </span>
-              <span className="text-[11px] font-bold tracking-wider mono text-slate-100 uppercase">
-                {marker.era.name}
-              </span>
-              <span className="text-slate-500 text-xs">•</span>
-              <span className="text-xs font-semibold text-amber-300">
-                {marker.era.milestone}
-              </span>
+          return (
+            <div
+              key={`era-section-${marker.year}`}
+              id={`era-marker-${marker.year}`}
+              data-era-year={marker.year}
+              style={{
+                position: 'absolute',
+                top: `${marker.y}px`,
+                height: `${eraHeight}px`,
+                left: 0,
+                right: 0,
+                zIndex: 20,
+                pointerEvents: 'none',
+              }}
+              className="select-none scroll-mt-40"
+            >
+              {/* Horizontal Era Guide Lines that scroll with timeline canvas */}
+              <div className="absolute top-[17px] left-0 right-0 flex items-center pointer-events-none px-4">
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300/70 to-slate-300/90" />
+                <div className="w-[420px] max-w-[50%] shrink-0" />
+                <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-300/70 to-slate-300/90" />
+              </div>
+
+              {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
+              <div
+                style={{ position: 'sticky', top: `${stickyDockTop}px` }}
+                className="flex items-center justify-center pointer-events-none px-4"
+              >
+                <div
+                  className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-md border border-slate-700/80 backdrop-blur-md transition-all hover:scale-[1.02]"
+                  title={marker.era.summary}
+                >
+                  {/* Steady Glow Dot matching era color */}
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span
+                      className="relative inline-flex rounded-full h-2.5 w-2.5"
+                      style={{
+                        backgroundColor: marker.era.color || '#f59e0b',
+                        boxShadow: `0 0 8px ${marker.era.color || '#f59e0b'}`,
+                      }}
+                    />
+                  </span>
+                  <span className="text-[11px] font-bold tracking-wider mono text-slate-100 uppercase">
+                    {marker.era.name}
+                  </span>
+                  <span className="text-slate-500 text-xs">•</span>
+                  <span
+                    className="text-xs font-semibold"
+                    style={{ color: marker.era.color || '#fbbf24' }}
+                  >
+                    {marker.era.milestone}
+                  </span>
+                </div>
+              </div>
             </div>
-
-            {/* Right Horizontal Era Guide Line */}
-            <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-300/70 to-slate-300/90" />
-          </div>
-        ))}
+          );
+        })}
 
         {/* Column 1: Public Representation */}
         <div
@@ -523,10 +511,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   <div
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
-                    className="py-3 -ml-8 flex items-center justify-center gap-3 scroll-mt-36"
+                    className="py-3 -ml-8 flex items-center justify-center gap-3 scroll-mt-36 sticky top-[126px] z-20 pointer-events-none"
                   >
                     <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-300/80" />
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-xs">
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/95 backdrop-blur-md text-white text-[11px] font-semibold shadow-md pointer-events-auto border border-slate-700/80">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{
@@ -534,7 +522,14 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                           boxShadow: `0 0 6px ${era.color || '#f59e0b'}`,
                         }}
                       />
-                      <span>{era.name}: {era.milestone}</span>
+                      <span className="mono uppercase tracking-wider">{era.name}</span>
+                      <span className="text-slate-500">•</span>
+                      <span
+                        className="font-semibold"
+                        style={{ color: era.color || '#fbbf24' }}
+                      >
+                        {era.milestone}
+                      </span>
                     </div>
                     <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-300/80" />
                   </div>
