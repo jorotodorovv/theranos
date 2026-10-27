@@ -17,10 +17,11 @@ import {
   Mail,
   Newspaper,
   Camera,
-  MessageSquare,
   Info,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
+import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
+export { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
 import {
   parseTranscriptTurns,
   resolveBlobUrls,
@@ -326,66 +327,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             )}
           </div>
 
-          {/* Involved Custodians Profile Cards */}
-          <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
-            <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
-              INVOLVED CUSTODIANS & WITNESSES
-            </div>
-
-            {/* Sender / Primary Author Card */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] mono text-slate-500 font-semibold">
-                FROM / PRIMARY:
-              </span>
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
-                <ActorAvatar name={data.from} size="lg" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                    {senderProfile.name}
-                  </div>
-                  <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
-                    {senderProfile.role}
-                  </div>
-                  <div className="text-[11px] mono text-slate-500 leading-none mt-1">
-                    {senderProfile.organization}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Recipients Profile Cards */}
-            {recipients.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] mono text-slate-500 font-semibold">
-                  TO / PARTICIPANTS ({recipients.length}):
-                </span>
-                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {recipients.map((rec, idx) => {
-                    const prof = getActorProfile(rec);
-                    return (
-                      <div
-                        key={`${rec}_${idx}`}
-                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-slate-300 transition-colors"
-                      >
-                        <ActorAvatar name={rec} size="md" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-slate-900 leading-tight">
-                            {prof.name}
-                          </div>
-                          <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
-                            {prof.role}
-                          </div>
-                          <div className="text-[11px] mono text-slate-400 leading-none mt-1">
-                            {prof.organization}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Involved Custodians Profile Cards (Collapsible, renders closed initially) */}
+          <InvolvedCustodiansCard
+            key={data.exhibit || data.title}
+            from={data.from}
+            recipients={recipients}
+            defaultOpen={false}
+          />
 
           {/* =========================================================
               EVIDENCE TYPE-SPECIFIC BODY RENDERERS
@@ -752,29 +700,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               </div>
 
-              {/* Pivotal Quote Callout when viewing a multi-message session */}
-              {chatMessages.length > 2 && data.text && (
-                <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs space-y-1">
-                  <div className="text-[10px] mono font-semibold text-rose-700 uppercase flex items-center gap-1">
-                    <MessageSquare className="w-3 h-3" />
-                    Anchor Exhibit Quote ({data.from})
-                  </div>
-                  <p className="text-slate-800 italic leading-snug">
-                    "{cleanEvidenceQuote(data.text, 'imessage') || data.text}"
-                  </p>
-                </div>
-              )}
-
               {/* Chat Messages Stream */}
               <div className="space-y-3 pt-1 max-h-[460px] overflow-y-auto px-1">
                 {chatMessages.map((msg, idx) => {
                   const isSunny =
                     msg.from.includes('Sunny') || msg.from.includes('Balwani');
                   const isLast = idx === chatMessages.length - 1;
-                  const isAnchorMsg =
-                    chatMessages.length > 1 &&
-                    Boolean(data.text) &&
-                    msg.text === data.text;
                   const { date: msgDate, time: msgTime } = parseMessageTime(msg.display_time);
                   const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
                   const prevDate = prevMsg ? parseMessageTime(prevMsg.display_time).date : null;
@@ -809,10 +740,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                             isSunny
                               ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
                               : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
-                          } ${
-                            isAnchorMsg
-                              ? 'ring-2 ring-amber-400 ring-offset-2'
-                              : ''
                           }`}
                         >
                           {cleanedMsgText}

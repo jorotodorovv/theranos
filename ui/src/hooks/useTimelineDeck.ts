@@ -1,5 +1,5 @@
-import { useMemo, useCallback } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useMemo, useCallback, useRef } from 'react';
+import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
 import type {
   RawEvidenceItem,
   TimelineCard,
@@ -156,6 +156,7 @@ export function useTimelineDeck(
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
     staleTime: 1000 * 60 * 5, // 5 minutes cache
     gcTime: 1000 * 60 * 30, // 30 minutes garbage collection
+    placeholderData: keepPreviousData,
   });
 
   const cards = useMemo(() => {
@@ -164,13 +165,64 @@ export function useTimelineDeck(
   }, [query.data?.pages]);
 
   const firstPage = query.data?.pages?.[0];
-  const yearDensity = firstPage?.yearDensity || DEFAULT_YEAR_DENSITY;
-  const monthDensity = firstPage?.monthDensity || DEFAULT_MONTH_DENSITY;
-  const totalMonthDensity = firstPage?.totalMonthDensity || DEFAULT_MONTH_DENSITY;
-  const trackMonthDensity = firstPage?.trackMonthDensity || {};
-  const actorProfiles = firstPage?.actorProfiles || [];
-  const actorsList = firstPage?.actorsList || [];
-  const totalRecords = firstPage?.totalRecords ?? cards.length;
+
+  // Retain metadata across filter transitions so controls like the actor switcher never blink or empty out
+  const metaRef = useRef<{
+    yearDensity: Record<number, number>;
+    monthDensity: Record<string, number>;
+    totalMonthDensity: Record<string, number>;
+    trackMonthDensity: Record<string, Record<string, number>>;
+    actorProfiles: ActorAccountSummary[];
+    actorsList: string[];
+    totalRecords: number;
+  }>({
+    yearDensity: DEFAULT_YEAR_DENSITY,
+    monthDensity: DEFAULT_MONTH_DENSITY,
+    totalMonthDensity: DEFAULT_MONTH_DENSITY,
+    trackMonthDensity: {},
+    actorProfiles: [],
+    actorsList: [],
+    totalRecords: 0,
+  });
+
+  if (firstPage) {
+    if (firstPage.yearDensity && Object.keys(firstPage.yearDensity).length > 0) {
+      metaRef.current.yearDensity = firstPage.yearDensity;
+    }
+    if (firstPage.monthDensity && Object.keys(firstPage.monthDensity).length > 0) {
+      metaRef.current.monthDensity = firstPage.monthDensity;
+    }
+    if (firstPage.totalMonthDensity && Object.keys(firstPage.totalMonthDensity).length > 0) {
+      metaRef.current.totalMonthDensity = firstPage.totalMonthDensity;
+    }
+    if (firstPage.trackMonthDensity) {
+      metaRef.current.trackMonthDensity = firstPage.trackMonthDensity;
+    }
+    if (firstPage.actorProfiles && firstPage.actorProfiles.length > 0) {
+      metaRef.current.actorProfiles = firstPage.actorProfiles;
+    }
+    if (firstPage.actorsList && firstPage.actorsList.length > 0) {
+      metaRef.current.actorsList = firstPage.actorsList;
+    }
+    if (typeof firstPage.totalRecords === 'number' && firstPage.totalRecords > 0) {
+      metaRef.current.totalRecords = firstPage.totalRecords;
+    }
+  }
+
+  const yearDensity = firstPage?.yearDensity || metaRef.current.yearDensity;
+  const monthDensity = firstPage?.monthDensity || metaRef.current.monthDensity;
+  const totalMonthDensity = firstPage?.totalMonthDensity || metaRef.current.totalMonthDensity;
+  const trackMonthDensity = firstPage?.trackMonthDensity || metaRef.current.trackMonthDensity;
+  const actorProfiles =
+    firstPage?.actorProfiles && firstPage.actorProfiles.length > 0
+      ? firstPage.actorProfiles
+      : metaRef.current.actorProfiles;
+  const actorsList =
+    firstPage?.actorsList && firstPage.actorsList.length > 0
+      ? firstPage.actorsList
+      : metaRef.current.actorsList;
+  const totalRecords =
+    firstPage?.totalRecords ?? (metaRef.current.totalRecords || cards.length);
   
   const prefetchNextPage = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) {
@@ -181,7 +233,7 @@ export function useTimelineDeck(
   return {
     rawItems: [],
     cards,
-    loading: query.isLoading,
+    loading: query.isLoading && cards.length === 0,
     error: query.error ? (query.error as Error).message : null,
     yearDensity,
     monthDensity,

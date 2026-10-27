@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import {
   QueryClient,
   QueryClientProvider,
@@ -95,15 +95,15 @@ function TimelineApp() {
     };
   }, [hasNextPage, isFetchingNextPage, loading, fetchNextPage, cards.length]);
 
-  const handleToggleActor = (actor: string) => {
+  const handleToggleActor = useCallback((actor: string) => {
     setSelectedActors((prev) =>
       prev.includes(actor) ? prev.filter((a) => a !== actor) : [...prev, actor]
     );
-  };
+  }, []);
 
-  const handleClearActors = () => {
+  const handleClearActors = useCallback(() => {
     setSelectedActors([]);
-  };
+  }, []);
 
   const handleSelectCard = (card: TimelineCard) => {
     const distinctRecipients =
@@ -164,7 +164,7 @@ function TimelineApp() {
       />
 
       <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
-        {loading ? (
+        {loading && cards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
             <span className="text-xs mono text-slate-500">
