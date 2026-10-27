@@ -249,12 +249,22 @@ export function resolveBlobUrls(options: {
   audioUrl?: string | null;
   filename?: string | null;
 }) {
-  const { exhibit, page, baseUrl, audioFile, audioUrl } = options;
+  const { exhibit, page, baseUrl, audioFile, audioUrl, filename } = options;
   const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+
+  const hasRealPdfFilename =
+    Boolean(filename) &&
+    filename!.toLowerCase().endsWith(".pdf") &&
+    !filename!.toLowerCase().startsWith("trial-exh-");
 
   const pdfExhibitName =
     exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1" : exhibit;
-  const blobPdfUrl = `${normalizedBase}${encodeURIComponent(pdfExhibitName)}.pdf#page=${page || 1}`;
+
+  const pdfPath = hasRealPdfFilename
+    ? encodeURIComponent(filename!)
+    : `${encodeURIComponent(pdfExhibitName)}.pdf`;
+
+  const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 
   const hasRealAudioUrl =
     Boolean(audioUrl) && !audioUrl!.includes("blob.yourdomain.com");

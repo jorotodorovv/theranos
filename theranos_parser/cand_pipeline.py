@@ -157,9 +157,6 @@ def determine_blob_folder(filename: str | Path, explicit_folder: Optional[str] =
     if ext in (".xls", ".xlsx", ".xlsm", ".csv", ".doc", ".docx", ".ppt", ".pptx"):
         return "attachments"
 
-    if "attachment" in name_lower and ext == ".pdf":
-        return "attachments"
-
     return ""
 
 
@@ -563,6 +560,15 @@ class BatchDownloader:
             try:
                 uploaded_key = self.blob_storage.upload_file(target_file, folder=folder)
                 print(f"    -> Uploaded to R2: {uploaded_key}")
+                canonical_pdf = f"{normalize_exhibit_name(exhibit_id)}.pdf"
+                if (
+                    target_file.suffix.lower() == ".pdf"
+                    and not determine_blob_folder(target_file, folder)
+                    and canonical_pdf != target_file.name
+                    and not self.blob_storage.has_file(canonical_pdf)
+                ):
+                    alias_key = self.blob_storage.upload_file(target_file, key=canonical_pdf)
+                    print(f"    -> Uploaded canonical R2 alias: {alias_key}")
             except Exception as e:
                 print(f"    -> Warning: R2 upload failed for {target_file.name}: {e}", file=sys.stderr)
 

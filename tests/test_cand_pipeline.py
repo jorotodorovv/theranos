@@ -41,8 +41,8 @@ def test_determine_blob_folder():
     assert determine_blob_folder("metrics.csv") == "attachments"
     assert determine_blob_folder("memo.docx") == "attachments"
 
-    # PDF with attachment in name -> attachments
-    assert determine_blob_folder("Trial Exh. 5141Email Attachment.pdf") == "attachments"
+    # All PDFs (even attachment PDFs) -> root
+    assert determine_blob_folder("Trial Exh. 5141Email Attachment.pdf") == ""
 
     # Standard trial exhibit PDF -> root
     assert determine_blob_folder("Trial Exh. 0112 Email.pdf") == ""
