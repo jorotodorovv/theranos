@@ -1,7 +1,8 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
-import type { ActorAccountSummary } from '../types';
+import type { ActorAccountSummary, ExhibitTypeId } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
+import { ExhibitTypeSwitcherTrigger } from './ExhibitTypeFilter';
 
 interface NavbarProps {
   searchQuery: string;
@@ -9,10 +10,14 @@ interface NavbarProps {
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
+  selectedExhibitTypes?: ExhibitTypeId[];
+  onToggleExhibitType?: (type: ExhibitTypeId) => void;
+  onClearExhibitTypes?: () => void;
   onResetAll?: () => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
+  typeCounts?: Record<ExhibitTypeId, number>;
   totalRecords: number;
   visibleCards: number;
 }
@@ -23,9 +28,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedActors,
   onToggleActor,
   onClearActors,
+  selectedExhibitTypes = [],
+  onToggleExhibitType,
+  onClearExhibitTypes,
   onResetAll,
   setSelectedTrack,
   actorProfiles,
+  typeCounts = {} as Record<ExhibitTypeId, number>,
   totalRecords,
   visibleCards,
 }) => {
@@ -41,6 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setSearchQuery('');
               onClearActors();
+              onClearExhibitTypes?.();
               setSelectedTrack?.('all');
               onResetAll?.();
             }}
@@ -53,15 +63,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </div>
 
-        {/* Search & Account Switcher Bar */}
-        <div className="flex items-center gap-3 flex-1 max-w-2xl w-full">
-          <div className="relative flex-1">
+        {/* Search, People Switcher & Exhibit Type Bar */}
+        <div className="flex items-center gap-2.5 flex-1 max-w-3xl w-full">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${formattedTotal} records, quotes, actors, transcripts, Bates...`}
+              placeholder={`Search ${formattedTotal} records, quotes, actors, Bates...`}
               className="w-full pl-10 pr-9 py-2 text-xs md:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm"
             />
             {searchQuery && (
@@ -74,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Clean Modern Account Switcher Pill */}
+          {/* People Filter Pill */}
           <ActorAccountSwitcherTrigger
             actors={actorProfiles}
             selectedActors={selectedActors}
@@ -82,6 +92,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClearActors={onClearActors}
             totalRecords={totalRecords}
           />
+
+          {/* Exhibit Media / Format Type Switcher Pill */}
+          {onToggleExhibitType && onClearExhibitTypes && (
+            <ExhibitTypeSwitcherTrigger
+              selectedExhibitTypes={selectedExhibitTypes}
+              onToggleExhibitType={onToggleExhibitType}
+              onClearExhibitTypes={onClearExhibitTypes}
+              typeCounts={typeCounts}
+              totalRecords={totalRecords}
+            />
+          )}
         </div>
 
         {/* Repository Stats */}

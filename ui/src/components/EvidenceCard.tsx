@@ -120,49 +120,72 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {isAudio && (
-            <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
               <Headphones className="w-2.5 h-2.5" />
-              {card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-purple-200/70 text-purple-900 leading-none">.MP3</span>
+              <span>{card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}</span>
             </span>
           )}
           {isPhoto && (
-            <span className="px-2 py-0.5 rounded-full bg-sky-50/90 border border-sky-200/80 text-sky-700 font-semibold text-[10px] flex items-center gap-1">
-              <Camera className="w-2.5 h-2.5" /> PHOTO
+            <span className="px-2 py-0.5 rounded-full bg-cyan-50/90 border border-cyan-200/80 text-cyan-700 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
+              <Camera className="w-2.5 h-2.5" />
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-cyan-200/70 text-cyan-900 leading-none">.JPG</span>
+              <span>PHOTO</span>
             </span>
           )}
           {isChat && (
-            <span className="px-2 py-0.5 rounded-full bg-sky-50/90 border border-sky-200/80 text-sky-700 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-sky-50/90 border border-sky-200/80 text-sky-700 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
               <MessageSquare className="w-2.5 h-2.5" />
-              {card.is_session
-                ? `${card.message_count} MSGS`
-                : isSkype
-                ? 'SKYPE'
-                : 'IMESSAGE'}
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-sky-200/70 text-sky-900 leading-none">.CHAT</span>
+              <span>
+                {card.is_session
+                  ? `${card.message_count} MSGS`
+                  : isSkype
+                  ? 'SKYPE'
+                  : 'IMESSAGE'}
+              </span>
             </span>
           )}
           {isEmail && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[10px] flex items-center gap-1">
-              <Mail className="w-2.5 h-2.5" /> EMAIL
+            <span className="px-2 py-0.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-amber-800 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
+              <Mail className="w-2.5 h-2.5" />
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-amber-200/70 text-amber-900 leading-none">.EML</span>
+              <span>EMAIL</span>
             </span>
           )}
           {isNews && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-50/90 border border-amber-200/80 text-amber-800 font-semibold text-[10px] flex items-center gap-1">
-              <Newspaper className="w-2.5 h-2.5" /> PRESS
+            <span className="px-2 py-0.5 rounded-full bg-indigo-50/90 border border-indigo-200/80 text-indigo-700 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
+              <Newspaper className="w-2.5 h-2.5" />
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-indigo-200/70 text-indigo-900 leading-none">.NEWS</span>
+              <span>PRESS</span>
             </span>
           )}
           {isAttachmentDoc && (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
               {isSpreadsheet ? (
                 <FileSpreadsheet className="w-2.5 h-2.5" />
               ) : (
                 <Paperclip className="w-2.5 h-2.5" />
               )}
-              {card.attachment?.type?.toUpperCase() || 'FILE'}
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-emerald-200/70 text-emerald-900 leading-none">
+                .{card.attachment?.type?.toUpperCase() || 'FILE'}
+              </span>
+              <span>{isSpreadsheet ? 'SPREADSHEET' : 'ATTACHMENT'}</span>
             </span>
           )}
           {isDocument && !isAttachmentDoc && !isPhoto && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[10px] flex items-center gap-1">
-              <FileText className="w-2.5 h-2.5" /> DOC
+            <span className="px-2 py-0.5 rounded-full bg-rose-50/90 border border-rose-200/80 text-rose-700 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs">
+              <FileText className="w-2.5 h-2.5" />
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-rose-200/70 text-rose-900 leading-none">.PDF</span>
+              <span>DOCUMENT</span>
+            </span>
+          )}
+          {isEmail && card.attachment && (
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 font-semibold text-[10px] flex items-center gap-1.5 shadow-2xs" title={`Attached: ${card.attachment.filename}`}>
+              <FileSpreadsheet className="w-2.5 h-2.5" />
+              <span className="mono font-bold text-[9px] px-1 py-0.2 rounded bg-emerald-200/70 text-emerald-900 leading-none">
+                .{card.attachment?.type?.toUpperCase() || 'XLS'}
+              </span>
             </span>
           )}
           <span

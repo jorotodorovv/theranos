@@ -5,14 +5,17 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
-import type { TimelineCard, SelectedInspectorData } from './types';
+import { ExhibitTypeBar } from './components/ExhibitTypeBar';
+import type { TimelineCard, SelectedInspectorData, ExhibitTypeId } from './types';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
+import { EXHIBIT_TYPE_MAP } from './utils/exhibitTypes';
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
+  const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<ExhibitTypeId[]>([]);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -33,10 +36,13 @@ export default function App() {
     actorProfiles,
     totalRecords,
     visibleCards,
+    filteredTypeCounts,
+    totalTypeCounts,
   } = useTimelineDeck({
     searchQuery,
     selectedDateRange,
     selectedActors,
+    selectedExhibitTypes,
     selectedTrack: 'all',
   });
 
@@ -58,6 +64,23 @@ export default function App() {
 
   const handleClearActors = () => {
     setSelectedActors([]);
+  };
+
+  const handleToggleExhibitType = (type: ExhibitTypeId) => {
+    setSelectedExhibitTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+    );
+  };
+
+  const handleClearExhibitTypes = () => {
+    setSelectedExhibitTypes([]);
+  };
+
+  const handleResetAll = () => {
+    setSelectedDateRange(null);
+    setSelectedActors([]);
+    setSelectedExhibitTypes([]);
+    setSearchQuery('');
   };
 
   const handleSelectCard = (card: TimelineCard) => {
@@ -92,8 +115,11 @@ export default function App() {
       image: card.image,
       attachment: card.attachment,
       body: card.body,
+      exhibitType: card.exhibitType,
     });
   };
+
+  const hasActiveFilters = selectedActors.length > 0 || selectedExhibitTypes.length > 0;
 
   return (
     <div className="relative min-h-screen text-slate-900 bg-[#f8fafc]">
@@ -109,7 +135,11 @@ export default function App() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
-        onResetAll={() => setSelectedDateRange(null)}
+        selectedExhibitTypes={selectedExhibitTypes}
+        onToggleExhibitType={handleToggleExhibitType}
+        onClearExhibitTypes={handleClearExhibitTypes}
+        typeCounts={filteredTypeCounts}
+        onResetAll={handleResetAll}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -132,12 +162,40 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Active People Filter Pills */}
-            {selectedActors.length > 0 && (
+            {/* Active Filter Pills (People & Exhibit Types) */}
+            {hasActiveFilters && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 font-semibold mr-1">
                   Filtering by:
                 </span>
+
+                {/* Exhibit Type Pills */}
+                {selectedExhibitTypes.map((typeId) => {
+                  const meta = EXHIBIT_TYPE_MAP[typeId];
+                  const Icon = meta.icon;
+                  return (
+                    <span
+                      key={typeId}
+                      className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-xs font-semibold shadow-sm border ${meta.theme.activeBg} text-white ${meta.theme.activeBorder}`}
+                    >
+                      <Icon className="w-3.5 h-3.5 text-white" />
+                      <span className="mono font-bold text-[10px] px-1 py-0.2 rounded bg-white/20">
+                        {meta.extension}
+                      </span>
+                      <span>{meta.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleExhibitType(typeId)}
+                        className="hover:text-white/70 transition-colors cursor-pointer ml-0.5"
+                        title={`Remove ${meta.label} filter`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+
+                {/* People Pills */}
                 {selectedActors.map((actor) => {
                   const prof = getActorProfile(actor);
                   return (
@@ -157,9 +215,13 @@ export default function App() {
                     </span>
                   );
                 })}
+
                 <button
                   type="button"
-                  onClick={handleClearActors}
+                  onClick={() => {
+                    handleClearActors();
+                    handleClearExhibitTypes();
+                  }}
                   className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
                 >
                   Clear all
@@ -174,6 +236,16 @@ export default function App() {
               monthDensity={monthDensity}
               yearDensity={yearDensity}
               totalRecords={totalRecords}
+            />
+
+            {/* Tactile Visual Exhibit Media / Format Filter Ribbon */}
+            <ExhibitTypeBar
+              selectedExhibitTypes={selectedExhibitTypes}
+              onToggleExhibitType={handleToggleExhibitType}
+              onClearExhibitTypes={handleClearExhibitTypes}
+              typeCounts={filteredTypeCounts}
+              totalRecords={totalRecords}
+              visibleCount={visibleCards}
             />
 
             {/* Main Content: 3-Column Evidence Deck */}

@@ -1,3 +1,7 @@
+import type { ExhibitTypeId } from './utils/exhibitTypes';
+
+export type { ExhibitTypeId };
+
 export interface Provenance {
   exhibit: string;
   page: number;
@@ -81,6 +85,8 @@ export interface TimelineCard {
   body?: string | null;
   subject?: string | null;
   attachments?: string[];
+  exhibitType?: ExhibitTypeId;
+  exhibitTypes?: ExhibitTypeId[];
 }
 
 export interface SelectedInspectorData {
@@ -110,6 +116,7 @@ export interface SelectedInspectorData {
   image?: string | null;
   attachment?: EvidenceAttachment | null;
   body?: string | null;
+  exhibitType?: ExhibitTypeId;
 }
 
 export interface ActorAccountSummary {
@@ -134,5 +141,6 @@ export interface DeckFilterOptions {
   selectedActors?: string[]; // Multiple selection
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedTag?: string | null;
+  selectedExhibitTypes?: ExhibitTypeId[];
   inactivityThresholdHours?: number;
 }

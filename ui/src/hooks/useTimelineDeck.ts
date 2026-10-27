@@ -4,6 +4,7 @@ import type {
   TimelineCard,
   DeckFilterOptions,
   ActorAccountSummary,
+  ExhibitTypeId,
 } from '../types';
 import { getActorProfile } from '../components/ActorAvatar';
 import {
@@ -12,6 +13,11 @@ import {
   cleanEvidenceTitle,
   cleanEvidenceQuote,
 } from '../utils/formatters';
+import {
+  getExhibitType,
+  getAllExhibitTypesForItem,
+  matchesExhibitTypes,
+} from '../utils/exhibitTypes';
 
 const PRIORITY_KEYWORDS = [
   'disaster', 'fucking', 'fuck', 'dilut', 'siemens', 'advia', 'normandy',
@@ -58,12 +64,19 @@ function matchesNonDateFilters(
     selectedTag: string | null;
     activeActors: Set<string>;
     query: string;
+    selectedExhibitTypes?: ExhibitTypeId[];
   }
 ): boolean {
-  const { selectedTrack, selectedTag, activeActors, query } = options;
+  const { selectedTrack, selectedTag, activeActors, query, selectedExhibitTypes } = options;
 
   if (selectedTrack !== 'all' && item.track !== selectedTrack) return false;
   if (selectedTag && !item.tags.includes(selectedTag)) return false;
+
+  if (selectedExhibitTypes && selectedExhibitTypes.length > 0) {
+    if (!matchesExhibitTypes(item, selectedExhibitTypes)) {
+      return false;
+    }
+  }
 
   if (activeActors.size > 0) {
     const fromLower = item.actors.from.toLowerCase();
@@ -147,6 +160,7 @@ export function groupTimelineEvents(
     selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
+    selectedExhibitTypes = [],
     inactivityThresholdHours = 4,
   } = options;
 
@@ -176,6 +190,7 @@ export function groupTimelineEvents(
       selectedTag,
       activeActors,
       query,
+      selectedExhibitTypes,
     });
   });
 
@@ -246,6 +261,8 @@ export function groupTimelineEvents(
       tags: allTags,
       image: first.image,
       attachment: first.attachment,
+      exhibitType: getExhibitType(first),
+      exhibitTypes: getAllExhibitTypesForItem(first),
       messages: sessionItems.map((it) => ({
         from: it.actors.from,
         to: it.actors.to,
@@ -315,6 +332,8 @@ export function groupTimelineEvents(
         body: item.body,
         subject: item.subject,
         attachments: item.attachments,
+        exhibitType: getExhibitType(item),
+        exhibitTypes: getAllExhibitTypesForItem(item),
         messages: [
           {
             from: item.actors.from,
@@ -350,38 +369,78 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
         return res.json();
       })
       .then((data: RawEvidenceItem[]) => {
-        const normalized = data
-          .map(normalizeRawItem)
-          .sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
-        setRawItems(normalized);
+        setRawItems(data);
         setLoading(false);
       })
-      .catch((err) => {
-        setError(err.message || 'Failed to load timeline data');
+      .catch((err: Error) => {
+        setError(err.message);
         setLoading(false);
       });
   }, []);
 
-  const cards = useMemo(() => {
-    if (!rawItems.length) return [];
-    return groupTimelineEvents(rawItems, options);
-  }, [rawItems, options]);
+  const cards = useMemo(
+    () => groupTimelineEvents(rawItems, options),
+    [
+      rawItems,
+      options.searchQuery,
+      options.selectedYear,
+      options.selectedDateRange,
+      options.selectedActor,
+      options.selectedActors,
+      options.selectedTrack,
+      options.selectedTag,
+      options.selectedExhibitTypes,
+      options.inactivityThresholdHours,
+    ]
+  );
 
-  // Aggregate year counts for timeline scrubber
+  // Year density breakdown (respecting active filters)
   const yearDensity = useMemo(() => {
-    const counts: Record<number, number> = {
-      2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
-    };
+    const counts: Record<number, number> = {};
+    for (let yr = 2008; yr <= 2016; yr++) counts[yr] = 0;
+
+    const activeActors = new Set<string>();
+    if (options.selectedActors && options.selectedActors.length > 0) {
+      options.selectedActors.forEach((a) =>
+        activeActors.add(cleanActorName(a).toLowerCase())
+      );
+    } else if (options.selectedActor) {
+      activeActors.add(cleanActorName(options.selectedActor).toLowerCase());
+    }
+    const query = (options.searchQuery || '').trim().toLowerCase();
+    const selectedTrack = options.selectedTrack || 'all';
+    const selectedTag = options.selectedTag || null;
+    const selectedExhibitTypes = options.selectedExhibitTypes;
+
     for (const item of rawItems) {
+      if (
+        !matchesNonDateFilters(item, {
+          selectedTrack,
+          selectedTag,
+          activeActors,
+          query,
+          selectedExhibitTypes,
+        })
+      ) {
+        continue;
+      }
       const yr = parseInt(item.timestamp_utc.slice(0, 4), 10);
       if (counts[yr] !== undefined) {
         counts[yr]++;
       }
     }
     return counts;
-  }, [rawItems]);
+  }, [
+    rawItems,
+    options.selectedTrack,
+    options.selectedActors,
+    options.selectedActor,
+    options.selectedTag,
+    options.searchQuery,
+    options.selectedExhibitTypes,
+  ]);
 
-  // Aggregate month counts for timeline scrubber (respecting active track, actor, tag, and search filters)
+  // Dynamic month density for scrubber (respecting active track, actor, tag, exhibit type, and search filters)
   const monthDensity = useMemo(() => {
     const counts: Record<string, number> = {};
     for (let yr = 2008; yr <= 2016; yr++) {
@@ -402,6 +461,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     const query = (options.searchQuery || '').trim().toLowerCase();
     const selectedTrack = options.selectedTrack || 'all';
     const selectedTag = options.selectedTag || null;
+    const selectedExhibitTypes = options.selectedExhibitTypes;
 
     for (const item of rawItems) {
       if (
@@ -410,6 +470,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
           selectedTag,
           activeActors,
           query,
+          selectedExhibitTypes,
         })
       ) {
         continue;
@@ -427,6 +488,7 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     options.selectedActor,
     options.selectedTag,
     options.searchQuery,
+    options.selectedExhibitTypes,
   ]);
 
   // Total month counts across all tracks (for tooltip context)
@@ -469,10 +531,89 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     return map;
   }, [rawItems]);
 
-  // Rich actor profiles sorted by:
-  // 1. Availability of verified portrait image (hasPhoto)
-  // 2. Importance hierarchy (Holmes -> Balwani -> Shultz -> Cheung -> Burd -> Board -> Execs)
-  // 3. Total record count
+  // Total count per exhibit type across the entire raw dataset
+  const totalTypeCounts = useMemo<Record<ExhibitTypeId, number>>(() => {
+    const counts: Record<ExhibitTypeId, number> = {
+      audio: 0,
+      pdf: 0,
+      spreadsheet: 0,
+      email: 0,
+      chat: 0,
+      photo: 0,
+      news: 0,
+    };
+    for (const item of rawItems) {
+      const types = getAllExhibitTypesForItem(item);
+      for (const t of types) {
+        counts[t]++;
+      }
+    }
+    return counts;
+  }, [rawItems]);
+
+  // Filtered count per exhibit type respecting other active filters (actors, search, date range)
+  const filteredTypeCounts = useMemo<Record<ExhibitTypeId, number>>(() => {
+    const counts: Record<ExhibitTypeId, number> = {
+      audio: 0,
+      pdf: 0,
+      spreadsheet: 0,
+      email: 0,
+      chat: 0,
+      photo: 0,
+      news: 0,
+    };
+
+    const activeActors = new Set<string>();
+    if (options.selectedActors && options.selectedActors.length > 0) {
+      options.selectedActors.forEach((a) =>
+        activeActors.add(cleanActorName(a).toLowerCase())
+      );
+    } else if (options.selectedActor) {
+      activeActors.add(cleanActorName(options.selectedActor).toLowerCase());
+    }
+    const query = (options.searchQuery || '').trim().toLowerCase();
+    const selectedTrack = options.selectedTrack || 'all';
+    const selectedTag = options.selectedTag || null;
+
+    for (const item of rawItems) {
+      if (options.selectedDateRange) {
+        const [startMonth, endMonth] = options.selectedDateRange;
+        const itemMonth = item.timestamp_utc.slice(0, 7);
+        if (itemMonth < startMonth || itemMonth > endMonth) continue;
+      } else if (options.selectedYear) {
+        if (!item.timestamp_utc.startsWith(String(options.selectedYear))) continue;
+      }
+
+      if (
+        !matchesNonDateFilters(item, {
+          selectedTrack,
+          selectedTag,
+          activeActors,
+          query,
+          // note: omit selectedExhibitTypes so counts reflect available items in current context
+        })
+      ) {
+        continue;
+      }
+
+      const types = getAllExhibitTypesForItem(item);
+      for (const t of types) {
+        counts[t]++;
+      }
+    }
+    return counts;
+  }, [
+    rawItems,
+    options.selectedDateRange,
+    options.selectedYear,
+    options.selectedTrack,
+    options.selectedActors,
+    options.selectedActor,
+    options.selectedTag,
+    options.searchQuery,
+  ]);
+
+  // Rich actor profiles sorted by photo, importance, total records
   const actorProfiles = useMemo<ActorAccountSummary[]>(() => {
     const map = new Map<string, ActorAccountSummary>();
 
@@ -554,6 +695,8 @@ export function useTimelineDeck(options: DeckFilterOptions = {}) {
     monthDensity,
     totalMonthDensity,
     trackMonthDensity,
+    totalTypeCounts,
+    filteredTypeCounts,
     actorsList,
     actorProfiles,
     totalRecords: rawItems.length,

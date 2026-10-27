@@ -29,6 +29,8 @@ import {
   cleanEvidenceQuote,
 } from '../utils/formatters';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
+import { FileExtensionBadge } from './FileExtensionBadge';
+import { getExhibitType } from '../utils/exhibitTypes';
 
 export type { SelectedInspectorData };
 
@@ -256,23 +258,26 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
             <div className="flex justify-between items-center text-slate-500">
               <span>EVIDENCE FORMAT:</span>
-              <span className="font-semibold text-slate-900 uppercase">
-                {isAudioExhibit
-                  ? 'Audio Recording (.WAV)'
-                  : isPhotoExhibit
-                  ? 'Court Photograph (PDF w/ Image)'
-                  : isAttachmentExhibit
-                  ? `Spreadsheet (${data.attachment?.type?.toUpperCase() || 'XLS'})`
-                  : isEmailExhibit
-                  ? 'Email Communication'
-                  : isArticleExhibit
-                  ? 'Published Media Article'
-                  : isCellebriteChat
-                  ? isSkypeChat
-                    ? 'Skype Forensic Extraction'
-                    : 'Cellebrite iMessage Extraction'
-                  : `Court Document (Page ${data.page})`}
-              </span>
+              <div className="flex items-center gap-2">
+                <FileExtensionBadge type={getExhibitType(data)} size="xs" />
+                <span className="font-semibold text-slate-900 uppercase">
+                  {isAudioExhibit
+                    ? 'Audio Recording (.MP3 / .WAV)'
+                    : isPhotoExhibit
+                    ? 'Court Photograph (.JPG / .PNG)'
+                    : isAttachmentExhibit
+                    ? `Spreadsheet (.${data.attachment?.type?.toUpperCase() || 'XLS'})`
+                    : isEmailExhibit
+                    ? 'Email Communication (.EML)'
+                    : isArticleExhibit
+                    ? 'Published Media Article (.NEWS)'
+                    : isCellebriteChat
+                    ? isSkypeChat
+                      ? 'Skype Forensic Extraction (.CHAT)'
+                      : 'Cellebrite iMessage Extraction (.CHAT)'
+                    : `Court Document (Page ${data.page})`}
+                </span>
+              </div>
             </div>
 
             {data.bates && (
