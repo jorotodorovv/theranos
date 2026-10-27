@@ -10,7 +10,7 @@ import {
   estimateCardHeight,
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
-import { getEraForYear, type EraInfo } from '../utils/eras';
+import { getEraForYear } from '../utils/eras';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
@@ -30,8 +30,6 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   onToggleActor,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
-  const [scrolledYear, setScrolledYear] = useState<number | null>(null);
-  const deckContainerRef = useRef<HTMLDivElement>(null);
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
@@ -104,36 +102,6 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [cards, cardHeights]
   );
 
-  // Track which Era marker is currently active in viewport during scroll
-  useEffect(() => {
-    if (eraMarkers.length <= 1) {
-      setScrolledYear(null);
-      return;
-    }
-
-    const handleScroll = () => {
-      if (!deckContainerRef.current) return;
-      const rect = deckContainerRef.current.getBoundingClientRect();
-      const relativeScrollY = -rect.top + 180;
-      if (relativeScrollY <= 60) {
-        setScrolledYear(null);
-        return;
-      }
-      let activeYr = eraMarkers[0].year;
-      for (const m of eraMarkers) {
-        if (relativeScrollY >= m.y) {
-          activeYr = m.year;
-        } else {
-          break;
-        }
-      }
-      setScrolledYear(activeYr);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [eraMarkers]);
-
   const publicCards = useMemo(
     () => sortedCards.filter((c) => c.track === 'public_representation'),
     [sortedCards]
@@ -146,24 +114,6 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     () => sortedCards.filter((c) => c.track === 'private_reality'),
     [sortedCards]
   );
-
-  // Determine current active era from the visible/sorted exhibits or scroll position
-  const currentEra: EraInfo | null = useMemo(() => {
-    if (sortedCards.length === 0) return null;
-    if (scrolledYear !== null) {
-      return getEraForYear(scrolledYear);
-    }
-    const firstParsed = parsedById[sortedCards[0].id];
-    if (!firstParsed) return null;
-    return getEraForYear(firstParsed.year);
-  }, [sortedCards, parsedById, scrolledYear]);
-
-  const eraSpanLabel = useMemo(() => {
-    if (eraMarkers.length <= 1 || scrolledYear !== null) return null;
-    const firstYr = eraMarkers[0].year;
-    const lastYr = eraMarkers[eraMarkers.length - 1].year;
-    return firstYr !== lastYr ? `${firstYr}–${lastYr}` : null;
-  }, [eraMarkers, scrolledYear]);
 
   // Helper to render segmented vertical timeline tracks for a column
   const renderColumnLineSegments = (
@@ -229,40 +179,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   };
 
   return (
-    <div ref={deckContainerRef}>
-      {/* Dynamic Active Era Pinpoint Bar with Visible Obvious Dot */}
-      {currentEra && (
-        <div className="mb-5 px-4 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* Steady Glow Dot */}
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              <span
-                className="relative inline-flex rounded-full h-2.5 w-2.5"
-                style={{
-                  backgroundColor: currentEra.color || '#f59e0b',
-                  boxShadow: `0 0 8px ${currentEra.color || '#f59e0b'}`,
-                }}
-              />
-            </span>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold mono text-slate-800 tracking-wide">
-                TIMELINE ERA:
-              </span>
-              <span className="text-xs font-bold text-slate-900">
-                {eraSpanLabel ? `${eraSpanLabel} (${currentEra.name} Start)` : currentEra.name}
-              </span>
-              <span className="text-slate-300 text-xs hidden sm:inline">•</span>
-              <span className="text-xs font-semibold text-amber-700 truncate">
-                {currentEra.milestone}
-              </span>
-            </div>
-          </div>
-          <span className="text-[11px] mono text-slate-500 shrink-0">
-            {sortedCards.length} {sortedCards.length === 1 ? 'exhibit' : 'exhibits'} chronologically aligned
-          </span>
-        </div>
-      )}
-
+    <div>
       {/* 3-Column Track Headers (Always shown) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
