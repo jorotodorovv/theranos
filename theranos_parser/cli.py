@@ -36,7 +36,7 @@ def expand_inputs(raw_inputs: List[str]) -> List[Path]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Parse Theranos trial evidence PDFs, spreadsheets, and text extracts into normalized chronological JSON."
+        description="Parse Theranos trial evidence PDFs, spreadsheets, and text extracts into normalized chronological JSON via Multi-Provider AI."
     )
     parser.add_argument(
         "inputs",
@@ -58,13 +58,13 @@ def main() -> None:
         help="Treat input files as raw text dumps instead of PDFs",
     )
     parser.add_argument(
-        "--no-ocr",
+        "--no-cache",
         action="store_true",
-        help="Disable automatic Tesseract OCR fallback on scanned PDF pages",
+        help="Bypass AI extraction disk cache",
     )
 
     args = parser.parse_args()
-    pipeline = EvidencePipeline(enable_ocr=not args.no_ocr)
+    pipeline = EvidencePipeline(use_cache=not args.no_cache)
     all_items = []
 
     if not args.inputs or (len(args.inputs) == 1 and args.inputs[0] == "-"):

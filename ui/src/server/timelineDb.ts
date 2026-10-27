@@ -85,14 +85,11 @@ interface StaticMeta {
 
 const MAX_SEARCH_TOKENS = 8;
 
-/** Turns free text into a safe FTS5 query: every token is quoted, prefix-matched and AND-ed. */
-export function toFtsQuery(search: string): string | null {
+/** Extracts normalized lowercase alphanumeric search tokens from a free-text query. */
+export function toSearchTokens(search: string): string[] {
   const tokens = search.toLowerCase().match(/[\p{L}\p{N}]+/gu);
-  if (!tokens) return null;
-  return tokens
-    .slice(0, MAX_SEARCH_TOKENS)
-    .map((t) => `"${t}"*`)
-    .join(' AND ');
+  if (!tokens) return [];
+  return tokens.slice(0, MAX_SEARCH_TOKENS);
 }
 
 function parseCursor(cursor: string | null | undefined): [string, string] | null {
@@ -141,12 +138,14 @@ function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
   }
 
   if (params.searchQuery && params.searchQuery.trim()) {
-    const fts = toFtsQuery(params.searchQuery);
-    if (!fts) {
+    const tokens = toSearchTokens(params.searchQuery);
+    if (tokens.length === 0) {
       where.push('0');
     } else {
-      where.push('c.seq IN (SELECT rowid FROM cards_fts WHERE cards_fts MATCH ?)');
-      binds.push(fts);
+      for (const token of tokens) {
+        where.push('instr(c.search_text, ?) > 0');
+        binds.push(token);
+      }
     }
   }
 
@@ -211,8 +210,6 @@ export async function queryTimelineDb(
     response.actorsList = meta.actorsList;
   }
 
-  // Month density reflects every active filter except the date filter itself. When nothing
-  // else is filtered it equals the precomputed totals, so skip the aggregate scan entirely.
   const nonDate = buildFilters(params, false);
   if (nonDate.where.length === 0 && meta) {
     response.monthDensity = meta.totalMonthDensity;
@@ -225,7 +222,7 @@ export async function queryTimelineDb(
     ' GROUP BY ym';
   const { results: densityRows } = await activeDb
     .prepare(densitySql)
-    .bind(...nonDate.binds)
+    .bind(...binds.slice(0, 0), ...nonDate.binds)
     .all<{ ym: string; n: number }>();
 
   const monthDensity: Record<string, number> = {};

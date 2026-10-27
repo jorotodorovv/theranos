@@ -8,16 +8,15 @@ import { toLightweightCard } from '../utils/timelineQueryEngine';
 import {
   createCloudflareHttpD1,
   queryTimelineDb,
-  toFtsQuery,
+  toSearchTokens,
   type D1Like,
 } from '../server/timelineDb';
 import {
   buildCardRows,
   buildStaticMeta,
-  compileSqliteCards,
-  insertRawEvidence,
-  planRawEvidenceSync,
+  cardsToRawItems,
   planSync,
+  syncItemsToCards,
   type SqliteAdapter,
 } from '../../scripts/lib/ingest';
 import { onRequestGet, onRequestOptions } from '../../functions/api/timeline';
@@ -111,36 +110,25 @@ beforeAll(async () => {
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asD1(sqlite);
   const adapter = wrapSqlite(sqlite);
-  insertRawEvidence(adapter, rawItems);
-  const compiled = compileSqliteCards(adapter);
-  rows = compiled.rows;
+  const synced = syncItemsToCards(adapter, rawItems);
+  rows = synced.rows;
 });
 
 describe('timeline D1 edge API', () => {
-  it('stores raw_evidence and compiles every grouped card into D1 with unique ids', () => {
-    const rawCount = sqlite.query('SELECT COUNT(*) AS n FROM raw_evidence').get() as { n: number };
-    expect(rawCount.n).toBe(rawItems.length);
-    // Re-inserting identical raw items is idempotent
-    expect(insertRawEvidence(wrapSqlite(sqlite), rawItems.slice(0, 10))).toBe(0);
-
-    const rawPlan = planRawEvidenceSync(rawItems.slice(0, 5), new Set());
-    expect(rawPlan.added).toBe(5);
-    const dupPlan = planRawEvidenceSync(
-      rawItems.slice(0, 5),
-      new Set(
-        (sqlite.query('SELECT signature FROM raw_evidence').all() as Array<{ signature: string }>).map(
-          (r) => r.signature
-        )
-      )
-    );
-    expect(dupPlan.added).toBe(0);
-    expect(dupPlan.unchanged).toBe(5);
-
+  it('compiles every grouped card directly into D1 cards with exhibit & search_text', () => {
     const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
     expect(count.n).toBe(rows.length);
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
-    const fts = sqlite.query('SELECT COUNT(*) AS n FROM cards_fts').get() as { n: number };
-    expect(fts.n).toBe(rows.length);
+
+    // Re-syncing identical items is idempotent
+    const resync = syncItemsToCards(wrapSqlite(sqlite), rawItems.slice(0, 10));
+    expect(resync.plan.added + resync.plan.updated + resync.plan.removed).toBe(0);
+
+    // Round-trip cards back into raw items
+    const cardJsons = (sqlite.query('SELECT card_json FROM cards').all() as Array<{ card_json: string }>).map(
+      (r) => JSON.parse(r.card_json) as TimelineCard
+    );
+    expect(cardsToRawItems(cardJsons).length).toBe(rawItems.length);
   });
 
   it('paginates with a keyset cursor without gaps or duplicates', async () => {
@@ -225,8 +213,8 @@ describe('timeline D1 edge API', () => {
     for (const q of ['"', "'; DROP TABLE cards; --", 'a OR NEAR(', '*', '()']) {
       await queryTimelineDb(db, { searchQuery: q, limit: 5 });
     }
-    expect(toFtsQuery('!!!')).toBeNull();
-    expect(toFtsQuery('Foo-Bar baz')).toBe('"foo"* AND "bar"* AND "baz"*');
+    expect(toSearchTokens('!!!')).toEqual([]);
+    expect(toSearchTokens('Foo-Bar baz')).toEqual(['foo', 'bar', 'baz']);
     const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
     expect(count.n).toBe(rows.length);
   });
