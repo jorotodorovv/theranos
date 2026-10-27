@@ -218,12 +218,22 @@ export function groupTimelineEvents(
         sessionItems.length > 1
           ? formatSessionDisplayTime(first, last)
           : first.display_time,
-      title:
-        sessionItems.length > 1
+      title: (() => {
+        const isGeneric = (t?: string) =>
+          !t ||
+          /Text Exchange$/i.test(t) ||
+          /Text Messages$/i.test(t) ||
+          /Sends Internal Text Update$/i.test(t) ||
+          /^Admitted Trial Exhibit$/i.test(t);
+        if (!isGeneric(anchorItem.title)) return anchorItem.title;
+        const found = sessionItems.find((it) => !isGeneric(it.title));
+        if (found) return found.title;
+        return sessionItems.length > 1
           ? participants.length >= 2
             ? `${participants[0]} & ${participants[1]}: Text Exchange`
             : `${participants[0] || first.actors.from}: Text Messages`
-          : first.title,
+          : first.title;
+      })(),
       anchor_quote: anchorItem.quote,
       anchor_actor: anchorItem.actors.from,
       to_actors: toActors,

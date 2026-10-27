@@ -157,9 +157,6 @@ def determine_blob_folder(filename: str | Path, explicit_folder: Optional[str] =
     if ext in (".xls", ".xlsx", ".xlsm", ".csv", ".doc", ".docx", ".ppt", ".pptx"):
         return "attachments"
 
-    if "attachment" in name_lower and ext == ".pdf":
-        return "attachments"
-
     return ""
 
 
@@ -393,14 +390,24 @@ class R2BlobStorage:
         return filename in remote
 
     def is_exhibit_uploaded(self, exhibit: Dict[str, Any]) -> bool:
-        """Returns True if every file for this exhibit exists in blob storage."""
+        """Returns True if every file for this exhibit exists in blob storage (by raw or canonical name)."""
         if not self.is_configured():
             return False
         remote = self.list_remote_objects()
         files = exhibit.get("files", [])
         if not files:
             return False
-        return all(f["filename"] in remote for f in files)
+        exh_id = normalize_exhibit_name(exhibit.get("exhibit_id", ""))
+        for f in files:
+            fname = f["filename"]
+            if fname in remote:
+                continue
+            if fname.lower().endswith(".pdf"):
+                canonical = f"{exh_id} Attachment.pdf" if "attachment" in fname.lower() else f"{exh_id}.pdf"
+                if canonical in remote:
+                    continue
+            return False
+        return True
 
     def upload_file(
         self,
@@ -561,7 +568,16 @@ class BatchDownloader:
 
         if upload_to_blob and self.blob_storage and self.blob_storage.is_configured():
             try:
-                uploaded_key = self.blob_storage.upload_file(target_file, folder=folder)
+                norm_exh = normalize_exhibit_name(exhibit_id)
+                if target_file.suffix.lower() == ".pdf" and not determine_blob_folder(target_file, folder):
+                    canonical_key = (
+                        f"{norm_exh} Attachment.pdf"
+                        if "attachment" in target_file.name.lower()
+                        else f"{norm_exh}.pdf"
+                    )
+                    uploaded_key = self.blob_storage.upload_file(target_file, key=canonical_key)
+                else:
+                    uploaded_key = self.blob_storage.upload_file(target_file, folder=folder)
                 print(f"    -> Uploaded to R2: {uploaded_key}")
             except Exception as e:
                 print(f"    -> Warning: R2 upload failed for {target_file.name}: {e}", file=sys.stderr)

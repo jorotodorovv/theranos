@@ -69,19 +69,6 @@ class EvidencePipeline:
             use_cache=self.use_cache,
         )
 
-        if "attachment" in path.name.lower():
-            size_kb = f"{max(1, path.stat().st_size // 1024)} KB"
-            att = EvidenceAttachment(
-                filename=path.name,
-                url=f"attachments/{path.name}",
-                type="pdf",
-                size=size_kb,
-            )
-            items = [
-                it.model_copy(update={"attachment": it.attachment or att})
-                for it in items
-            ]
-
         return items
 
     def parse_spreadsheet(
@@ -172,7 +159,7 @@ class EvidencePipeline:
 
     @staticmethod
     def _extract_spreadsheet_preview(path: Path, max_chars: int = 25000) -> str:
-        """Extracts readable text cells from an .xlsx/.xlsm archive or text/csv file."""
+        """Extracts readable text cells from an .xlsx/.xlsm archive, legacy .xls, or .csv file."""
         try:
             if zipfile.is_zipfile(path):
                 strings: List[str] = []
@@ -183,6 +170,12 @@ class EvidencePipeline:
                             if elem.tag.endswith("}t") and elem.text:
                                 strings.append(elem.text.strip())
                 return "\n".join(s for s in strings if s)[:max_chars]
+            raw = path.read_bytes()
+            ascii_runs = re.findall(rb"[\x20-\x7e]{4,}", raw)
+            utf16_runs = re.findall(rb"(?:[\x20-\x7e]\x00){4,}", raw)
+            chunks = [r.decode("latin1", errors="ignore").strip() for r in ascii_runs]
+            chunks.extend(r.decode("utf-16le", errors="ignore").strip() for r in utf16_runs)
+            return "\n".join(c for c in chunks if c)[:max_chars]
         except Exception:
             pass
         return ""
