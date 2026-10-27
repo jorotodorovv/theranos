@@ -1,11 +1,10 @@
 [project]
 name = "theranos-parser"
-version = "0.1.0"
-description = "Theranos trial evidence parser and chronological normalizer"
+version = "0.2.0"
+description = "Theranos trial evidence AI parser and chronological normalizer"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "pdfplumber>=0.11.0",
     "python-dateutil>=2.9.0",
     "pydantic>=2.7.0",
     "boto3",

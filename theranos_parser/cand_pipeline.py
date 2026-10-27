@@ -604,12 +604,17 @@ class ExhibitIngestor:
         timeline_path: Optional[Path] = None,
         d1_storage: Optional[CloudflareD1Storage] = None,
         enable_ocr: bool = True,
+        pipeline: Optional[Any] = None,
     ):
+        from theranos_parser.pipeline import EvidencePipeline
+
         resolved_path = timeline_path if timeline_path is not None else db_path
         self.db_path = Path(resolved_path) if resolved_path is not None else None
         self.timeline_path = self.db_path
         self.d1 = d1_storage or CloudflareD1Storage()
         self.enable_ocr = enable_ocr
+        self.pipeline = pipeline or EvidencePipeline()
+        self._seen_sigs_cache: Optional[Set[str]] = None
 
     def _ensure_local_schema(self) -> None:
         if self.db_path is None:
@@ -773,20 +778,36 @@ class ExhibitIngestor:
         )
         return hashlib.sha256(":".join(key).encode("utf-8")).hexdigest()
 
-    def ingest_exhibit_files(self, exhibit_id: str, files: List[Path]) -> int:
-        from theranos_parser.pipeline import EvidencePipeline
+    def delete_exhibit_records(self, exhibit_id: str) -> None:
+        norm_id = normalize_exhibit_name(exhibit_id)
+        if self.db_path is not None:
+            if not self.db_path.exists():
+                return
+            self._ensure_local_schema()
+            with sqlite3.connect(self.db_path) as conn:
+                conn.execute("DELETE FROM raw_evidence WHERE exhibit = ?", (norm_id,))
+                conn.commit()
+            return
+        if self.d1.is_configured():
+            self.d1.query("DELETE FROM raw_evidence WHERE exhibit = ?", [norm_id])
+            self._seen_sigs_cache = None
 
-        pipeline = EvidencePipeline(enable_ocr=self.enable_ocr)
+    def ingest_exhibit_files(
+        self,
+        exhibit_id: str,
+        files: List[Path],
+        replace_existing: bool = False,
+    ) -> int:
         extracted_items = []
 
         for p in files:
             ext = p.suffix.lower()
             try:
                 if ext == ".pdf":
-                    items = pipeline.parse_pdf(p, fallback_exhibit=exhibit_id)
+                    items = self.pipeline.parse_pdf(p, fallback_exhibit=exhibit_id)
                     extracted_items.extend(items)
                 elif ext in [".xls", ".xlsx", ".xlsm"]:
-                    items = pipeline.parse_spreadsheet(p, fallback_exhibit=exhibit_id)
+                    items = self.pipeline.parse_spreadsheet(p, fallback_exhibit=exhibit_id)
                     extracted_items.extend(items)
             except Exception as e:
                 print(f"Error parsing {p.name} for {exhibit_id}: {e}", file=sys.stderr)
@@ -794,7 +815,10 @@ class ExhibitIngestor:
         if not extracted_items:
             return 0
 
-        new_records = [json.loads(item.model_dump_json(exclude_none=False)) for item in extracted_items]
+        if replace_existing:
+            self.delete_exhibit_records(exhibit_id)
+
+        new_records = [json.loads(item.model_dump_json(by_alias=True, exclude_none=False)) for item in extracted_items]
         return self.insert_raw_items(new_records)
 
 
@@ -1145,8 +1169,13 @@ def handle_ingest(args: argparse.Namespace) -> None:
             print(f"[{idx}/{len(batch)}] {ex_id}: No staged files found. Run 'cand-sync download' first.")
             continue
 
-        added = ingestor.ingest_exhibit_files(ex_id, existing_files)
-        print(f"[{idx}/{len(batch)}] {ex_id}: Extracted and added {added} new raw evidence records.")
+        added = ingestor.ingest_exhibit_files(
+            ex_id,
+            existing_files,
+            replace_existing=getattr(args, "replace_existing", False),
+        )
+        active_model = ingestor.pipeline.extractor.get_usage_summary().get("active_slot", "ai")
+        print(f"[{idx}/{len(batch)}] {ex_id} ({active_model}): Extracted and added {added} new raw evidence records.")
         total_added += added
 
     print(f"\nIngest batch complete: Added {total_added} raw records to {target_desc}.")
@@ -1298,7 +1327,8 @@ def main() -> None:
     # 7. ingest
     p_ing = subparsers.add_parser("ingest", help="Parse downloaded files into Cloudflare D1 raw_evidence and compile cards")
     add_batch_args(p_ing)
-    p_ing.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
+    p_ing.add_argument("--no-ocr", action="store_true", help="Legacy flag (no-op)")
+    p_ing.add_argument("--replace-existing", action="store_true", help="Replace existing records for each ingested exhibit")
     p_ing.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
     p_ing.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_ing.set_defaults(func=handle_ingest)
@@ -1326,7 +1356,8 @@ def main() -> None:
     p_run.add_argument("--force", action="store_true", help="Force re-download of files")
     p_run.add_argument("--upload", action="store_true", default=True, help="Upload downloaded files to R2")
     p_run.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or a new custom folder")
-    p_run.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback during ingest")
+    p_run.add_argument("--no-ocr", action="store_true", help="Legacy flag (no-op)")
+    p_run.add_argument("--replace-existing", action="store_true", help="Replace existing records for each ingested exhibit")
     p_run.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
     p_run.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_run.set_defaults(func=handle_run)
