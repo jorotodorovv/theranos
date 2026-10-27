@@ -268,3 +268,35 @@ def test_exhibit_ingestor_deduplication():
         raw_count_after, _, cards_count_after = ingestor.get_timeline_stats()
         assert raw_count_after == 2
         assert cards_count_after == 2
+
+
+def test_sqlite_blob_folder_and_export_import():
+    assert determine_blob_folder("ui/db/theranos.db") == "db"
+    assert determine_blob_folder("backup.sqlite3") == "db"
+    assert MIME_MAP[".db"] == ("application/vnd.sqlite3", "attachment")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "theranos.db"
+        json_path = Path(tmpdir) / "exported.json"
+        items = [
+            {
+                "timestamp_utc": "2014-11-15T22:30:00Z",
+                "display_time": "Nov 15, 2014 • 02:30 PM",
+                "channel": "email",
+                "track": "private_reality",
+                "actors": {"from": "Sunny Balwani", "to": ["Elizabeth Holmes"]},
+                "title": "Email about lab tests",
+                "quote": "Key quote from exhibit",
+                "provenance": {"exhibit": "Trial Exh. 0112", "page": 1},
+                "tags": ["lab"],
+            }
+        ]
+        ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+        assert ingestor.insert_raw_items(items) == 1
+        assert ingestor.export_json_file(json_path) == 1
+        assert json_path.exists()
+
+        db_path_2 = Path(tmpdir) / "theranos_restored.db"
+        ingestor_2 = ExhibitIngestor(db_path=db_path_2, enable_ocr=False)
+        assert ingestor_2.import_json_file(json_path) == 1
+        assert ingestor_2.load_raw_items() == items

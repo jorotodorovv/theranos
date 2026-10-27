@@ -41,6 +41,8 @@ DEFAULT_STAGED_DIR = Path("staged_exhibits")
 DEFAULT_DB_PATH = Path("ui/db/theranos.db")
 DEFAULT_TIMELINE_PATH = DEFAULT_DB_PATH
 DEFAULT_SCHEMA_PATH = Path("ui/db/schema.sql")
+DEFAULT_DB_BLOB_KEY = "db/theranos.db"
+DEFAULT_BLOB_PUBLIC_URL = os.getenv("VITE_BLOB_BASE_URL", "https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/")
 
 def load_env_file(env_path: Path | str = ".env") -> None:
     """Loads key-value pairs from .env into os.environ if not already set."""
@@ -89,6 +91,9 @@ MIME_MAP: Dict[str, Tuple[str, str]] = {
     ".ppt": ("application/vnd.ms-powerpoint", "attachment"),
     ".pptx": ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "attachment"),
     ".zip": ("application/zip", "attachment"),
+    ".db": ("application/vnd.sqlite3", "attachment"),
+    ".sqlite": ("application/vnd.sqlite3", "attachment"),
+    ".sqlite3": ("application/vnd.sqlite3", "attachment"),
 }
 
 IGNORE_FILENAMES = {
@@ -129,6 +134,10 @@ def determine_blob_folder(
     p = Path(file_path)
     ext = p.suffix.lower()
     name_lower = p.name.lower()
+
+    # SQLite databases -> db
+    if ext in (".db", ".sqlite", ".sqlite3"):
+        return "db"
 
     # Audio files -> audio
     if ext in (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"):
@@ -487,6 +496,68 @@ class R2BlobStorage:
 
         return final_key
 
+    def resolve_key(self, key: str = DEFAULT_DB_BLOB_KEY) -> str:
+        clean_key = key.strip("/")
+        return f"{self.prefix}/{clean_key}" if self.prefix else clean_key
+
+    def upload_db(
+        self,
+        db_path: Path | str = DEFAULT_DB_PATH,
+        key: str = DEFAULT_DB_BLOB_KEY,
+    ) -> str:
+        """Uploads the SQLite database file to Cloudflare R2 (default key: db/theranos.db)."""
+        path = Path(db_path)
+        if not path.exists():
+            raise FileNotFoundError(f"SQLite database not found: {path}")
+        # Ensure WAL changes are checkpointed into the main .db file before uploading
+        try:
+            with sqlite3.connect(path) as conn:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+        except Exception:
+            pass
+        return self.upload_file(path, folder="db", key=self.resolve_key(key))
+
+    def download_db(
+        self,
+        dest_path: Path | str = DEFAULT_DB_PATH,
+        key: str = DEFAULT_DB_BLOB_KEY,
+        public_base_url: Optional[str] = None,
+    ) -> bool:
+        """Downloads the SQLite database from Cloudflare R2 (via S3 API or public R2 URL)."""
+        target = Path(dest_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        final_key = self.resolve_key(key)
+        tmp_path = target.with_suffix(f"{target.suffix}.tmp")
+
+        if self.is_configured():
+            try:
+                s3 = self._get_client()
+                s3.download_file(self.bucket_name, final_key, str(tmp_path))
+                if tmp_path.exists() and tmp_path.stat().st_size > 0:
+                    tmp_path.replace(target)
+                    return True
+            except Exception:
+                if tmp_path.exists():
+                    tmp_path.unlink(missing_ok=True)
+
+        base_url = (public_base_url or DEFAULT_BLOB_PUBLIC_URL).rstrip("/")
+        url = f"{base_url}/{final_key}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_path, "wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            if tmp_path.exists() and tmp_path.stat().st_size > 0:
+                tmp_path.replace(target)
+                return True
+        except Exception:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+        return False
+
 
 class BatchDownloader:
     """Downloads exhibits in managed batches with resume capability and optional direct blob upload."""
@@ -676,12 +747,25 @@ class ExhibitIngestor:
             raise ValueError(f"Expected JSON array in {json_path}")
         return self.insert_raw_items(items)
 
+    def export_json_file(self, json_path: Path) -> int:
+        items = self.load_raw_items()
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(items, f, indent=2, ensure_ascii=False)
+        return len(items)
+
     def compile_cards(
         self,
         sync_d1: bool = True,
         remote: bool = False,
         import_json: Optional[Path] = None,
+        upload_blob: bool = False,
+        blob_storage: Optional[R2BlobStorage] = None,
     ) -> bool:
+        if not self.db_path.exists() and blob_storage is not None:
+            if blob_storage.download_db(self.db_path):
+                print(f"Pulled latest database from R2 into {self.db_path}")
+
         if import_json and import_json.exists():
             imported = self.import_json_file(import_json)
             print(f"Imported {imported} raw item(s) from {import_json} into {self.db_path}")
@@ -701,7 +785,14 @@ class ExhibitIngestor:
             cmd.append("--local")
 
         res = subprocess.run(cmd, cwd=str(ui_dir))
-        return res.returncode == 0
+        if res.returncode != 0:
+            return False
+
+        if upload_blob and blob_storage is not None and blob_storage.is_configured():
+            uploaded_key = blob_storage.upload_db(self.db_path)
+            print(f"Uploaded compiled SQLite database {self.db_path} -> R2 ({uploaded_key})")
+
+        return True
 
     @staticmethod
     def _item_signature(item: Dict[str, Any]) -> str:
@@ -867,6 +958,8 @@ def handle_status(args: argparse.Namespace) -> None:
     existing_timeline_count = 0
     compiled_cards_count = 0
     timeline_exhibit_ids: Set[str] = set()
+    if not db_path.exists():
+        blob.download_db(db_path)
     if db_path.exists():
         try:
             ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
@@ -1035,13 +1128,17 @@ def handle_upload_file(args: argparse.Namespace) -> None:
 
 def handle_ingest(args: argparse.Namespace) -> None:
     db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
+    if not db_path.exists():
+        if blob.download_db(db_path):
+            print(f"Pulled existing SQLite database from R2 into {db_path}")
+
     ingestor = ExhibitIngestor(
         db_path=db_path,
         enable_ocr=not args.no_ocr,
     )
 
     manifest = load_manifest_or_exit(Path(args.manifest))
-    blob = get_blob_storage_from_args(args)
     batch = filter_exhibits(
         manifest.get("exhibits", {}),
         batch_size=args.batch_size,
@@ -1072,21 +1169,85 @@ def handle_ingest(args: argparse.Namespace) -> None:
 
     print(f"\nIngest batch complete: Added {total_added} raw records to {db_path}.")
     if not getattr(args, "no_compile", False) and (total_added > 0 or getattr(args, "compile", False)):
-        print("Compiling raw_evidence into timeline cards and syncing D1...")
+        print("Compiling raw_evidence into timeline cards and syncing...")
         ingestor.compile_cards(
             sync_d1=not getattr(args, "sqlite_only", False),
             remote=getattr(args, "remote_d1", False),
+            upload_blob=not getattr(args, "no_blob_db", False),
+            blob_storage=blob,
         )
 
 
 def handle_compile(args: argparse.Namespace) -> None:
     db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
     ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
     import_json = Path(args.import_json) if getattr(args, "import_json", None) else None
     ok = ingestor.compile_cards(
         sync_d1=not getattr(args, "sqlite_only", False),
         remote=getattr(args, "remote", False),
         import_json=import_json,
+        upload_blob=not getattr(args, "no_blob_db", False),
+        blob_storage=blob,
+    )
+    if not ok:
+        sys.exit(1)
+
+
+def handle_db_push(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
+    if not blob.is_configured():
+        print("Error: Cloudflare R2 credentials not configured.", file=sys.stderr)
+        sys.exit(1)
+    if not db_path.exists():
+        print(f"Error: SQLite database not found at {db_path}", file=sys.stderr)
+        sys.exit(1)
+    key = blob.upload_db(db_path, key=getattr(args, "key", DEFAULT_DB_BLOB_KEY))
+    print(f"Successfully pushed {db_path} ({db_path.stat().st_size:,} B) -> R2 '{blob.bucket_name}/{key}'")
+
+
+def handle_db_pull(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
+    key = getattr(args, "key", DEFAULT_DB_BLOB_KEY)
+    ok = blob.download_db(db_path, key=key, public_base_url=getattr(args, "blob_url", None))
+    if not ok:
+        print(f"Error: Failed to pull {key} from R2 into {db_path}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Successfully pulled R2 '{key}' -> {db_path} ({db_path.stat().st_size:,} B)")
+
+
+def handle_export_json(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
+    if not db_path.exists():
+        blob.download_db(db_path)
+    if not db_path.exists():
+        print(f"Error: SQLite database not found at {db_path}", file=sys.stderr)
+        sys.exit(1)
+    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    out_path = Path(args.file)
+    count = ingestor.export_json_file(out_path)
+    print(f"Exported {count} raw evidence item(s) from {db_path} -> {out_path}")
+
+
+def handle_import_json(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
+    blob = get_blob_storage_from_args(args)
+    if not db_path.exists():
+        blob.download_db(db_path)
+    in_path = Path(args.file)
+    if not in_path.exists():
+        print(f"Error: JSON file not found: {in_path}", file=sys.stderr)
+        sys.exit(1)
+    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    ok = ingestor.compile_cards(
+        sync_d1=not getattr(args, "sqlite_only", False),
+        remote=getattr(args, "remote", False),
+        import_json=in_path,
+        upload_blob=not getattr(args, "no_blob_db", False),
+        blob_storage=blob,
     )
     if not ok:
         sys.exit(1)
@@ -1197,11 +1358,36 @@ def main() -> None:
     p_ing.set_defaults(func=handle_ingest)
 
     # 8. compile
-    p_comp = subparsers.add_parser("compile", help="Compile raw_evidence into timeline cards in SQLite and sync D1")
+    p_comp = subparsers.add_parser("compile", help="Compile raw_evidence into timeline cards in SQLite and sync D1/R2")
     p_comp.add_argument("--import-json", default=None, help="Optional JSON file of raw items to import into raw_evidence first")
     p_comp.add_argument("--sqlite-only", action="store_true", help="Update theranos.db only without running wrangler d1")
     p_comp.add_argument("--remote", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
+    p_comp.add_argument("--no-blob-db", action="store_true", help="Skip uploading compiled theranos.db to R2 blob storage")
     p_comp.set_defaults(func=handle_compile)
+
+    # 10. db-push
+    p_db_push = subparsers.add_parser("db-push", help="Upload local theranos.db SQLite database to Cloudflare R2 (db/theranos.db)")
+    p_db_push.add_argument("--key", default=DEFAULT_DB_BLOB_KEY, help="R2 object key (default: db/theranos.db)")
+    p_db_push.set_defaults(func=handle_db_push)
+
+    # 11. db-pull
+    p_db_pull = subparsers.add_parser("db-pull", help="Download theranos.db SQLite database from Cloudflare R2 to local ui/db/theranos.db")
+    p_db_pull.add_argument("--key", default=DEFAULT_DB_BLOB_KEY, help="R2 object key (default: db/theranos.db)")
+    p_db_pull.add_argument("--blob-url", default=None, help="Public R2 base URL fallback")
+    p_db_pull.set_defaults(func=handle_db_pull)
+
+    # 12. export-json
+    p_exp = subparsers.add_parser("export-json", help="Export raw_evidence from SQLite database to a JSON file")
+    p_exp.add_argument("file", help="Destination JSON file path")
+    p_exp.set_defaults(func=handle_export_json)
+
+    # 13. import-json
+    p_imp = subparsers.add_parser("import-json", help="Import raw evidence items from JSON into SQLite, compile cards, and sync to R2")
+    p_imp.add_argument("file", help="Source JSON file path")
+    p_imp.add_argument("--sqlite-only", action="store_true", help="Skip Wrangler D1 sync")
+    p_imp.add_argument("--remote", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
+    p_imp.add_argument("--no-blob-db", action="store_true", help="Skip uploading compiled theranos.db to R2 blob storage")
+    p_imp.set_defaults(func=handle_import_json)
 
     # 9. run
     p_run = subparsers.add_parser("run", help="Run full pipeline (download -> upload -> ingest) for a batch")
