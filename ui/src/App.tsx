@@ -31,6 +31,7 @@ function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
+  const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -58,6 +59,7 @@ function TimelineApp() {
     searchQuery,
     selectedDateRange,
     selectedActors,
+    selectedExhibitTypes,
     selectedTrack: 'all',
   });
 
@@ -103,6 +105,16 @@ function TimelineApp() {
 
   const handleClearActors = () => {
     setSelectedActors([]);
+  };
+
+  const handleToggleExhibitType = (type: string) => {
+    setSelectedExhibitTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+    );
+  };
+
+  const handleClearExhibitTypes = () => {
+    setSelectedExhibitTypes([]);
   };
 
   const handleSelectCard = (card: TimelineCard) => {
@@ -154,6 +166,9 @@ function TimelineApp() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
+        selectedExhibitTypes={selectedExhibitTypes}
+        onToggleExhibitType={handleToggleExhibitType}
+        onClearExhibitTypes={handleClearExhibitTypes}
         onResetAll={() => {
           setSelectedDateRange(null);
           scrollToTop();

@@ -71,6 +71,9 @@ async function fetchTimelinePage(
   if (options.selectedTag) {
     params.set('tag', options.selectedTag);
   }
+  for (const t of options.selectedExhibitTypes ?? []) {
+    params.append('type', t);
+  }
 
   const actors =
     options.selectedActors && options.selectedActors.length > 0
@@ -109,6 +112,7 @@ export function useTimelineDeck(
     selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
+    selectedExhibitTypes = [],
     pageSize = 30,
   } = options;
 
@@ -121,6 +125,8 @@ export function useTimelineDeck(
         : [];
     return [...list].sort();
   }, [selectedActors, selectedActor]);
+
+  const normalizedTypes = useMemo(() => [...selectedExhibitTypes].sort(), [selectedExhibitTypes]);
 
   const queryKey = useMemo(
     () =>
@@ -135,6 +141,7 @@ export function useTimelineDeck(
           actors: normalizedActors,
           selectedTrack: selectedTrack || 'all',
           selectedTag: selectedTag || null,
+          exhibitTypes: normalizedTypes,
           pageSize,
         },
       ] as const,
@@ -145,6 +152,7 @@ export function useTimelineDeck(
       normalizedActors,
       selectedTrack,
       selectedTag,
+      normalizedTypes,
       pageSize,
     ]
   );

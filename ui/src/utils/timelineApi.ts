@@ -1,3 +1,4 @@
+import { isExhibitType } from './exhibitTypes';
 import type { ActorAccountSummary, DeckFilterOptions, TimelineCard } from '../types';
 
 export interface TimelineQueryParams extends DeckFilterOptions {
@@ -89,6 +90,16 @@ export function parseTimelineQueryParams(
     selectedActors = [singleActor];
   }
 
+  // Exhibit type filtering: repeated `type` params and/or comma-separated `types`
+  const selectedExhibitTypes = Array.from(
+    new Set(
+      [...getAllParams('type'), ...(getParam('types') ?? '').split(',')]
+        .flatMap((s) => s.split(','))
+        .map((s) => s.trim().toLowerCase())
+        .filter(isExhibitType)
+    )
+  );
+
   const includeMetadataParam = getParam('includeMetadata');
   const includeMetadata =
     includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null;
@@ -103,6 +114,7 @@ export function parseTimelineQueryParams(
     selectedTag,
     selectedActor: selectedActors[0] || null,
     selectedActors,
+    selectedExhibitTypes,
     includeMetadata,
   };
 }

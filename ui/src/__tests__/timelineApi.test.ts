@@ -198,6 +198,18 @@ describe('timeline D1 edge API', () => {
     for (const c of tagged) expect(c.tags).toContain(tag);
   });
 
+  it('filters by multi-select exhibit type', async () => {
+    const { cardMatchesExhibitType } = await import('../utils/exhibitTypes');
+    const all = await drain({ limit: 100 });
+    const types = ['email', 'message', 'photo', 'audio', 'spreadsheet', 'document', 'news'] as const;
+    for (const t of types) {
+      const got = await drain({ selectedExhibitTypes: [t], limit: 100 });
+      expect(got.map((c) => c.id)).toEqual(all.filter((c) => cardMatchesExhibitType(c, t)).map((c) => c.id));
+    }
+    const multi = await drain({ selectedExhibitTypes: ['email', 'message'], limit: 100 });
+    expect(multi.length).toBe(all.filter((c) => c.channel === 'email' || c.channel === 'imessage').length);
+  });
+
   it('full-text searches with prefix and multi-token matching', async () => {
     const hit = await drain({ searchQuery: 'siemens', limit: 100 });
     expect(hit.length).toBeGreaterThan(0);
@@ -271,6 +283,7 @@ describe('request parsing and Pages Function', () => {
     expect(p.selectedYear).toBe(2015);
     expect(p.selectedTrack).toBe('regulatory');
     expect(p.selectedTag).toBe('clia');
+    expect(parseTimelineQueryParams(new URLSearchParams('type=email&types=photo,bogus')).selectedExhibitTypes).toEqual(['email', 'photo']);
     expect(p.searchQuery).toBe('inspection');
     expect(p.selectedActors).toEqual(['Sunny Balwani']);
     expect(p.includeMetadata).toBe(false);
