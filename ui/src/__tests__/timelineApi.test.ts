@@ -5,14 +5,18 @@ import path from 'node:path';
 import type { RawEvidenceItem, TimelineCard } from '../types';
 import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/timelineApi';
 import { toLightweightCard } from '../utils/timelineQueryEngine';
-import { createSqliteBufferD1, queryTimelineDb, toFtsQuery, type D1Like } from '../server/timelineDb';
-import { DEFAULT_BLOB_BASE_URL, DEFAULT_DB_BLOB_KEY } from '../server/sqliteBlobDb';
+import {
+  createCloudflareHttpD1,
+  queryTimelineDb,
+  toFtsQuery,
+  type D1Like,
+} from '../server/timelineDb';
 import {
   buildCardRows,
   buildStaticMeta,
   compileSqliteCards,
   insertRawEvidence,
-  loadRawEvidence,
+  planRawEvidenceSync,
   planSync,
   type SqliteAdapter,
 } from '../../scripts/lib/ingest';
@@ -31,7 +35,40 @@ function wrapSqlite(sqlite: Database): SqliteAdapter {
   };
 }
 
-let rawItems: RawEvidenceItem[] = [];
+function buildFixtureRawItems(): RawEvidenceItem[] {
+  const items: RawEvidenceItem[] = [];
+  const tracks = ['private_reality', 'regulatory', 'public_representation'] as const;
+  for (let i = 1; i <= 40; i++) {
+    const month = String(((i - 1) % 12) + 1).padStart(2, '0');
+    const day = String(((i - 1) % 27) + 1).padStart(2, '0');
+    const year = i <= 30 ? 2014 : 2015;
+    const track = tracks[i % tracks.length];
+    items.push({
+      timestamp_utc: `${year}-${month}-${day}T12:00:00Z`,
+      display_time: `${year}-${month}-${day} • 12:00 PM`,
+      channel: 'email',
+      track,
+      actors: {
+        from: i % 2 === 0 ? 'Sunny Balwani' : 'Elizabeth Holmes',
+        to: [i % 2 === 0 ? 'Elizabeth Holmes' : 'Sunny Balwani'],
+      },
+      title: `Exhibit Record ${i}: Normandy Lab Review`,
+      quote:
+        i % 3 === 0
+          ? `CLIA proficiency inspection and Siemens ADVIA analyzer update #${i}`
+          : `Internal quality control review for assay batch #${i}`,
+      provenance: {
+        exhibit: `Trial Exh. ${String(1000 + i).padStart(4, '0')}`,
+        page: 1,
+        filename: `Trial Exh. ${String(1000 + i).padStart(4, '0')} Email.pdf`,
+      },
+      tags: i % 3 === 0 ? ['clia', 'siemens'] : ['lab', 'qc'],
+    });
+  }
+  return items;
+}
+
+const rawItems: RawEvidenceItem[] = buildFixtureRawItems();
 
 /** Wraps bun:sqlite in the subset of the D1 API the edge code uses. */
 function asD1(sqlite: Database): D1Like {
@@ -70,17 +107,6 @@ async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
 }
 
 beforeAll(async () => {
-  const dbPath = path.join(root, 'db/theranos.db');
-  if (!fs.existsSync(dbPath)) {
-    const res = await fetch(`${DEFAULT_BLOB_BASE_URL.replace(/\/+$/, '')}/${DEFAULT_DB_BLOB_KEY}`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-    fs.writeFileSync(dbPath, bytes);
-  }
-  const canonicalDb = new Database(dbPath, { readonly: true });
-  rawItems = loadRawEvidence(wrapSqlite(canonicalDb));
-  canonicalDb.close();
-
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asD1(sqlite);
@@ -91,11 +117,24 @@ beforeAll(async () => {
 });
 
 describe('timeline D1 edge API', () => {
-  it('stores raw_evidence and compiles every grouped card into SQLite/D1 with unique ids', () => {
+  it('stores raw_evidence and compiles every grouped card into D1 with unique ids', () => {
     const rawCount = sqlite.query('SELECT COUNT(*) AS n FROM raw_evidence').get() as { n: number };
     expect(rawCount.n).toBe(rawItems.length);
     // Re-inserting identical raw items is idempotent
     expect(insertRawEvidence(wrapSqlite(sqlite), rawItems.slice(0, 10))).toBe(0);
+
+    const rawPlan = planRawEvidenceSync(rawItems.slice(0, 5), new Set());
+    expect(rawPlan.added).toBe(5);
+    const dupPlan = planRawEvidenceSync(
+      rawItems.slice(0, 5),
+      new Set(
+        (sqlite.query('SELECT signature FROM raw_evidence').all() as Array<{ signature: string }>).map(
+          (r) => r.signature
+        )
+      )
+    );
+    expect(dupPlan.added).toBe(0);
+    expect(dupPlan.unchanged).toBe(5);
 
     const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
     expect(count.n).toBe(rows.length);
@@ -270,7 +309,7 @@ describe('request parsing and Pages Function', () => {
     expect(body.yearDensity![2014]).toBeGreaterThan(0);
   });
 
-  it('returns 500 JSON when D1 fails', async () => {
+  it('returns 500 JSON when D1 fails or is unconfigured', async () => {
     const broken: D1Like = { prepare: () => { throw new Error('boom'); } };
     const res = await onRequestGet({
       request: new Request('http://localhost:3000/api/timeline'),
@@ -279,39 +318,41 @@ describe('request parsing and Pages Function', () => {
     });
     expect(res.status).toBe(500);
     expect(((await res.json()) as any).error).toBe('boom');
-  });
 
-  it('executes D1 queries directly against binary SQLite buffer (createSqliteBufferD1)', async () => {
-    const dbBytes = fs.readFileSync(path.join(root, 'db/theranos.db'));
-    const blobD1 = createSqliteBufferD1(dbBytes);
-    const query = {
-      limit: 15,
-      selectedYear: 2014,
-      selectedTrack: 'regulatory' as const,
-      searchQuery: 'clia',
-      includeMetadata: true,
-    };
-    const fromBlobBuf = await queryTimelineDb(blobD1, query);
-    const fromSqlite = await queryTimelineDb(db, query);
-    expect(fromBlobBuf).toEqual(fromSqlite);
-  });
-
-  it('fetches db/theranos.db from R2 blob when D1 binding is not configured', async () => {
-    const res = await onRequestGet({
-      request: new Request('http://localhost:3000/api/timeline?limit=15&year=2014&track=regulatory&search=clia'),
+    const unconfRes = await onRequestGet({
+      request: new Request('http://localhost:3000/api/timeline'),
       env: {},
       waitUntil: () => {},
     });
-    expect(res.status).toBe(200);
-    const snapBody = (await res.json()) as TimelineApiResponse;
-    const d1Body = await queryTimelineDb(db, {
-      limit: 15,
-      selectedYear: 2014,
-      selectedTrack: 'regulatory',
-      searchQuery: 'clia',
-      includeMetadata: true,
-    });
-    expect(snapBody).toEqual(d1Body);
+    expect(unconfRes.status).toBe(500);
+  });
+
+  it('queries Cloudflare D1 HTTP API via createCloudflareHttpD1 when token is provided', async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: any, init: any) => {
+      const { sql, params } = JSON.parse(init.body);
+      const rows = sqlite.query(sql).all(...(params as any[]));
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: [{ results: rows }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any;
+
+    try {
+      const httpD1 = createCloudflareHttpD1({
+        accountId: 'acc123',
+        databaseId: 'db123',
+        apiToken: 'tok123',
+      });
+      const res = await queryTimelineDb(httpD1, { limit: 10, selectedYear: 2014 });
+      const expected = await queryTimelineDb(db, { limit: 10, selectedYear: 2014 });
+      expect(res).toEqual(expected);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('answers OPTIONS preflight', async () => {

@@ -1,20 +1,21 @@
 """End-to-end exhibit synchronization pipeline for files.cand.uscourts.gov.
 
-The sole source of truth for synchronization status is Cloudflare R2 / S3 Blob Storage.
-No local tracking state files are used.
+Synchronization sources of truth:
+  - Cloudflare R2 Blob Storage: Raw trial exhibit files (PDFs, spreadsheets, audio, images)
+  - Cloudflare D1 Database: Structured timeline raw_evidence and compiled timeline cards
 
 Pipeline:
   1. Indexing/crawling court exhibits from California Northern District (CAND) server
-  2. Querying R2 remote storage directly (via ListObjectsV2) for uploaded assets
-  3. Downloading exhibits in batches to staging (with optional immediate blob upload)
-  4. Uploading assets to blob storage into designated folders:
+  2. Querying R2 remote storage directly (via ListObjectsV2) for uploaded exhibit files
+  3. Downloading exhibits in batches to staging (with optional immediate R2 upload)
+  4. Uploading exhibit assets to R2 blob storage into designated folders:
      - root: stored at top-level (e.g. exhibit PDFs)
      - attachments: spreadsheets, documents, secondary exhibits
      - assets: images, photos, illustrations
      - audio: recorded testimony, phone calls, audio clips
      - custom: any new folder specified by caller/CLI
-  5. Ingesting exhibits into the EvidencePipeline and storing raw records in SQLite (ui/db/theranos.db),
-     then compiling grouped timeline cards and syncing to Cloudflare D1.
+  5. Ingesting exhibits into the EvidencePipeline, syncing raw_evidence and compiled
+     timeline cards directly to Cloudflare D1
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import hashlib
+import html
 import json
 import os
 import re
@@ -38,11 +40,9 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 DEFAULT_CAND_ROOT_URL = "https://files.cand.uscourts.gov/files/18-CR-258%20USA%20v.%20Holmes/"
 DEFAULT_MANIFEST_PATH = Path("data/cand_manifest.json")
 DEFAULT_STAGED_DIR = Path("staged_exhibits")
-DEFAULT_DB_PATH = Path("ui/db/theranos.db")
-DEFAULT_TIMELINE_PATH = DEFAULT_DB_PATH
-DEFAULT_SCHEMA_PATH = Path("ui/db/schema.sql")
-DEFAULT_DB_BLOB_KEY = "db/theranos.db"
-DEFAULT_BLOB_PUBLIC_URL = os.getenv("VITE_BLOB_BASE_URL", "https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/")
+DEFAULT_D1_DATABASE_ID = "1e653892-caa7-4709-894d-4450058cdef2"
+DEFAULT_D1_DATABASE_NAME = "theranos-timeline"
+
 
 def load_env_file(env_path: Path | str = ".env") -> None:
     """Loads key-value pairs from .env into os.environ if not already set."""
@@ -63,6 +63,7 @@ def load_env_file(env_path: Path | str = ".env") -> None:
         except Exception:
             pass
 
+
 load_env_file()
 
 USER_AGENT = "Mozilla/5.0 (compatible; TheranosEvidenceSync/1.0; +https://github.com/jorotodorovv/theranos)"
@@ -72,266 +73,222 @@ MIME_MAP: Dict[str, Tuple[str, str]] = {
     ".png": ("image/png", "inline"),
     ".jpg": ("image/jpeg", "inline"),
     ".jpeg": ("image/jpeg", "inline"),
-    ".gif": ("image/gif", "inline"),
     ".svg": ("image/svg+xml", "inline"),
     ".webp": ("image/webp", "inline"),
-    ".wav": ("audio/wav", "inline"),
-    ".mp3": ("audio/mpeg", "inline"),
-    ".m4a": ("audio/mp4", "inline"),
-    ".ogg": ("audio/ogg", "inline"),
-    ".flac": ("audio/flac", "inline"),
+    ".gif": ("image/gif", "inline"),
+    ".txt": ("text/plain; charset=utf-8", "inline"),
+    ".csv": ("text/csv; charset=utf-8", "attachment"),
     ".xls": ("application/vnd.ms-excel", "attachment"),
     ".xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "attachment"),
     ".xlsm": ("application/vnd.ms-excel.sheet.macroEnabled.12", "attachment"),
-    ".csv": ("text/csv", "inline"),
-    ".tsv": ("text/tab-separated-values", "inline"),
-    ".txt": ("text/plain", "inline"),
     ".doc": ("application/msword", "attachment"),
     ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "attachment"),
     ".ppt": ("application/vnd.ms-powerpoint", "attachment"),
     ".pptx": ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "attachment"),
-    ".zip": ("application/zip", "attachment"),
-    ".db": ("application/vnd.sqlite3", "attachment"),
-    ".sqlite": ("application/vnd.sqlite3", "attachment"),
-    ".sqlite3": ("application/vnd.sqlite3", "attachment"),
+    ".wav": ("audio/wav", "inline"),
+    ".mp3": ("audio/mpeg", "inline"),
+    ".m4a": ("audio/mp4", "inline"),
+    ".mp4": ("video/mp4", "inline"),
+    ".mov": ("video/quicktime", "inline"),
 }
 
-IGNORE_FILENAMES = {
+IGNORED_SERVER_FILES = {
     "dg1__ds_dir_hdr",
     "thumbs.db",
     ".ds_store",
+    "desktop.ini",
 }
 
 
-def normalize_exhibit_name(name: str) -> str:
-    """Standardizes exhibit titles, fixing court typos like 'Tiral Exh.' -> 'Trial Exh.'."""
-    cleaned = name.strip().rstrip("/")
+@dataclass
+class CandFileEntry:
+    filename: str
+    url: str
+    size: int
+    timestamp: str
+    file_type: str
+    recommended_folder: str
+
+
+@dataclass
+class CandExhibitEntry:
+    exhibit_id: str
+    raw_dir_name: str
+    dir_url: str
+    files: List[CandFileEntry] = field(default_factory=list)
+
+
+def normalize_exhibit_name(raw_name: str) -> str:
+    """Normalizes directory/file exhibit names (e.g., fixes 'Tiral Exh.' typos)."""
+    cleaned = raw_name.strip().rstrip("/")
     cleaned = re.sub(r"^Tiral\s+Exh\.?", "Trial Exh.", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"^Trial\s+Exh([0-9])", r"Trial Exh. \1", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned
 
 
-def determine_blob_folder(
-    file_path: str | Path,
-    explicit_folder: Optional[str] = None,
-    default_pdf_folder: str = "root",
-) -> str:
+def determine_blob_folder(filename: str | Path, explicit_folder: Optional[str] = None) -> str:
     """
-    Determines the blob storage target folder:
-      - 'root': placed at the root of the bucket / prefix (returns '')
-      - 'attachments': spreadsheets, document attachments, ancillary files
-      - 'assets': photographs, images, mockups, diagrams
-      - 'audio': audio testimony, interviews, recordings
-      - Any custom / new folder specified by explicit_folder (e.g. 'reports', 'transcripts', etc.)
+    Determines the target folder inside the R2 bucket for an exhibit asset.
+
+    Supported built-in conventions:
+      - 'root' or '': placed directly at bucket root (default for primary trial exhibit PDFs)
+      - 'attachments': spreadsheets (.xls, .xlsx, .csv), Word docs, or files with 'attachment' in name
+      - 'assets': images (.png, .jpg, .jpeg, .svg, .webp, .gif)
+      - 'audio': audio/video recordings (.wav, .mp3, .m4a, .mp4, .mov)
+      - Any custom folder string (e.g. 'forensics/logs'): creates/uses that folder path in R2
     """
     if explicit_folder is not None:
-        folder_clean = explicit_folder.strip().strip("/")
-        if folder_clean.lower() in ("root", "/", "", "none", "."):
+        cleaned = explicit_folder.strip().strip("/")
+        if cleaned.lower() in ("root", "", "."):
             return ""
-        return folder_clean
+        return cleaned
 
-    p = Path(file_path)
+    p = Path(filename)
     ext = p.suffix.lower()
     name_lower = p.name.lower()
 
-    # SQLite databases -> db
-    if ext in (".db", ".sqlite", ".sqlite3"):
-        return "db"
-
-    # Audio files -> audio
-    if ext in (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"):
+    if ext in (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac", ".mp4", ".mov"):
         return "audio"
 
-    # Images & graphics -> assets
-    if ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".tiff", ".bmp"):
+    if ext in (".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".bmp", ".tiff"):
         return "assets"
 
-    # Spreadsheets and office docs -> attachments
-    if ext in (".xls", ".xlsx", ".xlsm", ".csv", ".tsv", ".doc", ".docx", ".ppt", ".pptx", ".zip"):
+    if ext in (".xls", ".xlsx", ".xlsm", ".csv", ".doc", ".docx", ".ppt", ".pptx"):
         return "attachments"
 
-    # If filename explicitly indicates attachment -> attachments
-    if "attachment" in name_lower or "attach" in name_lower:
+    if "attachment" in name_lower and ext == ".pdf":
         return "attachments"
-
-    # PDFs: default exhibit PDFs go to root (or default_pdf_folder)
-    if ext == ".pdf":
-        clean_def = default_pdf_folder.strip().strip("/")
-        return "" if clean_def.lower() in ("root", "/", "", "none") else clean_def
 
     return ""
 
 
-@dataclass
-class ExhibitFile:
-    filename: str
-    url: str
-    size: int
-    file_type: str
-    relative_path: str
-
-
-@dataclass
-class ExhibitEntry:
-    exhibit_id: str
-    court_dir_url: str
-    files: List[ExhibitFile] = field(default_factory=list)
-
-
-def parse_iis_directory_listing(html_text: str, parent_url: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str, int]]]:
+def parse_iis_directory_listing(
+    html_text: str, base_url: str
+) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str, int, str]]]:
     """
-    Parses an IIS pre-formatted directory listing HTML page.
+    Parses the Microsoft-IIS/8.5 directory listing HTML from files.cand.uscourts.gov.
+
     Returns:
-      dirs: list of (relative_or_full_url, name)
-      files: list of (relative_or_full_url, name, size_in_bytes)
+      - directories: List of (full_url, dir_display_name)
+      - files: List of (full_url, filename, size_bytes, timestamp_str)
     """
-    dirs: List[Tuple[str, str]] = []
-    files: List[Tuple[str, str, int]] = []
+    directories: List[Tuple[str, str]] = []
+    files: List[Tuple[str, str, int, str]] = []
 
-    lines = re.split(r"(?:<br\s*/?>|\r?\n)", html_text, flags=re.IGNORECASE)
-    file_regex = re.compile(
-        r"[0-9/:\sAPMapm]+\s+([0-9]+)\s+<A\s+HREF=[\"']([^\"']+)[\"']>([^<]+)</A>",
+    pattern = re.compile(
+        r"(\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}\s+(?:AM|PM))\s+"
+        r"(&lt;dir&gt;|<dir>|\d+)\s+"
+        r'<A\s+HREF="([^"]+)">([^<]+)</A>',
         re.IGNORECASE,
     )
-    dir_regex = re.compile(
-        r"[0-9/:\sAPMapm]+\s+(?:&lt;dir&gt;|<dir>)\s+<A\s+HREF=[\"']([^\"']+)[\"']>([^<]+)</A>",
-        re.IGNORECASE,
-    )
-    generic_link_regex = re.compile(r"<A\s+HREF=[\"']([^\"']+)[\"']>([^<]+)</A>", re.IGNORECASE)
 
-    matched_any = False
-    for line in lines:
-        line_clean = line.strip()
-        if not line_clean:
+    for match in pattern.finditer(html_text):
+        ts_str = re.sub(r"\s+", " ", match.group(1).strip())
+        size_or_dir = match.group(2).strip().lower()
+        href = html.unescape(match.group(3).strip())
+        display_name = html.unescape(match.group(4).strip())
+
+        if display_name.lower() == "[to parent directory]":
             continue
 
-        dir_match = dir_regex.search(line_clean)
-        if dir_match:
-            matched_any = True
-            href, text = dir_match.groups()
-            text_clean = text.strip()
-            if text_clean and not text_clean.startswith("[To Parent"):
-                dirs.append((href, text_clean))
+        if display_name.lower() in IGNORED_SERVER_FILES:
             continue
 
-        file_match = file_regex.search(line_clean)
-        if file_match:
-            matched_any = True
-            size_str, href, text = file_match.groups()
-            text_clean = text.strip()
-            if text_clean.lower() not in IGNORE_FILENAMES:
-                files.append((href, text_clean, int(size_str)))
-            continue
+        full_url = urllib.parse.urljoin(base_url, href)
 
-    if not matched_any:
-        for href, text in generic_link_regex.findall(html_text):
-            text_clean = text.strip()
-            if not text_clean or text_clean.startswith("[To Parent"):
-                continue
-            if href.endswith("/"):
-                dirs.append((href, text_clean))
-            elif text_clean.lower() not in IGNORE_FILENAMES:
-                files.append((href, text_clean, 0))
+        if "dir" in size_or_dir:
+            directories.append((full_url, display_name))
+        else:
+            try:
+                size_bytes = int(size_or_dir)
+            except ValueError:
+                size_bytes = 0
+            files.append((full_url, display_name, size_bytes, ts_str))
 
-    return dirs, files
+    return directories, files
 
 
 class CandCrawler:
-    """Crawls and indexes all trial exhibits from the CAND server."""
+    """Crawls the court IIS directory listing and builds the complete exhibits manifest."""
 
-    def __init__(self, root_url: str = DEFAULT_CAND_ROOT_URL, timeout: int = 20):
-        self.root_url = root_url.rstrip("/") + "/"
+    def __init__(self, root_url: str = DEFAULT_CAND_ROOT_URL, timeout: int = 30):
+        self.root_url = root_url
         self.timeout = timeout
 
-    def _fetch_url(self, url: str) -> str:
+    def _fetch_html(self, url: str) -> str:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=self.timeout) as response:
-            return response.read().decode("utf-8", errors="replace")
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            return resp.read().decode("utf-8", errors="replace")
 
-    def crawl_root(self) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str, int]]]:
-        """Fetches and parses the root court directory."""
-        html = self._fetch_url(self.root_url)
-        return parse_iis_directory_listing(html, self.root_url)
-
-    def crawl_directory(self, dir_href: str, dir_name: str) -> ExhibitEntry:
-        """Fetches the contents of an exhibit directory and returns its ExhibitEntry."""
-        full_dir_url = urllib.parse.urljoin(self.root_url, dir_href)
-        if not full_dir_url.endswith("/"):
-            full_dir_url += "/"
-
-        norm_id = normalize_exhibit_name(dir_name)
-        entry = ExhibitEntry(exhibit_id=norm_id, court_dir_url=full_dir_url)
-
+    def _crawl_subdir(self, dir_url: str, raw_name: str) -> CandExhibitEntry:
+        norm_id = normalize_exhibit_name(raw_name)
+        entry = CandExhibitEntry(exhibit_id=norm_id, raw_dir_name=raw_name, dir_url=dir_url)
         try:
-            html = self._fetch_url(full_dir_url)
-            _, files = parse_iis_directory_listing(html, full_dir_url)
-            for file_href, file_name, file_size in files:
-                if file_name.lower() in IGNORE_FILENAMES:
-                    continue
-                file_url = urllib.parse.urljoin(full_dir_url, file_href)
-                ext = Path(file_name).suffix.lower()
-                rel_path = f"{norm_id}/{file_name}"
+            sub_html = self._fetch_html(dir_url)
+            _, sub_files = parse_iis_directory_listing(sub_html, dir_url)
+            for f_url, f_name, f_size, f_ts in sub_files:
+                ext = Path(f_name).suffix.lower().lstrip(".") or "unknown"
+                rec_folder = determine_blob_folder(f_name) or "root"
                 entry.files.append(
-                    ExhibitFile(
-                        filename=file_name,
-                        url=file_url,
-                        size=file_size,
-                        file_type=ext.lstrip("."),
-                        relative_path=rel_path,
+                    CandFileEntry(
+                        filename=f_name,
+                        url=f_url,
+                        size=f_size,
+                        timestamp=f_ts,
+                        file_type=ext,
+                        recommended_folder=rec_folder,
                     )
                 )
-        except Exception as err:
-            print(f"Warning: Failed to crawl {full_dir_url}: {err}", file=sys.stderr)
-
+        except Exception as e:
+            print(f"Warning: Failed to crawl {dir_url}: {e}", file=sys.stderr)
         return entry
 
-    def build_manifest(self, max_workers: int = 8, progress_callback: Optional[Any] = None) -> Dict[str, Any]:
-        """Crawls root and all exhibit subdirectories concurrently."""
-        print(f"Connecting to court directory: {self.root_url}...")
-        subdirs, root_files = self.crawl_root()
-        print(f"Found {len(subdirs)} exhibit directories and {len(root_files)} root files.")
+    def build_manifest(self, max_workers: int = 8, progress_callback=None) -> Dict[str, Any]:
+        print(f"Fetching root directory: {self.root_url}")
+        root_html = self._fetch_html(self.root_url)
+        dirs, root_files = parse_iis_directory_listing(root_html, self.root_url)
 
         exhibits: Dict[str, Any] = {}
 
-        for file_href, file_name, file_size in root_files:
-            if file_name.lower() in IGNORE_FILENAMES:
-                continue
-            ext = Path(file_name).suffix.lower()
-            exhibit_name = normalize_exhibit_name(Path(file_name).stem)
-            file_url = urllib.parse.urljoin(self.root_url, file_href)
-            entry = exhibits.setdefault(
-                exhibit_name,
-                {
-                    "exhibit_id": exhibit_name,
-                    "court_dir_url": self.root_url,
-                    "files": [],
-                },
-            )
-            entry["files"].append(
-                {
-                    "filename": file_name,
-                    "url": file_url,
-                    "size": file_size,
-                    "file_type": ext.lstrip("."),
-                    "relative_path": f"{exhibit_name}/{file_name}",
-                }
-            )
+        for f_url, f_name, f_size, f_ts in root_files:
+            ex_id = normalize_exhibit_name(Path(f_name).stem)
+            ext = Path(f_name).suffix.lower().lstrip(".") or "unknown"
+            rec_folder = determine_blob_folder(f_name) or "root"
+            exhibits[ex_id] = {
+                "exhibit_id": ex_id,
+                "raw_dir_name": "",
+                "dir_url": self.root_url,
+                "files": [
+                    asdict(
+                        CandFileEntry(
+                            filename=f_name,
+                            url=f_url,
+                            size=f_size,
+                            timestamp=f_ts,
+                            file_type=ext,
+                            recommended_folder=rec_folder,
+                        )
+                    )
+                ],
+            }
 
-        total_dirs = len(subdirs)
+        total_dirs = len(dirs)
+        print(f"Found {total_dirs} exhibit directories and {len(root_files)} root files. Crawling subdirectories...")
+
         completed = 0
-
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_to_dir = {
-                executor.submit(self.crawl_directory, href, name): (href, name)
-                for href, name in subdirs
+                executor.submit(self._crawl_subdir, d_url, d_name): (d_url, d_name)
+                for d_url, d_name in dirs
             }
             for future in concurrent.futures.as_completed(future_to_dir):
                 entry = future.result()
                 if entry.files:
                     exhibits[entry.exhibit_id] = {
                         "exhibit_id": entry.exhibit_id,
-                        "court_dir_url": entry.court_dir_url,
+                        "raw_dir_name": entry.raw_dir_name,
+                        "dir_url": entry.dir_url,
                         "files": [asdict(f) for f in entry.files],
                     }
                 completed += 1
@@ -352,7 +309,7 @@ class CandCrawler:
 
 
 class R2BlobStorage:
-    """Interacts directly with Cloudflare R2 / S3 Blob Storage as the single source of truth."""
+    """Interacts directly with Cloudflare R2 / S3 Blob Storage for exhibit files and comparison."""
 
     def __init__(
         self,
@@ -364,8 +321,12 @@ class R2BlobStorage:
     ):
         self.account_id = account_id if account_id is not None else os.getenv("R2_ACCOUNT_ID")
         self.access_key_id = access_key_id if access_key_id is not None else os.getenv("R2_ACCESS_KEY_ID")
-        self.secret_access_key = secret_access_key if secret_access_key is not None else os.getenv("R2_SECRET_ACCESS_KEY")
-        self.bucket_name = bucket_name if bucket_name is not None else os.getenv("R2_BUCKET_NAME", "theranos-exhibits")
+        self.secret_access_key = (
+            secret_access_key if secret_access_key is not None else os.getenv("R2_SECRET_ACCESS_KEY")
+        )
+        self.bucket_name = (
+            bucket_name if bucket_name is not None else os.getenv("R2_BUCKET_NAME", "theranos-exhibits")
+        )
         self.prefix = prefix.strip("/")
         self._s3 = None
         self._remote_keys_cache: Optional[Dict[str, Dict[str, Any]]] = None
@@ -396,9 +357,8 @@ class R2BlobStorage:
 
     def list_remote_objects(self, force_refresh: bool = False) -> Dict[str, Dict[str, Any]]:
         """
-        Lists all objects in the bucket (prefix filtered).
+        Lists all exhibit objects in the R2 bucket (prefix filtered).
         Returns a mapping of relative basename/key -> metadata {size, etag, key}.
-        This provides the single source of truth for what has been uploaded.
         """
         if self._remote_keys_cache is not None and not force_refresh:
             return self._remote_keys_cache
@@ -449,7 +409,7 @@ class R2BlobStorage:
         key: Optional[str] = None,
     ) -> str:
         """
-        Uploads a file directly to Cloudflare R2 blob storage.
+        Uploads an exhibit file directly to Cloudflare R2 blob storage.
 
         Folder options:
           - 'root': placed at top-level
@@ -496,67 +456,56 @@ class R2BlobStorage:
 
         return final_key
 
-    def resolve_key(self, key: str = DEFAULT_DB_BLOB_KEY) -> str:
-        clean_key = key.strip("/")
-        return f"{self.prefix}/{clean_key}" if self.prefix else clean_key
 
-    def upload_db(
+class CloudflareD1Storage:
+    """Interacts directly with Cloudflare D1 SQL database via the Cloudflare REST API."""
+
+    def __init__(
         self,
-        db_path: Path | str = DEFAULT_DB_PATH,
-        key: str = DEFAULT_DB_BLOB_KEY,
-    ) -> str:
-        """Uploads the SQLite database file to Cloudflare R2 (default key: db/theranos.db)."""
-        path = Path(db_path)
-        if not path.exists():
-            raise FileNotFoundError(f"SQLite database not found: {path}")
-        # Ensure WAL changes are checkpointed into the main .db file before uploading
-        try:
-            with sqlite3.connect(path) as conn:
-                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
-        except Exception:
-            pass
-        return self.upload_file(path, folder="db", key=self.resolve_key(key))
+        account_id: Optional[str] = None,
+        database_id: Optional[str] = None,
+        api_token: Optional[str] = None,
+    ):
+        self.account_id = (
+            account_id
+            if account_id is not None
+            else (os.getenv("CLOUDFLARE_ACCOUNT_ID") or os.getenv("R2_ACCOUNT_ID"))
+        )
+        self.database_id = (
+            database_id if database_id is not None else os.getenv("D1_DATABASE_ID", DEFAULT_D1_DATABASE_ID)
+        )
+        self.api_token = api_token if api_token is not None else os.getenv("CLOUDFLARE_API_TOKEN")
 
-    def download_db(
-        self,
-        dest_path: Path | str = DEFAULT_DB_PATH,
-        key: str = DEFAULT_DB_BLOB_KEY,
-        public_base_url: Optional[str] = None,
-    ) -> bool:
-        """Downloads the SQLite database from Cloudflare R2 (via S3 API or public R2 URL)."""
-        target = Path(dest_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        final_key = self.resolve_key(key)
-        tmp_path = target.with_suffix(f"{target.suffix}.tmp")
+    def is_configured(self) -> bool:
+        return bool(self.account_id and self.database_id and self.api_token)
 
-        if self.is_configured():
-            try:
-                s3 = self._get_client()
-                s3.download_file(self.bucket_name, final_key, str(tmp_path))
-                if tmp_path.exists() and tmp_path.stat().st_size > 0:
-                    tmp_path.replace(target)
-                    return True
-            except Exception:
-                if tmp_path.exists():
-                    tmp_path.unlink(missing_ok=True)
-
-        base_url = (public_base_url or DEFAULT_BLOB_PUBLIC_URL).rstrip("/")
-        url = f"{base_url}/{final_key}"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_path, "wb") as out:
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-            if tmp_path.exists() and tmp_path.stat().st_size > 0:
-                tmp_path.replace(target)
-                return True
-        except Exception:
-            if tmp_path.exists():
-                tmp_path.unlink(missing_ok=True)
-        return False
+    def query(self, sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
+        if not self.is_configured():
+            raise ValueError(
+                "Missing Cloudflare D1 credentials. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)."
+            )
+        url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/d1/database/{self.database_id}/query"
+        body = json.dumps({"sql": sql, "params": params or []}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {self.api_token}",
+                "Content-Type": "application/json",
+                "User-Agent": USER_AGENT,
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if not payload.get("success"):
+            errors = payload.get("errors") or []
+            msg = errors[0].get("message") if errors else "Unknown Cloudflare D1 error"
+            raise RuntimeError(f"Cloudflare D1 error: {msg}")
+        result_list = payload.get("result") or []
+        if not result_list:
+            return []
+        return result_list[0].get("results") or []
 
 
 class BatchDownloader:
@@ -588,7 +537,6 @@ class BatchDownloader:
         target_dir.mkdir(parents=True, exist_ok=True)
         target_file = target_dir / filename
 
-        # Skip if already downloaded and size matches
         downloaded = False
         if not force and target_file.exists() and target_file.stat().st_size > 0:
             if expected_size == 0 or target_file.stat().st_size == expected_size:
@@ -609,15 +557,14 @@ class BatchDownloader:
             except Exception as e:
                 if temp_file.exists():
                     temp_file.unlink()
-                raise RuntimeError(f"Failed to download {url}: {e}")
+                raise RuntimeError(f"Failed to download {url}: {e}") from e
 
-        # If requested, upload the downloaded file itself directly to blob
         if upload_to_blob and self.blob_storage and self.blob_storage.is_configured():
             try:
                 uploaded_key = self.blob_storage.upload_file(target_file, folder=folder)
-                print(f"    Uploaded to blob -> {uploaded_key}")
+                print(f"    -> Uploaded to R2: {uploaded_key}")
             except Exception as e:
-                print(f"    Blob upload failed for {target_file.name}: {e}", file=sys.stderr)
+                print(f"    -> Warning: R2 upload failed for {target_file.name}: {e}", file=sys.stderr)
 
         return target_file
 
@@ -645,78 +592,106 @@ class BatchDownloader:
         return results
 
 
-RAW_EVIDENCE_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS raw_evidence (
-  seq INTEGER PRIMARY KEY AUTOINCREMENT,
-  signature TEXT NOT NULL UNIQUE,
-  exhibit TEXT,
-  timestamp_utc TEXT NOT NULL,
-  title TEXT NOT NULL,
-  item_json TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_raw_evidence_time ON raw_evidence (timestamp_utc, title, seq);
-CREATE INDEX IF NOT EXISTS idx_raw_evidence_exhibit ON raw_evidence (exhibit);
-"""
-
-
 class ExhibitIngestor:
-    """Parses downloaded files using EvidencePipeline and stores raw items in SQLite (ui/db/theranos.db)."""
+    """
+    Parses downloaded files using EvidencePipeline and stores deduplicated records in
+    Cloudflare D1 (`raw_evidence` + compiled `cards`), or an optional local SQLite `db_path` for tests.
+    """
 
     def __init__(
         self,
         db_path: Optional[Path] = None,
         timeline_path: Optional[Path] = None,
+        d1_storage: Optional[CloudflareD1Storage] = None,
         enable_ocr: bool = True,
     ):
-        resolved = Path(db_path or timeline_path or DEFAULT_DB_PATH)
-        self.db_path = resolved
-        self.timeline_path = resolved
+        resolved_path = timeline_path if timeline_path is not None else db_path
+        self.db_path = Path(resolved_path) if resolved_path is not None else None
+        self.timeline_path = self.db_path
+        self.d1 = d1_storage or CloudflareD1Storage()
         self.enable_ocr = enable_ocr
-        self._ensure_schema()
 
-    def _ensure_schema(self) -> None:
+    def _ensure_local_schema(self) -> None:
+        if self.db_path is None:
+            return
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        schema_sql = RAW_EVIDENCE_SCHEMA_SQL
-        repo_schema = Path(__file__).resolve().parent.parent / DEFAULT_SCHEMA_PATH
-        if repo_schema.exists():
-            schema_sql = repo_schema.read_text(encoding="utf-8") + "\n" + RAW_EVIDENCE_SCHEMA_SQL
         with sqlite3.connect(self.db_path) as conn:
-            conn.executescript(schema_sql)
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS raw_evidence (
+                  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                  signature TEXT NOT NULL UNIQUE,
+                  exhibit TEXT,
+                  timestamp_utc TEXT NOT NULL,
+                  title TEXT NOT NULL,
+                  item_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_raw_evidence_time ON raw_evidence (timestamp_utc, title, seq);
+                CREATE INDEX IF NOT EXISTS idx_raw_evidence_exhibit ON raw_evidence (exhibit);
+                """
+            )
 
     def insert_raw_items(self, items: List[Dict[str, Any]]) -> int:
-        self._ensure_schema()
+        if not items:
+            return 0
+
+        if self.db_path is not None:
+            self._ensure_local_schema()
+            added_count = 0
+            with sqlite3.connect(self.db_path) as conn:
+                for rec in items:
+                    sig = self._item_signature(rec)
+                    prov = rec.get("provenance") or {}
+                    raw_exh = prov.get("exhibit")
+                    exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
+                    ts = rec.get("timestamp_utc") or "9999-99-99"
+                    title = rec.get("title") or ""
+                    item_json = json.dumps(rec, ensure_ascii=False)
+                    cur = conn.execute(
+                        "INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (?, ?, ?, ?, ?)",
+                        (sig, exhibit, ts, title, item_json),
+                    )
+                    if cur.rowcount > 0:
+                        added_count += cur.rowcount
+                conn.commit()
+            return added_count
+
+        existing_rows = self.d1.query("SELECT signature FROM raw_evidence")
+        seen_sigs: Set[str] = {str(r.get("signature", "")) for r in existing_rows}
+
         added_count = 0
-        with sqlite3.connect(self.db_path) as conn:
-            cur = conn.cursor()
-            for rec in items:
-                sig = self._item_signature(rec)
-                prov = rec.get("provenance") or {}
-                raw_exh = prov.get("exhibit")
-                exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
-                ts = rec.get("timestamp_utc") or "9999-99-99"
-                title = rec.get("title") or ""
-                item_json = json.dumps(rec, ensure_ascii=False)
-                cur.execute(
-                    """
-                    INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    (sig, exhibit, ts, title, item_json),
-                )
-                if cur.rowcount and cur.rowcount > 0:
-                    added_count += cur.rowcount
-            conn.commit()
+        for rec in items:
+            sig = self._item_signature(rec)
+            if sig in seen_sigs:
+                continue
+            seen_sigs.add(sig)
+            prov = rec.get("provenance") or {}
+            raw_exh = prov.get("exhibit")
+            exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
+            ts = rec.get("timestamp_utc") or "9999-99-99"
+            title = rec.get("title") or ""
+            item_json = json.dumps(rec, ensure_ascii=False)
+            self.d1.query(
+                "INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (?, ?, ?, ?, ?)",
+                [sig, exhibit, ts, title, item_json],
+            )
+            added_count += 1
+
         return added_count
 
     def load_raw_items(self) -> List[Dict[str, Any]]:
-        if not self.db_path.exists():
-            return []
-        self._ensure_schema()
-        with sqlite3.connect(self.db_path) as conn:
-            rows = conn.execute(
-                "SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq"
-            ).fetchall()
-            return [json.loads(r[0]) for r in rows]
+        if self.db_path is not None:
+            if not self.db_path.exists():
+                return []
+            self._ensure_local_schema()
+            with sqlite3.connect(self.db_path) as conn:
+                rows = conn.execute(
+                    "SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq"
+                ).fetchall()
+                return [json.loads(r[0]) for r in rows]
+
+        rows = self.d1.query("SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq")
+        return [json.loads(r["item_json"]) for r in rows if r.get("item_json")]
 
     def _load_timeline(self) -> List[Dict[str, Any]]:
         return self.load_raw_items()
@@ -725,20 +700,34 @@ class ExhibitIngestor:
         self.insert_raw_items(items)
 
     def get_timeline_stats(self) -> Tuple[int, Set[str], int]:
-        if not self.db_path.exists():
-            return 0, set(), 0
-        self._ensure_schema()
-        with sqlite3.connect(self.db_path) as conn:
-            raw_count = conn.execute("SELECT COUNT(*) FROM raw_evidence").fetchone()[0]
-            exh_rows = conn.execute(
-                "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
-            ).fetchall()
-            exhibit_ids = {normalize_exhibit_name(r[0]) for r in exh_rows if r[0]}
-            try:
-                cards_count = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
-            except sqlite3.OperationalError:
-                cards_count = 0
-            return int(raw_count), exhibit_ids, int(cards_count)
+        if self.db_path is not None:
+            if not self.db_path.exists():
+                return 0, set(), 0
+            self._ensure_local_schema()
+            with sqlite3.connect(self.db_path) as conn:
+                raw_count = conn.execute("SELECT COUNT(*) FROM raw_evidence").fetchone()[0]
+                exh_rows = conn.execute(
+                    "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
+                ).fetchall()
+                exhibit_ids = {normalize_exhibit_name(r[0]) for r in exh_rows if r[0]}
+                try:
+                    cards_count = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+                except sqlite3.OperationalError:
+                    cards_count = 0
+                return int(raw_count), exhibit_ids, int(cards_count)
+
+        counts = self.d1.query(
+            "SELECT (SELECT COUNT(*) FROM raw_evidence) AS raw_count, (SELECT COUNT(*) FROM cards) AS card_count"
+        )
+        raw_count = int(counts[0].get("raw_count", 0)) if counts else 0
+        cards_count = int(counts[0].get("card_count", 0)) if counts else 0
+        exh_rows = self.d1.query(
+            "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
+        )
+        exhibit_ids = {
+            normalize_exhibit_name(str(r["exhibit"])) for r in exh_rows if r.get("exhibit")
+        }
+        return raw_count, exhibit_ids, cards_count
 
     def import_json_file(self, json_path: Path) -> int:
         with open(json_path, "r", encoding="utf-8") as f:
@@ -756,43 +745,21 @@ class ExhibitIngestor:
 
     def compile_cards(
         self,
-        sync_d1: bool = True,
-        remote: bool = False,
+        remote: bool = True,
         import_json: Optional[Path] = None,
-        upload_blob: bool = False,
-        blob_storage: Optional[R2BlobStorage] = None,
     ) -> bool:
-        if not self.db_path.exists() and blob_storage is not None:
-            if blob_storage.download_db(self.db_path):
-                print(f"Pulled latest database from R2 into {self.db_path}")
-
-        if import_json and import_json.exists():
-            imported = self.import_json_file(import_json)
-            print(f"Imported {imported} raw item(s) from {import_json} into {self.db_path}")
-
         ui_dir = Path(__file__).resolve().parent.parent / "ui"
         script_path = ui_dir / "scripts" / "db-sync.ts"
         if not script_path.exists():
             print(f"Warning: {script_path} not found, skipping card compilation.", file=sys.stderr)
             return False
 
-        cmd = ["bun", "scripts/db-sync.ts", "--sqlite", str(self.db_path.resolve())]
-        if not sync_d1:
-            cmd.append("--sqlite-only")
-        elif remote:
-            cmd.append("--remote")
-        else:
-            cmd.append("--local")
+        cmd = ["bun", "scripts/db-sync.ts", "--remote" if remote else "--local"]
+        if import_json and import_json.exists():
+            cmd.extend(["--import-json", str(import_json.resolve())])
 
         res = subprocess.run(cmd, cwd=str(ui_dir))
-        if res.returncode != 0:
-            return False
-
-        if upload_blob and blob_storage is not None and blob_storage.is_configured():
-            uploaded_key = blob_storage.upload_db(self.db_path)
-            print(f"Uploaded compiled SQLite database {self.db_path} -> R2 ({uploaded_key})")
-
-        return True
+        return res.returncode == 0
 
     @staticmethod
     def _item_signature(item: Dict[str, Any]) -> str:
@@ -868,6 +835,14 @@ def get_blob_storage_from_args(args: argparse.Namespace) -> R2BlobStorage:
         secret_access_key=getattr(args, "access_key", None),
         bucket_name=getattr(args, "bucket", None),
         prefix=getattr(args, "prefix", ""),
+    )
+
+
+def get_d1_storage_from_args(args: argparse.Namespace) -> CloudflareD1Storage:
+    return CloudflareD1Storage(
+        account_id=getattr(args, "account_id", None),
+        database_id=getattr(args, "d1_id", None),
+        api_token=getattr(args, "api_token", None),
     )
 
 
@@ -953,25 +928,32 @@ def handle_status(args: argparse.Namespace) -> None:
     total_manifest = len(all_exhibits)
 
     blob = get_blob_storage_from_args(args)
-    db_path = Path(getattr(args, "db", None) or args.timeline)
+    d1 = get_d1_storage_from_args(args)
+    db_arg = getattr(args, "db", None)
+    db_path = Path(db_arg) if db_arg else None
 
     existing_timeline_count = 0
     compiled_cards_count = 0
     timeline_exhibit_ids: Set[str] = set()
-    if not db_path.exists():
-        blob.download_db(db_path)
-    if db_path.exists():
+    d1_connected = False
+
+    if db_path is not None or d1.is_configured():
         try:
-            ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+            ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
             existing_timeline_count, timeline_exhibit_ids, compiled_cards_count = ingestor.get_timeline_stats()
-        except Exception:
-            pass
+            d1_connected = True
+        except Exception as e:
+            print(f"Warning: Could not query D1 database: {e}", file=sys.stderr)
 
     print("=" * 60)
     print(" CAND Trial Exhibits Synchronization Status")
     print("=" * 60)
     print(f"Total Exhibits in Manifest:   {total_manifest}")
     print(f"Total Files in Manifest:      {manifest.get('total_files', 0)}")
+    if d1_connected:
+        print(f"Cloudflare D1 Database:       {DEFAULT_D1_DATABASE_NAME} ({d1.database_id}) [Connected]")
+    else:
+        print("Cloudflare D1 Database:       Not configured (Set CLOUDFLARE_API_TOKEN)")
     print(f"Exhibits in Active Timeline:  {len(timeline_exhibit_ids)}")
     print(f"Total Timeline Record Items:  {existing_timeline_count}")
     print(f"Compiled Timeline Cards:      {compiled_cards_count}")
@@ -979,9 +961,10 @@ def handle_status(args: argparse.Namespace) -> None:
     if blob.is_configured():
         try:
             remote_objs = blob.list_remote_objects()
+            unique_keys = {v["key"] for v in remote_objs.values()}
             uploaded_count = sum(1 for e in all_exhibits.values() if blob.is_exhibit_uploaded(e))
             print(f"Blob Storage Bucket:          {blob.bucket_name} (Connected)")
-            print(f"Total Objects in Bucket:      {len(remote_objs)}")
+            print(f"Total Objects in Bucket:      {len(unique_keys)}")
             print(f"Exhibits in Remote Storage:   {uploaded_count}/{total_manifest}")
 
             unuploaded = [e for e in all_exhibits.values() if not blob.is_exhibit_uploaded(e)]
@@ -1053,7 +1036,6 @@ def handle_upload(args: argparse.Namespace) -> None:
     folder_override = getattr(args, "folder", None)
     direct_files = getattr(args, "files", None)
 
-    # 1. Direct file upload path
     if direct_files:
         print(f"Uploading {len(direct_files)} explicit file(s) to Cloudflare R2 bucket '{blob.bucket_name}'...")
         uploaded_count = 0
@@ -1071,7 +1053,6 @@ def handle_upload(args: argparse.Namespace) -> None:
         print(f"\nUpload complete: {uploaded_count}/{len(direct_files)} files uploaded.")
         return
 
-    # 2. Batch exhibit upload from staged directory
     manifest = load_manifest_or_exit(Path(args.manifest))
     batch = filter_exhibits(
         manifest.get("exhibits", {}),
@@ -1107,7 +1088,7 @@ def handle_upload(args: argparse.Namespace) -> None:
 
 
 def handle_upload_file(args: argparse.Namespace) -> None:
-    """Direct upload command for a single file to a specified or auto-detected folder."""
+    """Direct upload command for a single exhibit file to a specified or auto-detected R2 folder."""
     blob = get_blob_storage_from_args(args)
     if not blob.is_configured():
         print(
@@ -1127,14 +1108,14 @@ def handle_upload_file(args: argparse.Namespace) -> None:
 
 
 def handle_ingest(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
+    db_arg = getattr(args, "db", None)
+    db_path = Path(db_arg) if db_arg else None
+    d1 = get_d1_storage_from_args(args)
     blob = get_blob_storage_from_args(args)
-    if not db_path.exists():
-        if blob.download_db(db_path):
-            print(f"Pulled existing SQLite database from R2 into {db_path}")
 
     ingestor = ExhibitIngestor(
         db_path=db_path,
+        d1_storage=d1,
         enable_ocr=not args.no_ocr,
     )
 
@@ -1152,7 +1133,8 @@ def handle_ingest(args: argparse.Namespace) -> None:
     )
 
     staged_dir = Path(args.dest)
-    print(f"Ingesting {len(batch)} exhibits into SQLite raw_evidence ({db_path})...")
+    target_desc = str(db_path) if db_path else f"Cloudflare D1 ({d1.database_id})"
+    print(f"Ingesting {len(batch)} exhibits into raw_evidence ({target_desc})...")
     total_added = 0
 
     for idx, ex in enumerate(batch, 1):
@@ -1167,97 +1149,58 @@ def handle_ingest(args: argparse.Namespace) -> None:
         print(f"[{idx}/{len(batch)}] {ex_id}: Extracted and added {added} new raw evidence records.")
         total_added += added
 
-    print(f"\nIngest batch complete: Added {total_added} raw records to {db_path}.")
+    print(f"\nIngest batch complete: Added {total_added} raw records to {target_desc}.")
     if not getattr(args, "no_compile", False) and (total_added > 0 or getattr(args, "compile", False)):
-        print("Compiling raw_evidence into timeline cards and syncing...")
-        ingestor.compile_cards(
-            sync_d1=not getattr(args, "sqlite_only", False),
-            remote=getattr(args, "remote_d1", False),
-            upload_blob=not getattr(args, "no_blob_db", False),
-            blob_storage=blob,
-        )
+        print("Compiling raw_evidence into timeline cards in Cloudflare D1...")
+        ingestor.compile_cards(remote=not getattr(args, "local_d1", False))
 
 
 def handle_compile(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
-    blob = get_blob_storage_from_args(args)
-    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    db_arg = getattr(args, "db", None)
+    db_path = Path(db_arg) if db_arg else None
+    d1 = get_d1_storage_from_args(args)
+    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
     import_json = Path(args.import_json) if getattr(args, "import_json", None) else None
     ok = ingestor.compile_cards(
-        sync_d1=not getattr(args, "sqlite_only", False),
-        remote=getattr(args, "remote", False),
+        remote=not getattr(args, "local_d1", False),
         import_json=import_json,
-        upload_blob=not getattr(args, "no_blob_db", False),
-        blob_storage=blob,
     )
     if not ok:
         sys.exit(1)
 
 
-def handle_db_push(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
-    blob = get_blob_storage_from_args(args)
-    if not blob.is_configured():
-        print("Error: Cloudflare R2 credentials not configured.", file=sys.stderr)
-        sys.exit(1)
-    if not db_path.exists():
-        print(f"Error: SQLite database not found at {db_path}", file=sys.stderr)
-        sys.exit(1)
-    key = blob.upload_db(db_path, key=getattr(args, "key", DEFAULT_DB_BLOB_KEY))
-    print(f"Successfully pushed {db_path} ({db_path.stat().st_size:,} B) -> R2 '{blob.bucket_name}/{key}'")
-
-
-def handle_db_pull(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
-    blob = get_blob_storage_from_args(args)
-    key = getattr(args, "key", DEFAULT_DB_BLOB_KEY)
-    ok = blob.download_db(db_path, key=key, public_base_url=getattr(args, "blob_url", None))
-    if not ok:
-        print(f"Error: Failed to pull {key} from R2 into {db_path}", file=sys.stderr)
-        sys.exit(1)
-    print(f"Successfully pulled R2 '{key}' -> {db_path} ({db_path.stat().st_size:,} B)")
-
-
 def handle_export_json(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
-    blob = get_blob_storage_from_args(args)
-    if not db_path.exists():
-        blob.download_db(db_path)
-    if not db_path.exists():
-        print(f"Error: SQLite database not found at {db_path}", file=sys.stderr)
-        sys.exit(1)
-    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    db_arg = getattr(args, "db", None)
+    db_path = Path(db_arg) if db_arg else None
+    d1 = get_d1_storage_from_args(args)
+    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
     out_path = Path(args.file)
     count = ingestor.export_json_file(out_path)
-    print(f"Exported {count} raw evidence item(s) from {db_path} -> {out_path}")
+    print(f"Exported {count} raw evidence item(s) -> {out_path}")
 
 
 def handle_import_json(args: argparse.Namespace) -> None:
-    db_path = Path(getattr(args, "db", None) or args.timeline)
-    blob = get_blob_storage_from_args(args)
-    if not db_path.exists():
-        blob.download_db(db_path)
     in_path = Path(args.file)
     if not in_path.exists():
         print(f"Error: JSON file not found: {in_path}", file=sys.stderr)
         sys.exit(1)
-    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    db_arg = getattr(args, "db", None)
+    db_path = Path(db_arg) if db_arg else None
+    d1 = get_d1_storage_from_args(args)
+    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
     ok = ingestor.compile_cards(
-        sync_d1=not getattr(args, "sqlite_only", False),
-        remote=getattr(args, "remote", False),
+        remote=not getattr(args, "local_d1", False),
         import_json=in_path,
-        upload_blob=not getattr(args, "no_blob_db", False),
-        blob_storage=blob,
     )
     if not ok:
         sys.exit(1)
 
 
 def handle_run(args: argparse.Namespace) -> None:
-    """End-to-end execution: download -> (upload if configured) -> ingest."""
+    """End-to-end execution: download -> (upload to R2 if configured) -> ingest & compile to D1."""
     manifest_path = Path(args.manifest)
     if not manifest_path.exists():
-        print(f"Manifest not found. Indexing court directory first...")
+        print("Manifest not found. Indexing court directory first...")
         handle_index(args)
 
     print("\n--- Step 1: Downloading Batch ---")
@@ -1273,7 +1216,7 @@ def handle_run(args: argparse.Namespace) -> None:
     else:
         print("\n--- Step 2: Skipping R2 Upload (credentials not set) ---")
 
-    print("\n--- Step 3: Ingesting Batch into Timeline ---")
+    print("\n--- Step 3: Ingesting Batch into Cloudflare D1 Timeline ---")
     handle_ingest(args)
 
     print("\nBatch sync completed successfully!")
@@ -1286,15 +1229,20 @@ def main() -> None:
     )
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST_PATH), help="Path to cand_manifest.json")
     parser.add_argument("--dest", default=str(DEFAULT_STAGED_DIR), help="Staging folder for exhibits")
-    parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="Path to SQLite database (ui/db/theranos.db)")
-    parser.add_argument("--timeline", default=str(DEFAULT_TIMELINE_PATH), help="Alias for --db (path to SQLite database)")
+    parser.add_argument("--db", default=None, help="Optional local SQLite database path override (for offline tests)")
 
-    # Cloudflare R2 blob storage credentials
-    parser.add_argument("--account-id", default=os.getenv("R2_ACCOUNT_ID"), help="Cloudflare Account ID")
+    # Cloudflare R2 & D1 credentials
+    parser.add_argument(
+        "--account-id",
+        default=os.getenv("CLOUDFLARE_ACCOUNT_ID") or os.getenv("R2_ACCOUNT_ID"),
+        help="Cloudflare Account ID",
+    )
     parser.add_argument("--key-id", default=os.getenv("R2_ACCESS_KEY_ID"), help="Cloudflare R2 Access Key ID")
     parser.add_argument("--access-key", default=os.getenv("R2_SECRET_ACCESS_KEY"), help="Cloudflare R2 Secret Access Key")
     parser.add_argument("--bucket", default=os.getenv("R2_BUCKET_NAME", "theranos-exhibits"), help="Cloudflare R2 Bucket name")
     parser.add_argument("--prefix", default=os.getenv("R2_PREFIX", ""), help="Bucket prefix")
+    parser.add_argument("--d1-id", default=os.getenv("D1_DATABASE_ID", DEFAULT_D1_DATABASE_ID), help="Cloudflare D1 Database ID")
+    parser.add_argument("--api-token", default=os.getenv("CLOUDFLARE_API_TOKEN"), help="Cloudflare API Token for D1")
 
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
@@ -1305,7 +1253,7 @@ def main() -> None:
     p_index.set_defaults(func=handle_index)
 
     # 2. status
-    p_status = subparsers.add_parser("status", help="Show current sync and remote blob storage status")
+    p_status = subparsers.add_parser("status", help="Show current Cloudflare D1 and R2 blob storage status")
     p_status.set_defaults(func=handle_status)
 
     # 3. find
@@ -1316,7 +1264,6 @@ def main() -> None:
     p_find.add_argument("--only-unuploaded", action="store_true", help="Only select exhibits not yet in remote blob storage")
     p_find.set_defaults(func=handle_find)
 
-    # Common batch arguments helper
     def add_batch_args(p):
         p.add_argument("--batch-size", type=int, default=25, help="Number of exhibits per batch (default: 25)")
         p.add_argument("--batch", type=int, default=None, help="Specific 1-indexed batch number to run")
@@ -1341,7 +1288,7 @@ def main() -> None:
     p_up.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or a new custom folder")
     p_up.set_defaults(func=handle_upload)
 
-    # 6. upload-file (dedicated single file upload)
+    # 6. upload-file
     p_up_file = subparsers.add_parser("upload-file", help="Upload an individual file directly to blob")
     p_up_file.add_argument("file", help="Path to file to upload")
     p_up_file.add_argument("--folder", default=None, help="Target folder: root, attachments, assets, audio, or a new custom folder")
@@ -1349,57 +1296,39 @@ def main() -> None:
     p_up_file.set_defaults(func=handle_upload_file)
 
     # 7. ingest
-    p_ing = subparsers.add_parser("ingest", help="Parse downloaded files into SQLite raw_evidence and compile cards")
+    p_ing = subparsers.add_parser("ingest", help="Parse downloaded files into Cloudflare D1 raw_evidence and compile cards")
     add_batch_args(p_ing)
     p_ing.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
     p_ing.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
-    p_ing.add_argument("--sqlite-only", action="store_true", help="Compile cards in theranos.db without syncing Wrangler D1")
-    p_ing.add_argument("--remote-d1", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
+    p_ing.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_ing.set_defaults(func=handle_ingest)
 
     # 8. compile
-    p_comp = subparsers.add_parser("compile", help="Compile raw_evidence into timeline cards in SQLite and sync D1/R2")
+    p_comp = subparsers.add_parser("compile", help="Compile raw_evidence into timeline cards in Cloudflare D1")
     p_comp.add_argument("--import-json", default=None, help="Optional JSON file of raw items to import into raw_evidence first")
-    p_comp.add_argument("--sqlite-only", action="store_true", help="Update theranos.db only without running wrangler d1")
-    p_comp.add_argument("--remote", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
-    p_comp.add_argument("--no-blob-db", action="store_true", help="Skip uploading compiled theranos.db to R2 blob storage")
+    p_comp.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_comp.set_defaults(func=handle_compile)
 
-    # 10. db-push
-    p_db_push = subparsers.add_parser("db-push", help="Upload local theranos.db SQLite database to Cloudflare R2 (db/theranos.db)")
-    p_db_push.add_argument("--key", default=DEFAULT_DB_BLOB_KEY, help="R2 object key (default: db/theranos.db)")
-    p_db_push.set_defaults(func=handle_db_push)
-
-    # 11. db-pull
-    p_db_pull = subparsers.add_parser("db-pull", help="Download theranos.db SQLite database from Cloudflare R2 to local ui/db/theranos.db")
-    p_db_pull.add_argument("--key", default=DEFAULT_DB_BLOB_KEY, help="R2 object key (default: db/theranos.db)")
-    p_db_pull.add_argument("--blob-url", default=None, help="Public R2 base URL fallback")
-    p_db_pull.set_defaults(func=handle_db_pull)
-
-    # 12. export-json
-    p_exp = subparsers.add_parser("export-json", help="Export raw_evidence from SQLite database to a JSON file")
+    # 9. export-json
+    p_exp = subparsers.add_parser("export-json", help="Export raw_evidence from Cloudflare D1 to a JSON file")
     p_exp.add_argument("file", help="Destination JSON file path")
     p_exp.set_defaults(func=handle_export_json)
 
-    # 13. import-json
-    p_imp = subparsers.add_parser("import-json", help="Import raw evidence items from JSON into SQLite, compile cards, and sync to R2")
+    # 10. import-json
+    p_imp = subparsers.add_parser("import-json", help="Import raw evidence items from JSON into Cloudflare D1 and compile cards")
     p_imp.add_argument("file", help="Source JSON file path")
-    p_imp.add_argument("--sqlite-only", action="store_true", help="Skip Wrangler D1 sync")
-    p_imp.add_argument("--remote", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
-    p_imp.add_argument("--no-blob-db", action="store_true", help="Skip uploading compiled theranos.db to R2 blob storage")
+    p_imp.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_imp.set_defaults(func=handle_import_json)
 
-    # 9. run
-    p_run = subparsers.add_parser("run", help="Run full pipeline (download -> upload -> ingest) for a batch")
-    p_run.add_argument("--url", default=DEFAULT_CAND_ROOT_URL, help="Court root directory URL")
-    p_run.add_argument("--workers", type=int, default=8, help="Concurrent workers for directory indexing")
+    # 11. run
+    p_run = subparsers.add_parser("run", help="Run full pipeline (download -> R2 upload -> D1 ingest) for a batch")
     add_batch_args(p_run)
-    p_run.add_argument("--force", action="store_true", help="Re-download files even if they already exist")
-    p_run.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or custom")
-    p_run.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
+    p_run.add_argument("--force", action="store_true", help="Force re-download of files")
+    p_run.add_argument("--upload", action="store_true", default=True, help="Upload downloaded files to R2")
+    p_run.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or a new custom folder")
+    p_run.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback during ingest")
     p_run.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
-    p_run.add_argument("--sqlite-only", action="store_true", help="Compile cards in theranos.db without syncing Wrangler D1")
-    p_run.add_argument("--remote-d1", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
+    p_run.add_argument("--local-d1", action="store_true", help="Target local Wrangler D1 instead of remote production D1")
     p_run.set_defaults(func=handle_run)
 
     args = parser.parse_args()

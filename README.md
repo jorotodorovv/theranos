@@ -4,38 +4,36 @@
 
 Created in [T3 Code](https://t3.codes).
 
-## Timeline Database & Edge API (SQLite on R2 + Cloudflare D1)
+## Timeline Database & Edge API (Cloudflare D1 + R2 Exhibits)
 
-The project uses a two-tier SQLite architecture (`ui/db/theranos.db` locally, stored canonically in **Cloudflare R2** at `db/theranos.db` and optionally synced to **Cloudflare D1** via `ui/db/schema.sql`):
+The project stores all timeline records canonically in **Cloudflare D1** (`theranos-timeline`, schema in `ui/db/schema.sql`) and uses **Cloudflare R2** (`theranos-exhibits`) exclusively for exhibit asset files (`.pdf`, `.xlsx`, `.wav`, `.png`):
 
-1. **`raw_evidence`**: Archival raw extracted exhibit records written directly by `scripts/cand_sync.py` (`theranos_parser/cand_pipeline.py`), deduplicated by SHA-256 signature.
-2. **`cards` (+ `cards_fts`, `card_actors`, `card_tags`, `meta`)**: Pre-grouped lightweight timeline cards and FTS5 search indexes compiled from `raw_evidence`.
+1. **`raw_evidence`**: Archival raw extracted exhibit records written directly to Cloudflare D1 by `scripts/cand_sync.py` (`theranos_parser/cand_pipeline.py`), deduplicated by SHA-256 signature.
+2. **`cards` (+ `cards_fts`, `card_actors`, `card_tags`, `meta`)**: Pre-grouped lightweight timeline cards and FTS5 search indexes compiled from `raw_evidence` inside Cloudflare D1.
 
-The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`). When `env.DB` (Cloudflare D1) is not bound, the Edge Function reads `db/theranos.db` directly from R2 via a `D1Like` SQLite B-tree driver (`ui/src/server/sqliteBlobDb.ts`) and caches both the parsed database in the Worker isolate and responses at the Cloudflare colo (`s-maxage=1d`).
+The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by Cloudflare D1 (`env.DB` in Workers/Pages or the Cloudflare D1 HTTP API during local dev) and edge caching (`s-maxage=1d`).
 
 ### Workflows
 
-- **Pull / Push SQLite DB with R2** (from `ui/` or via Python CLI):
+- **Compile / Sync Cards in Cloudflare D1** (from `ui/` or via Python CLI):
   ```bash
-  bun run db:pull              # downloads db/theranos.db from R2 into ui/db/theranos.db
-  bun run db:push              # compiles cards in ui/db/theranos.db and uploads to R2
-  ./scripts/cand_sync.py db-pull
-  ./scripts/cand_sync.py db-push
+  bun run db:sync              # reads raw_evidence from D1 and compiles cards/FTS5 in D1
+  ./scripts/cand_sync.py db-sync
   ```
 - **Import / Export JSON**:
   ```bash
-  bun run db:export out.json   # exports raw_evidence from SQLite to JSON
-  bun run db:import in.json    # imports JSON into raw_evidence and compiles cards
+  bun run db:export out.json   # exports raw_evidence from Cloudflare D1 to JSON
+  bun run db:import in.json    # imports JSON into raw_evidence and compiles cards in D1
   ./scripts/cand_sync.py export-json out.json
   ./scripts/cand_sync.py import-json in.json
   ```
 - **Local dev** (from `ui/`):
   ```bash
-  bun run dev                  # queries ui/db/theranos.db (auto-pulls from R2 if missing)
+  bun run dev                  # queries Cloudflare D1 directly
   ```
 - **Ingesting new CAND trial exhibits**:
   ```bash
   ./scripts/cand_sync.py ingest --batch 1
-  # Pulls db/theranos.db from R2 if missing, parses PDFs/spreadsheets into raw_evidence,
-  # compiles grouped cards, and uploads the updated theranos.db back to R2.
+  # Compares exhibits against R2/D1, uploads exhibit files to R2, writes raw_evidence to D1,
+  # and compiles grouped cards in D1.
   ```

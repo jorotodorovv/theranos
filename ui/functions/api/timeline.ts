@@ -5,8 +5,10 @@ interface Ctx {
   request: Request;
   env?: {
     DB?: D1Like;
-    BLOB_BASE_URL?: string;
-    VITE_BLOB_BASE_URL?: string;
+    CLOUDFLARE_ACCOUNT_ID?: string;
+    R2_ACCOUNT_ID?: string;
+    D1_DATABASE_ID?: string;
+    CLOUDFLARE_API_TOKEN?: string;
   };
   waitUntil?(promise: Promise<unknown>): void;
 }
@@ -26,8 +28,8 @@ export const onRequestOptions = async (): Promise<Response> =>
   new Response(null, { status: 204, headers: CORS });
 
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
-  // The corpus only changes on db-sync, so identical page requests are answered from the
-  // colo cache and never reach D1/R2 (keeps reads far below the free-tier quota).
+  // Identical page requests are answered from Cloudflare's colo cache so D1 reads stay
+  // far below the free-tier quota (5M reads/day).
   const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
   const cacheKey = new Request(request.url, { method: 'GET' });
   const hit = await cache?.match(cacheKey);
@@ -35,8 +37,11 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
 
   try {
     const params = parseTimelineQueryParams(new URL(request.url).searchParams);
-    const blobBaseUrl = env?.BLOB_BASE_URL || env?.VITE_BLOB_BASE_URL;
-    const body = await queryTimelineDb(env?.DB, params, blobBaseUrl);
+    const body = await queryTimelineDb(env?.DB, params, {
+      accountId: env?.CLOUDFLARE_ACCOUNT_ID || env?.R2_ACCOUNT_ID,
+      databaseId: env?.D1_DATABASE_ID,
+      apiToken: env?.CLOUDFLARE_API_TOKEN,
+    });
     const response = new Response(JSON.stringify(body), {
       status: 200,
       headers: {

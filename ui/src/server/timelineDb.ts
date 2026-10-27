@@ -1,11 +1,8 @@
 import type { ActorAccountSummary, TimelineCard } from '../types';
 import type { TimelineApiResponse, TimelineQueryParams } from '../utils/timelineApi';
 import { cleanActorName } from '../utils/formatters';
-import { createSqliteBufferD1, getRemoteBlobD1, parseSqliteDatabaseBuffer } from './sqliteBlobDb';
 
-export { createSqliteBufferD1, getRemoteBlobD1, parseSqliteDatabaseBuffer };
-
-/** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or SqliteBlobD1. */
+/** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or HTTP D1. */
 export interface D1Like {
   prepare(sql: string): D1StatementLike;
 }
@@ -13,6 +10,68 @@ export interface D1StatementLike {
   bind(...values: unknown[]): D1StatementLike;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+}
+
+export interface CloudflareHttpD1Config {
+  accountId?: string;
+  databaseId?: string;
+  apiToken?: string;
+}
+
+export const DEFAULT_CLOUDFLARE_ACCOUNT_ID = 'e96cc6d9d91f994a72f496941b6bfbbd';
+export const DEFAULT_D1_DATABASE_ID = '1e653892-caa7-4709-894d-4450058cdef2';
+
+/**
+ * Creates a D1Like client backed by the Cloudflare D1 HTTP REST API.
+ * Used in local development (`vite dev`) or environments where `CLOUDFLARE_API_TOKEN` is supplied
+ * instead of a Worker `env.DB` binding.
+ */
+export function createCloudflareHttpD1(config: CloudflareHttpD1Config = {}): D1Like {
+  const accountId = config.accountId || DEFAULT_CLOUDFLARE_ACCOUNT_ID;
+  const databaseId = config.databaseId || DEFAULT_D1_DATABASE_ID;
+  const apiToken = config.apiToken || '';
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+
+  async function runQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
+    if (!apiToken) {
+      throw new Error('Cloudflare D1 binding (env.DB) or CLOUDFLARE_API_TOKEN is required');
+    }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ sql, params }),
+    });
+    if (!res.ok) {
+      throw new Error(`Cloudflare D1 HTTP error (${res.status}): ${await res.text()}`);
+    }
+    const payload = (await res.json()) as {
+      success: boolean;
+      errors?: Array<{ message: string }>;
+      result?: Array<{ results?: T[] }>;
+    };
+    if (!payload.success) {
+      throw new Error(payload.errors?.[0]?.message || 'Cloudflare D1 query failed');
+    }
+    return payload.result?.[0]?.results ?? [];
+  }
+
+  const makeStmt = (sql: string, bound: unknown[] = []): D1StatementLike => ({
+    bind: (...values: unknown[]) => makeStmt(sql, values),
+    all: async <T = Record<string, unknown>>() => ({
+      results: await runQuery<T>(sql, bound),
+    }),
+    first: async <T = Record<string, unknown>>() => {
+      const rows = await runQuery<T>(sql, bound);
+      return rows[0] ?? null;
+    },
+  });
+
+  return {
+    prepare: (sql: string) => makeStmt(sql),
+  };
 }
 
 interface StaticMeta {
@@ -81,42 +140,35 @@ function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
     binds.push(...actors);
   }
 
-  const search = params.searchQuery?.trim();
-  if (search) {
-    const fts = toFtsQuery(search);
-    if (fts) {
+  if (params.searchQuery && params.searchQuery.trim()) {
+    const fts = toFtsQuery(params.searchQuery);
+    if (!fts) {
+      where.push('0');
+    } else {
       where.push('c.seq IN (SELECT rowid FROM cards_fts WHERE cards_fts MATCH ?)');
       binds.push(fts);
-    } else {
-      where.push('0');
     }
   }
 
   return { where, binds };
 }
 
-function zeroMonths(): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (let yr = 2008; yr <= 2016; yr++) {
-    for (let m = 1; m <= 12; m++) out[`${yr}-${String(m).padStart(2, '0')}`] = 0;
-  }
-  return out;
-}
-
 async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
-  const row = await db.prepare("SELECT value FROM meta WHERE key = 'static'").first<{ value: string }>();
+  const row = await db
+    .prepare("SELECT value FROM meta WHERE key = 'static'")
+    .first<{ value: string }>();
   return row ? (JSON.parse(row.value) as StaticMeta) : null;
 }
 
 export async function queryTimelineDb(
-  db?: D1Like | null,
-  params: TimelineQueryParams = {},
-  blobBaseUrl?: string
+  db: D1Like | null | undefined,
+  params: TimelineQueryParams,
+  httpFallbackConfig?: CloudflareHttpD1Config
 ): Promise<TimelineApiResponse> {
-  let activeDb: D1Like =
-    db && typeof db.prepare === 'function' ? db : await getRemoteBlobD1(blobBaseUrl);
+  const limit = Math.max(1, Math.min(100, params.limit ?? 30));
+  const activeDb: D1Like =
+    db && typeof db.prepare === 'function' ? db : createCloudflareHttpD1(httpFallbackConfig);
 
-  const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
   const { where, binds } = buildFilters(params, true);
 
   const cursor = parseCursor(params.cursor);
@@ -130,25 +182,10 @@ export async function queryTimelineDb(
     (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
     ' ORDER BY c.start_time_utc, c.id LIMIT ?';
 
-  let results: Array<{ card_json: string; start_time_utc: string; id: string }>;
-  try {
-    const out = await activeDb
-      .prepare(sql)
-      .bind(...binds, limit + 1)
-      .all<{ card_json: string; start_time_utc: string; id: string }>();
-    results = out.results;
-  } catch (err: any) {
-    if (err?.message && /no such table/i.test(err.message)) {
-      activeDb = await getRemoteBlobD1(blobBaseUrl);
-      const out = await activeDb
-        .prepare(sql)
-        .bind(...binds, limit + 1)
-        .all<{ card_json: string; start_time_utc: string; id: string }>();
-      results = out.results;
-    } else {
-      throw err;
-    }
-  }
+  const { results } = await activeDb
+    .prepare(sql)
+    .bind(...binds, limit + 1)
+    .all<{ card_json: string; start_time_utc: string; id: string }>();
 
   const hasMore = results.length > limit;
   const pageRows = hasMore ? results.slice(0, limit) : results;
@@ -179,19 +216,22 @@ export async function queryTimelineDb(
   const nonDate = buildFilters(params, false);
   if (nonDate.where.length === 0 && meta) {
     response.monthDensity = meta.totalMonthDensity;
-  } else {
-    const agg = await activeDb
-      .prepare(
-        'SELECT substr(c.start_time_utc, 1, 7) AS month, SUM(c.message_count) AS n FROM cards c' +
-          (nonDate.where.length ? ` WHERE ${nonDate.where.join(' AND ')}` : '') +
-          ' GROUP BY month'
-      )
-      .bind(...nonDate.binds)
-      .all<{ month: string; n: number }>();
-    const density = zeroMonths();
-    for (const r of agg.results) if (r.month in density) density[r.month] = r.n;
-    response.monthDensity = density;
+    return response;
   }
 
+  const densitySql =
+    'SELECT substr(c.start_time_utc, 1, 7) AS ym, SUM(c.message_count) AS n FROM cards c' +
+    (nonDate.where.length ? ` WHERE ${nonDate.where.join(' AND ')}` : '') +
+    ' GROUP BY ym';
+  const { results: densityRows } = await activeDb
+    .prepare(densitySql)
+    .bind(...nonDate.binds)
+    .all<{ ym: string; n: number }>();
+
+  const monthDensity: Record<string, number> = {};
+  for (const r of densityRows) {
+    if (/^\d{4}-\d{2}$/.test(r.ym)) monthDensity[r.ym] = Number(r.n);
+  }
+  response.monthDensity = monthDensity;
   return response;
 }

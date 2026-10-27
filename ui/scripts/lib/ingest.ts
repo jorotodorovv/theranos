@@ -145,8 +145,38 @@ export function buildStaticMeta(raw: RawEvidenceItem[]): StaticMeta {
   };
 }
 
-const q = (v: string | number): string =>
-  typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`;
+const q = (v: string | number | null): string =>
+  v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`;
+
+export function planRawEvidenceSync(
+  items: RawEvidenceItem[],
+  existingSignatures: Set<string>
+): { sql: string[]; added: number; unchanged: number } {
+  const sql: string[] = [];
+  let added = 0;
+  let unchanged = 0;
+  const seen = new Set(existingSignatures);
+
+  for (const item of items) {
+    const sig = computeRawSignature(item);
+    if (seen.has(sig)) {
+      unchanged++;
+      continue;
+    }
+    seen.add(sig);
+    const rawExh = item.provenance?.exhibit;
+    const exhibit = rawExh ? normalizeExhibitName(String(rawExh)) : null;
+    const ts = item.timestamp_utc || '9999-99-99';
+    const title = item.title || '';
+    const itemJson = JSON.stringify(item);
+    sql.push(
+      `INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (${q(sig)}, ${q(exhibit)}, ${q(ts)}, ${q(title)}, ${q(itemJson)});`
+    );
+    added++;
+  }
+
+  return { sql, added, unchanged };
+}
 
 function deleteCardSql(id: string): string[] {
   return [
@@ -225,8 +255,8 @@ export function planSync(rows: CardRow[], existing: Map<string, string>, meta: S
 }
 
 /**
- * Reads `raw_evidence` from the SQLite database, compiles grouped `cards`, FTS5,lookup tables,
- * and `meta`, and writes any changed cards back into the SQLite database.
+ * Reads `raw_evidence` from an SQLite/D1 adapter, compiles grouped `cards`, FTS5, lookup tables,
+ * and `meta`, and writes any changed cards back into the database.
  */
 export function compileSqliteCards(db: SqliteAdapter): {
   raw: RawEvidenceItem[];

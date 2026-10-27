@@ -263,18 +263,8 @@ def test_exhibit_ingestor_deduplication():
         assert exhibits_set == {"Trial Exh. 0112", "Trial Exh. 0143"}
         assert cards_count == 0
 
-        # Compile raw_evidence -> cards inside the SQLite database
-        assert ingestor.compile_cards(sync_d1=False) is True
-        raw_count_after, _, cards_count_after = ingestor.get_timeline_stats()
-        assert raw_count_after == 2
-        assert cards_count_after == 2
 
-
-def test_sqlite_blob_folder_and_export_import():
-    assert determine_blob_folder("ui/db/theranos.db") == "db"
-    assert determine_blob_folder("backup.sqlite3") == "db"
-    assert MIME_MAP[".db"] == ("application/vnd.sqlite3", "attachment")
-
+def test_exhibit_ingestor_export_import():
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "theranos.db"
         json_path = Path(tmpdir) / "exported.json"
