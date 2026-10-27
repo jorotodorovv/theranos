@@ -1,0 +1,108 @@
+import type { ActorAccountSummary, DeckFilterOptions, TimelineCard } from '../types';
+
+export interface TimelineQueryParams extends DeckFilterOptions {
+  /** Opaque keyset cursor (`<start_time_utc>|<card id>`) of the last card already received. */
+  cursor?: string | null;
+  limit?: number;
+  includeMetadata?: boolean;
+}
+
+export interface TimelineApiResponse {
+  cards: TimelineCard[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  /** Number of source records (not cards) in the whole dataset. */
+  totalRecords: number;
+  /** Metadata below is only present on the first page (`includeMetadata`). */
+  yearDensity?: Record<number, number>;
+  monthDensity?: Record<string, number>;
+  totalMonthDensity?: Record<string, number>;
+  trackMonthDensity?: Record<string, Record<string, number>>;
+  actorsList?: string[];
+  actorProfiles?: ActorAccountSummary[];
+}
+
+export function parseTimelineQueryParams(
+  query: URLSearchParams | Record<string, any>
+): TimelineQueryParams {
+  const getParam = (key: string): string | null => {
+    if (query instanceof URLSearchParams) {
+      return query.get(key);
+    }
+    const val = query[key];
+    return val !== undefined && val !== null ? String(val) : null;
+  };
+
+  const getAllParams = (key: string): string[] => {
+    if (query instanceof URLSearchParams) {
+      return query.getAll(key);
+    }
+    const val = query[key];
+    if (Array.isArray(val)) return val.map(String);
+    if (val !== undefined && val !== null) return [String(val)];
+    return [];
+  };
+
+  const cursor = getParam('cursor')?.trim() || null;
+
+  const limitStr = getParam('limit');
+  let limit = 30;
+  if (limitStr !== null) {
+    const parsedVal = parseInt(limitStr, 10);
+    if (!isNaN(parsedVal)) {
+      if (parsedVal <= 0) {
+        limit = 30;
+      } else {
+        limit = Math.min(Math.max(parsedVal, 1), 100);
+      }
+    }
+  }
+
+  const searchQuery = (getParam('search') ?? getParam('q') ?? getParam('searchQuery') ?? '').trim();
+
+  const yearStr = getParam('year') ?? getParam('selectedYear');
+  const selectedYear = yearStr ? parseInt(yearStr, 10) : null;
+
+  const startMonth = getParam('startMonth') ?? getParam('startDate');
+  const endMonth = getParam('endMonth') ?? getParam('endDate');
+  const selectedDateRange: [string, string] | null =
+    startMonth && endMonth ? [startMonth, endMonth] : null;
+
+  const trackParam = (getParam('track') ?? getParam('selectedTrack') ?? 'all') as any;
+  const selectedTrack = ['all', 'private_reality', 'public_representation', 'regulatory'].includes(trackParam)
+    ? trackParam
+    : 'all';
+
+  const selectedTag = getParam('tag') ?? getParam('selectedTag') ?? null;
+
+  // Actor filtering (single or multiple)
+  const singleActor = getParam('actor') ?? getParam('selectedActor');
+  const multiActorsParam = getParam('actors') ?? getParam('selectedActors');
+  const allActorParams = getAllParams('actor');
+
+  let selectedActors: string[] = [];
+  if (allActorParams.length > 1) {
+    selectedActors = allActorParams;
+  } else if (multiActorsParam) {
+    selectedActors = multiActorsParam.split(',').map((s) => s.trim()).filter(Boolean);
+  } else if (singleActor) {
+    selectedActors = [singleActor];
+  }
+
+  const includeMetadataParam = getParam('includeMetadata');
+  const includeMetadata =
+    includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null;
+
+  return {
+    cursor,
+    limit,
+    searchQuery,
+    selectedYear: selectedYear && !isNaN(selectedYear) ? selectedYear : null,
+    selectedDateRange,
+    selectedTrack,
+    selectedTag,
+    selectedActor: selectedActors[0] || null,
+    selectedActors,
+    includeMetadata,
+  };
+}

@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:sync": "bun scripts/db-sync.ts --local",
+    "db:sync:remote": "bun scripts/db-sync.ts --remote",
+    "test": "bun test",
+    "cf:dev": "vite build && wrangler pages dev dist"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.0",
@@ -26,6 +30,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "wrangler": "^4.153.0"
   }
 }

@@ -1,189 +1,277 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect, beforeAll } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  queryTimeline,
-  parseTimelineQueryParams,
-  toLightweightCard,
-  groupTimelineEvents,
-} from '../utils/timelineQueryEngine';
-import { onRequestGet, onRequestOptions } from '../../../functions/api/timeline';
 import type { RawEvidenceItem, TimelineCard } from '../types';
+import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/timelineApi';
+import { toLightweightCard } from '../utils/timelineQueryEngine';
+import { queryTimelineDb, toFtsQuery, type D1Like } from '../server/timelineDb';
+import {
+  buildCardRows,
+  buildStaticMeta,
+  compileSqliteCards,
+  insertRawEvidence,
+  loadRawEvidence,
+  planSync,
+  type SqliteAdapter,
+} from '../../scripts/lib/ingest';
+import { onRequestGet, onRequestOptions } from '../../functions/api/timeline';
 
-const rawDataPath = path.resolve(__dirname, '../../public/all_exhibits_timeline.json');
-const rawItems: RawEvidenceItem[] = JSON.parse(fs.readFileSync(rawDataPath, 'utf-8'));
+const root = path.resolve(__dirname, '../..');
 
-describe('Timeline Edge API & Query Engine', () => {
-  it('loads raw items from JSON', () => {
-    expect(rawItems.length).toBeGreaterThan(1000);
+function wrapSqlite(sqlite: Database): SqliteAdapter {
+  return {
+    exec: (sql: string) => sqlite.exec(sql),
+    queryAll: <T>(sql: string, params: unknown[] = []) => sqlite.query(sql).all(...(params as any[])) as T[],
+    run: (sql: string, params: unknown[] = []) => {
+      const res = sqlite.query(sql).run(...(params as any[]));
+      return { changes: res.changes };
+    },
+  };
+}
+
+const canonicalDb = new Database(path.join(root, 'db/theranos.db'), { readonly: true });
+const rawItems: RawEvidenceItem[] = loadRawEvidence(wrapSqlite(canonicalDb));
+canonicalDb.close();
+
+/** Wraps bun:sqlite in the subset of the D1 API the edge code uses. */
+function asD1(sqlite: Database): D1Like {
+  const stmt = (sql: string, values: unknown[] = []): any => ({
+    bind: (...v: unknown[]) => stmt(sql, v),
+    all: async () => ({ results: sqlite.query(sql).all(...(values as any[])) }),
+    first: async () => sqlite.query(sql).get(...(values as any[])) ?? null,
+  });
+  return { prepare: (sql: string) => stmt(sql) };
+}
+
+function syncInto(sqlite: Database, raw: RawEvidenceItem[]) {
+  const existing = new Map(
+    sqlite.query('SELECT id, hash FROM cards').all().map((r: any) => [r.id, r.hash] as [string, string])
+  );
+  const plan = planSync(buildCardRows(raw), existing, buildStaticMeta(raw));
+  for (const sql of plan.sql) sqlite.run(sql);
+  return plan;
+}
+
+let sqlite: Database;
+let db: D1Like;
+let rows: ReturnType<typeof buildCardRows>;
+
+async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
+  const cards: TimelineCard[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  do {
+    const res: TimelineApiResponse = await queryTimelineDb(db, { ...params, cursor });
+    cards.push(...res.cards);
+    cursor = res.nextCursor;
+    pages++;
+  } while (cursor && pages < 100);
+  return cards;
+}
+
+beforeAll(() => {
+  sqlite = new Database(':memory:');
+  sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+  db = asD1(sqlite);
+  const adapter = wrapSqlite(sqlite);
+  insertRawEvidence(adapter, rawItems);
+  const compiled = compileSqliteCards(adapter);
+  rows = compiled.rows;
+});
+
+describe('timeline D1 edge API', () => {
+  it('stores raw_evidence and compiles every grouped card into SQLite/D1 with unique ids', () => {
+    const rawCount = sqlite.query('SELECT COUNT(*) AS n FROM raw_evidence').get() as { n: number };
+    expect(rawCount.n).toBe(rawItems.length);
+    // Re-inserting identical raw items is idempotent
+    expect(insertRawEvidence(wrapSqlite(sqlite), rawItems.slice(0, 10))).toBe(0);
+
+    const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
+    expect(count.n).toBe(rows.length);
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+    const fts = sqlite.query('SELECT COUNT(*) AS n FROM cards_fts').get() as { n: number };
+    expect(fts.n).toBe(rows.length);
   });
 
-  it('paginates cards with offset and limit', () => {
-    const page1 = queryTimeline(rawItems, { offset: 0, limit: 15 });
+  it('paginates with a keyset cursor without gaps or duplicates', async () => {
+    const page1 = await queryTimelineDb(db, { limit: 15 });
     expect(page1.cards.length).toBe(15);
-    expect(page1.offset).toBe(0);
-    expect(page1.limit).toBe(15);
-    expect(page1.nextCursor).toBe(15);
     expect(page1.hasMore).toBe(true);
-    expect(page1.totalCards).toBeGreaterThan(15);
+    expect(page1.nextCursor).toBeTruthy();
     expect(page1.totalRecords).toBe(rawItems.length);
 
-    const page2 = queryTimeline(rawItems, { offset: 15, limit: 15 });
+    const page2 = await queryTimelineDb(db, { limit: 15, cursor: page1.nextCursor });
     expect(page2.cards.length).toBe(15);
-    expect(page2.offset).toBe(15);
-    expect(page2.nextCursor).toBe(30);
-    expect(page2.hasMore).toBe(true);
+    expect(page2.totalRecords).toBe(0); // metadata only on the first page
 
-    // Page 1 and Page 2 should have distinct cards
-    expect(page1.cards[0].id).not.toBe(page2.cards[0].id);
+    const all = await drain({ limit: 20 });
+    expect(all.length).toBe(rows.length);
+    expect(new Set(all.map((c) => c.id)).size).toBe(rows.length);
+    const times = all.map((c) => c.start_time_utc);
+    expect(times).toEqual([...times].sort());
   });
 
-  it('handles last page and out of bound offset correctly', () => {
-    const totalCards = queryTimeline(rawItems, { limit: 1 }).totalCards;
-    const lastPage = queryTimeline(rawItems, { offset: totalCards - 5, limit: 10 });
-    expect(lastPage.cards.length).toBe(5);
-    expect(lastPage.nextCursor).toBeNull();
-    expect(lastPage.hasMore).toBe(false);
-
-    const outOfBounds = queryTimeline(rawItems, { offset: totalCards + 100, limit: 10 });
-    expect(outOfBounds.cards.length).toBe(0);
-    expect(outOfBounds.nextCursor).toBeNull();
-    expect(outOfBounds.hasMore).toBe(false);
+  it('returns a null cursor on the last page and nothing past the end', async () => {
+    const all = await drain({ limit: 100 });
+    const last = all[all.length - 1];
+    const end = await queryTimelineDb(db, { limit: 10, cursor: `${last.start_time_utc}|${last.id}` });
+    expect(end.cards.length).toBe(0);
+    expect(end.hasMore).toBe(false);
+    expect(end.nextCursor).toBeNull();
   });
 
-  it('filters by year', () => {
-    const res2014 = queryTimeline(rawItems, { selectedYear: 2014, limit: 100 });
-    expect(res2014.cards.length).toBeGreaterThan(0);
-    for (const card of res2014.cards) {
-      expect(card.start_time_utc.startsWith('2014')).toBe(true);
+  it('returns cards identical to the lightweight in-memory grouping', async () => {
+    const res = await queryTimelineDb(db, { limit: 5 });
+    const expected = rows.slice(0, 5).map((r) => JSON.parse(r.card_json));
+    expect(res.cards).toEqual(expected);
+  });
+
+  it('filters by year and date range', async () => {
+    const y = await drain({ selectedYear: 2014, limit: 100 });
+    expect(y.length).toBeGreaterThan(0);
+    for (const c of y) expect(c.start_time_utc.startsWith('2014')).toBe(true);
+
+    const r = await drain({ selectedDateRange: ['2014-03', '2014-08'], limit: 100 });
+    expect(r.length).toBeGreaterThan(0);
+    for (const c of r) {
+      const m = c.start_time_utc.slice(0, 7);
+      expect(m >= '2014-03' && m <= '2014-08').toBe(true);
     }
   });
 
-  it('filters by date range', () => {
-    const resRange = queryTimeline(rawItems, {
-      selectedDateRange: ['2014-03', '2014-08'],
-      limit: 100,
-    });
-    expect(resRange.cards.length).toBeGreaterThan(0);
-    for (const card of resRange.cards) {
-      const month = card.start_time_utc.slice(0, 7);
-      expect(month >= '2014-03' && month <= '2014-08').toBe(true);
+  it('filters by track', async () => {
+    for (const track of ['private_reality', 'regulatory', 'public_representation'] as const) {
+      const cards = await drain({ selectedTrack: track, limit: 100 });
+      expect(cards.length).toBeGreaterThan(0);
+      for (const c of cards) expect(c.track).toBe(track);
     }
   });
 
-  it('filters by track', () => {
-    const privateCards = queryTimeline(rawItems, { selectedTrack: 'private_reality', limit: 50 });
-    expect(privateCards.cards.length).toBeGreaterThan(0);
-    for (const card of privateCards.cards) {
-      expect(card.track).toBe('private_reality');
+  it('filters by actor and by tag', async () => {
+    const holmes = await drain({ selectedActors: ['Elizabeth Holmes'], limit: 100 });
+    expect(holmes.length).toBeGreaterThan(0);
+    for (const c of holmes) {
+      expect(c.participants.some((p) => p.toLowerCase().includes('holmes'))).toBe(true);
     }
 
-    const regCards = queryTimeline(rawItems, { selectedTrack: 'regulatory', limit: 50 });
-    expect(regCards.cards.length).toBeGreaterThan(0);
-    for (const card of regCards.cards) {
-      expect(card.track).toBe('regulatory');
+    const tag = rows.find((r) => r.tags.length)!.tags[0];
+    const tagged = await drain({ selectedTag: tag, limit: 100 });
+    expect(tagged.length).toBeGreaterThan(0);
+    for (const c of tagged) expect(c.tags).toContain(tag);
+  });
+
+  it('full-text searches with prefix and multi-token matching', async () => {
+    const hit = await drain({ searchQuery: 'siemens', limit: 100 });
+    expect(hit.length).toBeGreaterThan(0);
+
+    const prefix = await drain({ searchQuery: 'siem', limit: 100 });
+    expect(prefix.length).toBe(hit.length);
+
+    const none = await drain({ searchQuery: 'zzzzqqqq', limit: 100 });
+    expect(none.length).toBe(0);
+  });
+
+  it('is safe against FTS syntax and SQL injection in search', async () => {
+    for (const q of ['"', "'; DROP TABLE cards; --", 'a OR NEAR(', '*', '()']) {
+      await queryTimelineDb(db, { searchQuery: q, limit: 5 });
+    }
+    expect(toFtsQuery('!!!')).toBeNull();
+    expect(toFtsQuery('Foo-Bar baz')).toBe('"foo"* AND "bar"* AND "baz"*');
+    const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
+    expect(count.n).toBe(rows.length);
+  });
+
+  it('reports first-page metadata and filter-aware month density', async () => {
+    const all = await queryTimelineDb(db, { limit: 1 });
+    expect(all.yearDensity![2014]).toBeGreaterThan(0);
+    expect(all.actorProfiles!.length).toBeGreaterThan(0);
+    expect(all.actorsList!.length).toBe(all.actorProfiles!.length);
+    expect(Object.keys(all.monthDensity!).length).toBe(9 * 12);
+
+    const reg = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory' });
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    expect(sum(reg.monthDensity!)).toBeGreaterThan(0);
+    expect(sum(reg.monthDensity!)).toBeLessThan(sum(all.monthDensity!));
+    // Date filter must not narrow the density (the scrubber needs the full range)
+    const yr = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory', selectedYear: 2014 });
+    expect(yr.monthDensity).toEqual(reg.monthDensity);
+  });
+
+  it('re-sync writes only changed cards', () => {
+    const noop = syncInto(sqlite, rawItems);
+    expect(noop.added + noop.updated + noop.removed).toBe(0);
+    expect(noop.unchanged).toBe(rows.length);
+
+    const mutated = rawItems.map((it, i) => (i === 0 ? { ...it, title: `${it.title} (edited)` } : it));
+    const plan = planSync(buildCardRows(mutated), new Map(rows.map((r) => [r.id, r.hash])), buildStaticMeta(mutated));
+    expect(plan.updated).toBe(1);
+    expect(plan.added + plan.removed).toBe(0);
+
+    const grown = [...rawItems, { ...rawItems[0], timestamp_utc: '2016-01-01T00:00:00Z', provenance: { ...rawItems[0].provenance, exhibit: 'Trial Exh. NEW' } }];
+    const grownPlan = planSync(buildCardRows(grown), new Map(rows.map((r) => [r.id, r.hash])), buildStaticMeta(grown));
+    expect(grownPlan.added).toBe(1);
+    expect(grownPlan.updated + grownPlan.removed).toBe(0);
+  });
+
+  it('keeps lightweight cards free of null fields', () => {
+    for (const r of rows.slice(0, 50)) {
+      const card = JSON.parse(r.card_json);
+      expect(toLightweightCard(card)).toEqual(card);
+      expect('audio_file' in card && card.audio_file === null).toBe(false);
     }
   });
+});
 
-  it('filters by actor', () => {
-    const holmesCards = queryTimeline(rawItems, {
-      selectedActors: ['Elizabeth Holmes'],
-      limit: 50,
-    });
-    expect(holmesCards.cards.length).toBeGreaterThan(0);
-    for (const card of holmesCards.cards) {
-      const allActors = [card.anchor_actor, ...(card.to_actors || []), ...card.participants];
-      const match = allActors.some((a) => a.toLowerCase().includes('holmes'));
-      expect(match).toBe(true);
-    }
-  });
-
-  it('filters by search query', () => {
-    const searchRes = queryTimeline(rawItems, { searchQuery: 'siemens', limit: 50 });
-    expect(searchRes.cards.length).toBeGreaterThan(0);
-  });
-
-  it('produces lightweight cards omitting null and undefined values', () => {
-    const sampleCard: TimelineCard = {
-      id: 'test_card',
-      track: 'private_reality',
-      channel: 'email',
-      is_session: false,
-      start_time_utc: '2014-05-01T12:00:00Z',
-      end_time_utc: '2014-05-01T12:00:00Z',
-      display_time: 'May 01, 2014',
-      title: 'Test Email',
-      anchor_quote: 'Quote here',
-      anchor_actor: 'Sunny Balwani',
-      participants: ['Sunny Balwani', 'Elizabeth Holmes'],
-      message_count: 1,
-      provenance: {
-        exhibit: 'Trial Exh. 1234',
-        page: 1,
-        filename: null,
-        bates: null,
-        audio_file: null,
-        audio_url: null,
-      },
-      tags: ['test'],
-      messages: [],
-      audio_file: null,
-      audio_url: null,
-      transcript: null,
-      body: null,
-      topics: [],
-    };
-
-    const lightweight = toLightweightCard(sampleCard);
-    expect(lightweight.id).toBe('test_card');
-    expect('audio_file' in lightweight).toBe(false);
-    expect('transcript' in lightweight).toBe(false);
-    expect('body' in lightweight).toBe(false);
-    expect('filename' in lightweight.provenance).toBe(false);
-  });
-
-  it('parses URL query parameters accurately', () => {
+describe('request parsing and Pages Function', () => {
+  it('parses URL query parameters', () => {
     const url = new URL(
-      'http://localhost:3000/api/timeline?offset=30&limit=25&year=2015&track=regulatory&tag=clia&search=inspection&actor=Sunny+Balwani'
+      'http://x/api/timeline?cursor=2014-01-01T00:00:00Z%7Cdoc_1&limit=25&year=2015&track=regulatory&tag=clia&search=inspection&actor=Sunny+Balwani'
     );
-    const parsed = parseTimelineQueryParams(url.searchParams);
-    expect(parsed.offset).toBe(30);
-    expect(parsed.limit).toBe(25);
-    expect(parsed.selectedYear).toBe(2015);
-    expect(parsed.selectedTrack).toBe('regulatory');
-    expect(parsed.selectedTag).toBe('clia');
-    expect(parsed.searchQuery).toBe('inspection');
-    expect(parsed.selectedActors).toEqual(['Sunny Balwani']);
+    const p = parseTimelineQueryParams(url.searchParams);
+    expect(p.cursor).toBe('2014-01-01T00:00:00Z|doc_1');
+    expect(p.limit).toBe(25);
+    expect(p.selectedYear).toBe(2015);
+    expect(p.selectedTrack).toBe('regulatory');
+    expect(p.selectedTag).toBe('clia');
+    expect(p.searchQuery).toBe('inspection');
+    expect(p.selectedActors).toEqual(['Sunny Balwani']);
+    expect(p.includeMetadata).toBe(false);
   });
 
   it('clamps limit between 1 and 100', () => {
-    const tooSmall = parseTimelineQueryParams(new URLSearchParams('limit=0'));
-    expect(tooSmall.limit).toBe(30);
-
-    const tooBig = parseTimelineQueryParams(new URLSearchParams('limit=500'));
-    expect(tooBig.limit).toBe(100);
+    expect(parseTimelineQueryParams(new URLSearchParams('limit=0')).limit).toBe(30);
+    expect(parseTimelineQueryParams(new URLSearchParams('limit=500')).limit).toBe(100);
   });
 
-  it('executes Cloudflare Pages Function onRequestGet successfully', async () => {
-    const fakeContext = {
+  it('serves JSON with cache and CORS headers', async () => {
+    const res = await onRequestGet({
       request: new Request('http://localhost:3000/api/timeline?limit=10&year=2014'),
-      env: {},
-    };
-
-    const res = await onRequestGet(fakeContext);
+      env: { DB: db },
+      waitUntil: () => {},
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('application/json');
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage');
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
-
-    const body = await res.json();
+    const body = (await res.json()) as TimelineApiResponse;
     expect(body.cards.length).toBe(10);
-    expect(body.nextCursor).toBe(10);
     expect(body.hasMore).toBe(true);
-    expect(body.yearDensity[2014]).toBeGreaterThan(0);
-    expect(body.actorProfiles.length).toBeGreaterThan(0);
+    expect(body.yearDensity![2014]).toBeGreaterThan(0);
   });
 
-  it('handles OPTIONS preflight in Cloudflare Pages Function', async () => {
+  it('returns 500 JSON when D1 fails', async () => {
+    const broken: D1Like = { prepare: () => { throw new Error('boom'); } };
+    const res = await onRequestGet({
+      request: new Request('http://localhost:3000/api/timeline'),
+      env: { DB: broken },
+      waitUntil: () => {},
+    });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as any).error).toBe('boom');
+  });
+
+  it('answers OPTIONS preflight', async () => {
     const res = await onRequestOptions();
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');

@@ -1,94 +1,51 @@
-import type { RawEvidenceItem } from '../../src/types';
-import { queryTimeline, parseTimelineQueryParams } from '../../src/utils/timelineQueryEngine';
-import rawTimelineData from '../../public/all_exhibits_timeline.json';
+import { queryTimelineDb, type D1Like } from '../../src/server/timelineDb';
+import { parseTimelineQueryParams } from '../../src/utils/timelineApi';
 
-let cachedData: RawEvidenceItem[] | null = null;
-
-async function getTimelineData(context: any): Promise<RawEvidenceItem[]> {
-  if (cachedData && cachedData.length > 0) return cachedData;
-
-  if (Array.isArray(rawTimelineData) && rawTimelineData.length > 0) {
-    cachedData = rawTimelineData as RawEvidenceItem[];
-    return cachedData;
-  }
-
-  // Fallback for Cloudflare Pages assets binding
-  if (context?.env?.ASSETS?.fetch) {
-    try {
-      const res = await context.env.ASSETS.fetch(new URL('/all_exhibits_timeline.json', context.request.url));
-      if (res.ok) {
-        cachedData = await res.json();
-        return cachedData!;
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  // Fallback to fetch on origin URL
-  if (context?.request?.url) {
-    try {
-      const res = await fetch(new URL('/all_exhibits_timeline.json', context.request.url));
-      if (res.ok) {
-        cachedData = await res.json();
-        return cachedData!;
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  return [];
+interface Ctx {
+  request: Request;
+  env: { DB: D1Like };
+  waitUntil(promise: Promise<unknown>): void;
 }
 
-export async function onRequestGet(context: any): Promise<Response> {
-  return handleRequest(context);
+interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
 }
 
-export async function onRequest(context: any): Promise<Response> {
-  return handleRequest(context);
-}
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
 
-export async function onRequestOptions(): Promise<Response> {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    },
-  });
-}
+export const onRequestOptions = async (): Promise<Response> =>
+  new Response(null, { status: 204, headers: CORS });
 
-async function handleRequest(context: any): Promise<Response> {
+export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
+  // The corpus only changes on db-sync, so identical page requests are answered from the
+  // colo cache and never reach D1 (keeps reads far below the free-tier quota).
+  const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
+  const cacheKey = new Request(request.url, { method: 'GET' });
+  const hit = await cache?.match(cacheKey);
+  if (hit) return hit;
+
   try {
-    const url = new URL(context.request.url);
-    const params = parseTimelineQueryParams(url.searchParams);
-    const data = await getTimelineData(context);
-    const result = queryTimeline(data, params);
-
-    return new Response(JSON.stringify(result), {
+    const params = parseTimelineQueryParams(new URL(request.url).searchParams);
+    const body = await queryTimelineDb(env.DB, params);
+    const response = new Response(JSON.stringify(body), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Cache-Control': 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800',
+        ...CORS,
       },
     });
+    if (cache) waitUntil(cache.put(cacheKey, response.clone()));
+    return response;
   } catch (err: any) {
-    return new Response(
-      JSON.stringify({
-        error: err?.message || 'Internal server error processing timeline query',
-      }),
-      {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-      }
-    );
+    return new Response(JSON.stringify({ error: err?.message || 'Timeline query failed' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...CORS },
+    });
   }
-}
+};

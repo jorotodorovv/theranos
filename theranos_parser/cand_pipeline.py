@@ -13,7 +13,8 @@ Pipeline:
      - assets: images, photos, illustrations
      - audio: recorded testimony, phone calls, audio clips
      - custom: any new folder specified by caller/CLI
-  5. Ingesting exhibits into the EvidencePipeline and merging with all_exhibits_timeline.json
+  5. Ingesting exhibits into the EvidencePipeline and storing raw records in SQLite (ui/db/theranos.db),
+     then compiling grouped timeline cards and syncing to Cloudflare D1.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -35,7 +38,9 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 DEFAULT_CAND_ROOT_URL = "https://files.cand.uscourts.gov/files/18-CR-258%20USA%20v.%20Holmes/"
 DEFAULT_MANIFEST_PATH = Path("data/cand_manifest.json")
 DEFAULT_STAGED_DIR = Path("staged_exhibits")
-DEFAULT_TIMELINE_PATH = Path("ui/public/all_exhibits_timeline.json")
+DEFAULT_DB_PATH = Path("ui/db/theranos.db")
+DEFAULT_TIMELINE_PATH = DEFAULT_DB_PATH
+DEFAULT_SCHEMA_PATH = Path("ui/db/schema.sql")
 
 def load_env_file(env_path: Path | str = ".env") -> None:
     """Loads key-value pairs from .env into os.environ if not already set."""
@@ -569,34 +574,134 @@ class BatchDownloader:
         return results
 
 
+RAW_EVIDENCE_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS raw_evidence (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  signature TEXT NOT NULL UNIQUE,
+  exhibit TEXT,
+  timestamp_utc TEXT NOT NULL,
+  title TEXT NOT NULL,
+  item_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_raw_evidence_time ON raw_evidence (timestamp_utc, title, seq);
+CREATE INDEX IF NOT EXISTS idx_raw_evidence_exhibit ON raw_evidence (exhibit);
+"""
+
+
 class ExhibitIngestor:
-    """Parses downloaded files using EvidencePipeline and merges into all_exhibits_timeline.json."""
+    """Parses downloaded files using EvidencePipeline and stores raw items in SQLite (ui/db/theranos.db)."""
 
     def __init__(
         self,
-        timeline_path: Path = DEFAULT_TIMELINE_PATH,
+        db_path: Optional[Path] = None,
+        timeline_path: Optional[Path] = None,
         enable_ocr: bool = True,
     ):
-        self.timeline_path = timeline_path
+        resolved = Path(db_path or timeline_path or DEFAULT_DB_PATH)
+        self.db_path = resolved
+        self.timeline_path = resolved
         self.enable_ocr = enable_ocr
+        self._ensure_schema()
+
+    def _ensure_schema(self) -> None:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        schema_sql = RAW_EVIDENCE_SCHEMA_SQL
+        repo_schema = Path(__file__).resolve().parent.parent / DEFAULT_SCHEMA_PATH
+        if repo_schema.exists():
+            schema_sql = repo_schema.read_text(encoding="utf-8") + "\n" + RAW_EVIDENCE_SCHEMA_SQL
+        with sqlite3.connect(self.db_path) as conn:
+            conn.executescript(schema_sql)
+
+    def insert_raw_items(self, items: List[Dict[str, Any]]) -> int:
+        self._ensure_schema()
+        added_count = 0
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.cursor()
+            for rec in items:
+                sig = self._item_signature(rec)
+                prov = rec.get("provenance") or {}
+                raw_exh = prov.get("exhibit")
+                exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
+                ts = rec.get("timestamp_utc") or "9999-99-99"
+                title = rec.get("title") or ""
+                item_json = json.dumps(rec, ensure_ascii=False)
+                cur.execute(
+                    """
+                    INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (sig, exhibit, ts, title, item_json),
+                )
+                if cur.rowcount and cur.rowcount > 0:
+                    added_count += cur.rowcount
+            conn.commit()
+        return added_count
+
+    def load_raw_items(self) -> List[Dict[str, Any]]:
+        if not self.db_path.exists():
+            return []
+        self._ensure_schema()
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq"
+            ).fetchall()
+            return [json.loads(r[0]) for r in rows]
 
     def _load_timeline(self) -> List[Dict[str, Any]]:
-        if self.timeline_path.exists():
-            try:
-                with open(self.timeline_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception as e:
-                print(f"Warning: Could not read timeline JSON {self.timeline_path}: {e}", file=sys.stderr)
-        return []
+        return self.load_raw_items()
 
     def _save_timeline(self, items: List[Dict[str, Any]]) -> None:
-        self.timeline_path.parent.mkdir(parents=True, exist_ok=True)
-        sorted_items = sorted(
-            items,
-            key=lambda x: (x.get("timestamp_utc") or "9999-99-99", x.get("title") or ""),
-        )
-        with open(self.timeline_path, "w", encoding="utf-8") as f:
-            json.dump(sorted_items, f, indent=2, ensure_ascii=False)
+        self.insert_raw_items(items)
+
+    def get_timeline_stats(self) -> Tuple[int, Set[str], int]:
+        if not self.db_path.exists():
+            return 0, set(), 0
+        self._ensure_schema()
+        with sqlite3.connect(self.db_path) as conn:
+            raw_count = conn.execute("SELECT COUNT(*) FROM raw_evidence").fetchone()[0]
+            exh_rows = conn.execute(
+                "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
+            ).fetchall()
+            exhibit_ids = {normalize_exhibit_name(r[0]) for r in exh_rows if r[0]}
+            try:
+                cards_count = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+            except sqlite3.OperationalError:
+                cards_count = 0
+            return int(raw_count), exhibit_ids, int(cards_count)
+
+    def import_json_file(self, json_path: Path) -> int:
+        with open(json_path, "r", encoding="utf-8") as f:
+            items = json.load(f)
+        if not isinstance(items, list):
+            raise ValueError(f"Expected JSON array in {json_path}")
+        return self.insert_raw_items(items)
+
+    def compile_cards(
+        self,
+        sync_d1: bool = True,
+        remote: bool = False,
+        import_json: Optional[Path] = None,
+    ) -> bool:
+        if import_json and import_json.exists():
+            imported = self.import_json_file(import_json)
+            print(f"Imported {imported} raw item(s) from {import_json} into {self.db_path}")
+
+        ui_dir = Path(__file__).resolve().parent.parent / "ui"
+        script_path = ui_dir / "scripts" / "db-sync.ts"
+        if not script_path.exists():
+            print(f"Warning: {script_path} not found, skipping card compilation.", file=sys.stderr)
+            return False
+
+        cmd = ["bun", "scripts/db-sync.ts", "--sqlite", str(self.db_path.resolve())]
+        if not sync_d1:
+            cmd.append("--sqlite-only")
+        elif remote:
+            cmd.append("--remote")
+        else:
+            cmd.append("--local")
+
+        res = subprocess.run(cmd, cwd=str(ui_dir))
+        return res.returncode == 0
 
     @staticmethod
     def _item_signature(item: Dict[str, Any]) -> str:
@@ -632,20 +737,7 @@ class ExhibitIngestor:
             return 0
 
         new_records = [json.loads(item.model_dump_json(exclude_none=False)) for item in extracted_items]
-
-        existing_timeline = self._load_timeline()
-        seen_sigs: Set[str] = {self._item_signature(item) for item in existing_timeline}
-
-        added_count = 0
-        for rec in new_records:
-            sig = self._item_signature(rec)
-            if sig not in seen_sigs:
-                existing_timeline.append(rec)
-                seen_sigs.add(sig)
-                added_count += 1
-
-        self._save_timeline(existing_timeline)
-        return added_count
+        return self.insert_raw_items(new_records)
 
 
 # ---------------------------------------------------------------------------
@@ -770,20 +862,15 @@ def handle_status(args: argparse.Namespace) -> None:
     total_manifest = len(all_exhibits)
 
     blob = get_blob_storage_from_args(args)
-    timeline_path = Path(args.timeline)
+    db_path = Path(getattr(args, "db", None) or args.timeline)
 
     existing_timeline_count = 0
+    compiled_cards_count = 0
     timeline_exhibit_ids: Set[str] = set()
-    if timeline_path.exists():
+    if db_path.exists():
         try:
-            with open(timeline_path, "r", encoding="utf-8") as f:
-                tdata = json.load(f)
-                existing_timeline_count = len(tdata)
-                timeline_exhibit_ids = {
-                    normalize_exhibit_name(d.get("provenance", {}).get("exhibit"))
-                    for d in tdata
-                    if d.get("provenance") and d.get("provenance").get("exhibit")
-                }
+            ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+            existing_timeline_count, timeline_exhibit_ids, compiled_cards_count = ingestor.get_timeline_stats()
         except Exception:
             pass
 
@@ -794,6 +881,7 @@ def handle_status(args: argparse.Namespace) -> None:
     print(f"Total Files in Manifest:      {manifest.get('total_files', 0)}")
     print(f"Exhibits in Active Timeline:  {len(timeline_exhibit_ids)}")
     print(f"Total Timeline Record Items:  {existing_timeline_count}")
+    print(f"Compiled Timeline Cards:      {compiled_cards_count}")
 
     if blob.is_configured():
         try:
@@ -946,8 +1034,9 @@ def handle_upload_file(args: argparse.Namespace) -> None:
 
 
 def handle_ingest(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
     ingestor = ExhibitIngestor(
-        timeline_path=Path(args.timeline),
+        db_path=db_path,
         enable_ocr=not args.no_ocr,
     )
 
@@ -966,7 +1055,7 @@ def handle_ingest(args: argparse.Namespace) -> None:
     )
 
     staged_dir = Path(args.dest)
-    print(f"Ingesting {len(batch)} exhibits into timeline ({args.timeline})...")
+    print(f"Ingesting {len(batch)} exhibits into SQLite raw_evidence ({db_path})...")
     total_added = 0
 
     for idx, ex in enumerate(batch, 1):
@@ -978,10 +1067,29 @@ def handle_ingest(args: argparse.Namespace) -> None:
             continue
 
         added = ingestor.ingest_exhibit_files(ex_id, existing_files)
-        print(f"[{idx}/{len(batch)}] {ex_id}: Extracted and added {added} new timeline records.")
+        print(f"[{idx}/{len(batch)}] {ex_id}: Extracted and added {added} new raw evidence records.")
         total_added += added
 
-    print(f"\nIngest batch complete: Added {total_added} records to {args.timeline}.")
+    print(f"\nIngest batch complete: Added {total_added} raw records to {db_path}.")
+    if not getattr(args, "no_compile", False) and (total_added > 0 or getattr(args, "compile", False)):
+        print("Compiling raw_evidence into timeline cards and syncing D1...")
+        ingestor.compile_cards(
+            sync_d1=not getattr(args, "sqlite_only", False),
+            remote=getattr(args, "remote_d1", False),
+        )
+
+
+def handle_compile(args: argparse.Namespace) -> None:
+    db_path = Path(getattr(args, "db", None) or args.timeline)
+    ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+    import_json = Path(args.import_json) if getattr(args, "import_json", None) else None
+    ok = ingestor.compile_cards(
+        sync_d1=not getattr(args, "sqlite_only", False),
+        remote=getattr(args, "remote", False),
+        import_json=import_json,
+    )
+    if not ok:
+        sys.exit(1)
 
 
 def handle_run(args: argparse.Namespace) -> None:
@@ -1017,7 +1125,8 @@ def main() -> None:
     )
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST_PATH), help="Path to cand_manifest.json")
     parser.add_argument("--dest", default=str(DEFAULT_STAGED_DIR), help="Staging folder for exhibits")
-    parser.add_argument("--timeline", default=str(DEFAULT_TIMELINE_PATH), help="Path to all_exhibits_timeline.json")
+    parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="Path to SQLite database (ui/db/theranos.db)")
+    parser.add_argument("--timeline", default=str(DEFAULT_TIMELINE_PATH), help="Alias for --db (path to SQLite database)")
 
     # Cloudflare R2 blob storage credentials
     parser.add_argument("--account-id", default=os.getenv("R2_ACCOUNT_ID"), help="Cloudflare Account ID")
@@ -1079,12 +1188,22 @@ def main() -> None:
     p_up_file.set_defaults(func=handle_upload_file)
 
     # 7. ingest
-    p_ing = subparsers.add_parser("ingest", help="Parse downloaded files and merge into timeline JSON")
+    p_ing = subparsers.add_parser("ingest", help="Parse downloaded files into SQLite raw_evidence and compile cards")
     add_batch_args(p_ing)
     p_ing.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
+    p_ing.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
+    p_ing.add_argument("--sqlite-only", action="store_true", help="Compile cards in theranos.db without syncing Wrangler D1")
+    p_ing.add_argument("--remote-d1", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
     p_ing.set_defaults(func=handle_ingest)
 
-    # 8. run
+    # 8. compile
+    p_comp = subparsers.add_parser("compile", help="Compile raw_evidence into timeline cards in SQLite and sync D1")
+    p_comp.add_argument("--import-json", default=None, help="Optional JSON file of raw items to import into raw_evidence first")
+    p_comp.add_argument("--sqlite-only", action="store_true", help="Update theranos.db only without running wrangler d1")
+    p_comp.add_argument("--remote", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
+    p_comp.set_defaults(func=handle_compile)
+
+    # 9. run
     p_run = subparsers.add_parser("run", help="Run full pipeline (download -> upload -> ingest) for a batch")
     p_run.add_argument("--url", default=DEFAULT_CAND_ROOT_URL, help="Court root directory URL")
     p_run.add_argument("--workers", type=int, default=8, help="Concurrent workers for directory indexing")
@@ -1092,6 +1211,9 @@ def main() -> None:
     p_run.add_argument("--force", action="store_true", help="Re-download files even if they already exist")
     p_run.add_argument("--folder", default=None, help="Target folder in blob: root, attachments, assets, audio, or custom")
     p_run.add_argument("--no-ocr", action="store_true", help="Disable OCR fallback")
+    p_run.add_argument("--no-compile", action="store_true", help="Skip card compilation after ingest")
+    p_run.add_argument("--sqlite-only", action="store_true", help="Compile cards in theranos.db without syncing Wrangler D1")
+    p_run.add_argument("--remote-d1", action="store_true", help="Sync compiled cards to remote production Cloudflare D1")
     p_run.set_defaults(func=handle_run)
 
     args = parser.parse_args()
