@@ -3,7 +3,11 @@ import { parseTimelineQueryParams } from '../../src/utils/timelineApi';
 
 interface Ctx {
   request: Request;
-  env?: { DB?: D1Like };
+  env?: {
+    DB?: D1Like;
+    BLOB_BASE_URL?: string;
+    VITE_BLOB_BASE_URL?: string;
+  };
   waitUntil?(promise: Promise<unknown>): void;
 }
 
@@ -23,7 +27,7 @@ export const onRequestOptions = async (): Promise<Response> =>
 
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
   // The corpus only changes on db-sync, so identical page requests are answered from the
-  // colo cache and never reach D1 (keeps reads far below the free-tier quota).
+  // colo cache and never reach D1/R2 (keeps reads far below the free-tier quota).
   const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
   const cacheKey = new Request(request.url, { method: 'GET' });
   const hit = await cache?.match(cacheKey);
@@ -31,7 +35,8 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
 
   try {
     const params = parseTimelineQueryParams(new URL(request.url).searchParams);
-    const body = await queryTimelineDb(env?.DB, params);
+    const blobBaseUrl = env?.BLOB_BASE_URL || env?.VITE_BLOB_BASE_URL;
+    const body = await queryTimelineDb(env?.DB, params, blobBaseUrl);
     const response = new Response(JSON.stringify(body), {
       status: 200,
       headers: {

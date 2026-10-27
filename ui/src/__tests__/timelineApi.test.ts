@@ -5,7 +5,8 @@ import path from 'node:path';
 import type { RawEvidenceItem, TimelineCard } from '../types';
 import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/timelineApi';
 import { toLightweightCard } from '../utils/timelineQueryEngine';
-import { queryTimelineDb, toFtsQuery, type D1Like } from '../server/timelineDb';
+import { createSqliteBufferD1, queryTimelineDb, toFtsQuery, type D1Like } from '../server/timelineDb';
+import { DEFAULT_BLOB_BASE_URL, DEFAULT_DB_BLOB_KEY } from '../server/sqliteBlobDb';
 import {
   buildCardRows,
   buildStaticMeta,
@@ -30,9 +31,7 @@ function wrapSqlite(sqlite: Database): SqliteAdapter {
   };
 }
 
-const canonicalDb = new Database(path.join(root, 'db/theranos.db'), { readonly: true });
-const rawItems: RawEvidenceItem[] = loadRawEvidence(wrapSqlite(canonicalDb));
-canonicalDb.close();
+let rawItems: RawEvidenceItem[] = [];
 
 /** Wraps bun:sqlite in the subset of the D1 API the edge code uses. */
 function asD1(sqlite: Database): D1Like {
@@ -70,7 +69,18 @@ async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
   return cards;
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  const dbPath = path.join(root, 'db/theranos.db');
+  if (!fs.existsSync(dbPath)) {
+    const res = await fetch(`${DEFAULT_BLOB_BASE_URL.replace(/\/+$/, '')}/${DEFAULT_DB_BLOB_KEY}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    fs.writeFileSync(dbPath, bytes);
+  }
+  const canonicalDb = new Database(dbPath, { readonly: true });
+  rawItems = loadRawEvidence(wrapSqlite(canonicalDb));
+  canonicalDb.close();
+
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asD1(sqlite);
@@ -271,7 +281,22 @@ describe('request parsing and Pages Function', () => {
     expect(((await res.json()) as any).error).toBe('boom');
   });
 
-  it('falls back to compiled snapshot when D1 binding is not configured', async () => {
+  it('executes D1 queries directly against binary SQLite buffer (createSqliteBufferD1)', async () => {
+    const dbBytes = fs.readFileSync(path.join(root, 'db/theranos.db'));
+    const blobD1 = createSqliteBufferD1(dbBytes);
+    const query = {
+      limit: 15,
+      selectedYear: 2014,
+      selectedTrack: 'regulatory' as const,
+      searchQuery: 'clia',
+      includeMetadata: true,
+    };
+    const fromBlobBuf = await queryTimelineDb(blobD1, query);
+    const fromSqlite = await queryTimelineDb(db, query);
+    expect(fromBlobBuf).toEqual(fromSqlite);
+  });
+
+  it('fetches db/theranos.db from R2 blob when D1 binding is not configured', async () => {
     const res = await onRequestGet({
       request: new Request('http://localhost:3000/api/timeline?limit=15&year=2014&track=regulatory&search=clia'),
       env: {},
