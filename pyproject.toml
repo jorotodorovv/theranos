@@ -8,10 +8,12 @@ dependencies = [
     "pdfplumber>=0.11.0",
     "python-dateutil>=2.9.0",
     "pydantic>=2.7.0",
+    "boto3",
 ]
 
 [project.scripts]
 theranos-parse = "theranos_parser.cli:main"
+cand-sync = "theranos_parser.cand_pipeline:main"
 
 [build-system]
 requires = ["hatchling"]

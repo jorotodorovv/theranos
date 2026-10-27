@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryClientContext,
+} from '@tanstack/react-query';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
@@ -11,7 +16,18 @@ import { scrollToTop } from './utils/scroll';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
-export default function App() {
+const defaultFallbackQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 30,
+      refetchOnWindowFocus: false,
+      retry: 2,
+    },
+  },
+});
+
+function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
@@ -35,6 +51,9 @@ export default function App() {
     actorProfiles,
     totalRecords,
     visibleCards,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
   } = useTimelineDeck({
     searchQuery,
     selectedDateRange,
@@ -50,7 +69,31 @@ export default function App() {
       }, 60);
       return () => clearTimeout(timer);
     }
-  }, [cards, loading, lenisRef]);
+  }, [cards.length, loading, lenisRef]);
+
+  // Preload exhibit card pages ahead of viewport scroll for zero-lag smooth infinite streaming
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage || loading) return;
+
+    const handlePreloadAhead = () => {
+      const scrollY = window.scrollY;
+      const viewportHeight = window.innerHeight;
+      const totalDocHeight = document.documentElement.scrollHeight;
+      const distanceToBottom = totalDocHeight - (scrollY + viewportHeight);
+
+      // Preload threshold: within 2400px (approx 3 viewports) triggers next page ahead of scroll
+      if (distanceToBottom <= 2400) {
+        fetchNextPage();
+      }
+    };
+
+    window.addEventListener('scroll', handlePreloadAhead, { passive: true });
+    handlePreloadAhead();
+
+    return () => {
+      window.removeEventListener('scroll', handlePreloadAhead);
+    };
+  }, [hasNextPage, isFetchingNextPage, loading, fetchNextPage, cards.length]);
 
   const handleToggleActor = (actor: string) => {
     setSelectedActors((prev) =>
@@ -187,6 +230,9 @@ export default function App() {
               onSelectCard={handleSelectCard}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={fetchNextPage}
             />
           </>
         )}
@@ -201,5 +247,19 @@ export default function App() {
         onClose={() => setInspectorData(null)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  const existingClient = useContext(QueryClientContext);
+
+  if (existingClient) {
+    return <TimelineApp />;
+  }
+
+  return (
+    <QueryClientProvider client={defaultFallbackQueryClient}>
+      <TimelineApp />
+    </QueryClientProvider>
   );
 }

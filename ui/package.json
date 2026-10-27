@@ -6,9 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "bun test",
+    "db:sync": "bun scripts/db-sync.ts --remote",
+    "db:sync:local": "bun scripts/db-sync.ts --local",
+    "db:import": "bun scripts/db-sync.ts --remote --import-json",
+    "db:export": "bun scripts/db-sync.ts --remote --export-json"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.99.2",
     "@tanstack/react-virtual": "^3.11.0",
     "clsx": "^2.1.1",
     "lenis": "^1.3.27",
@@ -25,6 +31,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "wrangler": "^4.153.0"
   }
 }

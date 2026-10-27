@@ -1,0 +1,8 @@
+name = "theranos"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "theranos-timeline"
+database_id = "1e653892-caa7-4709-894d-4450058cdef2"

@@ -16,3 +16,10 @@ ui/public/assets
 staged_exhibits/
 *.local
 node_modules/
+
+.env
+.env.*
+
+ui/db/*.db
+*.db-wal
+*.db-shm
