@@ -134,5 +134,6 @@ export interface DeckFilterOptions {
   selectedActors?: string[]; // Multiple selection
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedTag?: string | null;
+  selectedExhibitTypes?: string[];
   inactivityThresholdHours?: number;
 }

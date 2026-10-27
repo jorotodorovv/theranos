@@ -1,5 +1,6 @@
 import type { ActorAccountSummary, TimelineCard } from '../types';
 import type { TimelineApiResponse, TimelineQueryParams } from '../utils/timelineApi';
+import { EXHIBIT_TYPES } from '../utils/exhibitTypes';
 import { cleanActorName } from '../utils/formatters';
 
 /** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or HTTP D1. */
@@ -121,6 +122,13 @@ function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
   if (params.selectedTag) {
     where.push('c.id IN (SELECT card_id FROM card_tags WHERE tag = ?)');
     binds.push(params.selectedTag);
+  }
+
+  const typeClauses = EXHIBIT_TYPES.filter((t) =>
+    params.selectedExhibitTypes?.includes(t.id)
+  ).map((t) => t.sql);
+  if (typeClauses.length > 0) {
+    where.push(`(${typeClauses.join(' OR ')})`);
   }
 
   const actors = (

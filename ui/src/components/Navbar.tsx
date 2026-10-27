@@ -2,6 +2,7 @@ import React from 'react';
 import { Search, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
+import { ExhibitTypeFilter } from './ExhibitTypeFilter';
 
 interface NavbarProps {
   searchQuery: string;
@@ -9,6 +10,9 @@ interface NavbarProps {
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
+  selectedExhibitTypes: string[];
+  onToggleExhibitType: (type: string) => void;
+  onClearExhibitTypes: () => void;
   onResetAll?: () => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
@@ -23,6 +27,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedActors,
   onToggleActor,
   onClearActors,
+  selectedExhibitTypes,
+  onToggleExhibitType,
+  onClearExhibitTypes,
   onResetAll,
   setSelectedTrack,
   actorProfiles,
@@ -41,6 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => {
               setSearchQuery('');
               onClearActors();
+              onClearExhibitTypes();
               setSelectedTrack?.('all');
               onResetAll?.();
             }}
@@ -54,7 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Search & Account Switcher Bar */}
-        <div className="flex items-center gap-3 flex-1 max-w-2xl w-full">
+        <div className="flex items-center gap-3 flex-1 max-w-3xl w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -81,6 +89,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             onToggleActor={onToggleActor}
             onClearActors={onClearActors}
             totalRecords={totalRecords}
+          />
+
+          <ExhibitTypeFilter
+            selectedTypes={selectedExhibitTypes}
+            onToggleType={onToggleExhibitType}
+            onClearTypes={onClearExhibitTypes}
           />
         </div>
 
