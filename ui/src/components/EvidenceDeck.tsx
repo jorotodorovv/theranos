@@ -224,7 +224,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
     const groups: Record<number, TimelineCard[]> = {};
     for (const card of colCards) {
-      const yr = parsedById[card.id]?.year ?? 2008;
+      const yr = parsedById[card.id]?.year ?? 2006;
       if (!groups[yr]) groups[yr] = [];
       groups[yr].push(card);
     }
@@ -239,8 +239,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       const sorted = [...yrCards].sort(
         (a, b) => (positions[a.id] ?? 0) - (positions[b.id] ?? 0)
       );
-      const firstY = (positions[sorted[0].id] ?? 0) + 24;
-      const lastY = (positions[sorted[sorted.length - 1].id] ?? 0) + 24;
+      const firstY = (positions[sorted[0].id] ?? 0) + 28;
+      const lastY = (positions[sorted[sorted.length - 1].id] ?? 0) + 28;
 
       if (sorted.length === 1) {
         return (
@@ -277,41 +277,71 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   return (
     <div ref={deckContainerRef}>
       {/* 3-Column Track Headers (Always shown) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-4">
-        <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(13,148,136,0.6)] ring-2 ring-teal-200"></span>
-            <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
-              Public Representation
-            </h2>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start mb-6">
+        {/* Track 1: Public Representation */}
+        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-teal-300/70 hover:shadow-md">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-teal-500 via-teal-400 to-transparent" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-30"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500 shadow-[0_0_8px_rgba(20,184,166,0.7)]"></span>
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase mono truncate">
+                  Public Representation
+                </h2>
+                <p className="text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
+              </div>
+            </div>
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs">
+              {publicCards.length} {publicCards.length === 1 ? 'exhibit' : 'exhibits'}
+            </span>
           </div>
-          <span className="text-xs mono text-slate-400 font-medium">
-            {publicCards.length} {publicCards.length === 1 ? 'exhibit' : 'exhibits'}
-          </span>
         </div>
 
-        <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(217,119,6,0.6)] ring-2 ring-amber-200"></span>
-            <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
-              Regulatory & Audits
-            </h2>
+        {/* Track 2: Regulatory & Audits */}
+        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-amber-300/70 hover:shadow-md">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500 via-amber-400 to-transparent" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-30"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]"></span>
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase mono truncate">
+                  Regulatory & Audits
+                </h2>
+                <p className="text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
+              </div>
+            </div>
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs">
+              {regulatoryCards.length} {regulatoryCards.length === 1 ? 'exhibit' : 'exhibits'}
+            </span>
           </div>
-          <span className="text-xs mono text-slate-400 font-medium">
-            {regulatoryCards.length} {regulatoryCards.length === 1 ? 'exhibit' : 'exhibits'}
-          </span>
         </div>
 
-        <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.6)] ring-2 ring-rose-200"></span>
-            <h2 className="text-sm font-semibold tracking-wide text-slate-800 uppercase">
-              Private Reality
-            </h2>
+        {/* Track 3: Private Reality */}
+        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-rose-300/70 hover:shadow-md">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-rose-500 via-rose-400 to-transparent" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-30"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]"></span>
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase mono truncate">
+                  Private Reality
+                </h2>
+                <p className="text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
+              </div>
+            </div>
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs">
+              {privateCards.length} {privateCards.length === 1 ? 'exhibit' : 'exhibits'}
+            </span>
           </div>
-          <span className="text-xs mono text-slate-400 font-medium">
-            {privateCards.length} {privateCards.length === 1 ? 'exhibit' : 'exhibits'}
-          </span>
         </div>
       </div>
 
@@ -344,10 +374,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               className="select-none scroll-mt-40"
             >
               {/* Horizontal Era Guide Lines that scroll with timeline canvas */}
-              <div className="absolute top-[17px] left-0 right-0 flex items-center pointer-events-none px-4">
-                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300/70 to-slate-300/90" />
+              <div className="absolute top-[17px] left-0 right-0 flex items-center pointer-events-none px-6">
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-200 to-slate-300/70" />
                 <div className="w-[420px] max-w-[50%] shrink-0" />
-                <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-300/70 to-slate-300/90" />
+                <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-200 to-slate-300/70" />
               </div>
 
               {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
@@ -356,27 +386,24 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 className="flex items-center justify-center pointer-events-none px-4"
               >
                 <div
-                  className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 text-white shadow-md border border-slate-700/80 backdrop-blur-md transition-all hover:scale-[1.02]"
+                  className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
                   title={marker.era.summary}
                 >
                   {/* Steady Glow Dot matching era color */}
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="relative flex h-2 w-2 shrink-0">
                     <span
-                      className="relative inline-flex rounded-full h-2.5 w-2.5"
+                      className="relative inline-flex rounded-full h-2 w-2"
                       style={{
                         backgroundColor: marker.era.color || '#f59e0b',
-                        boxShadow: `0 0 8px ${marker.era.color || '#f59e0b'}`,
+                        boxShadow: `0 0 6px ${marker.era.color || '#f59e0b'}80`,
                       }}
                     />
                   </span>
-                  <span className="text-[11px] font-bold tracking-wider mono text-slate-100 uppercase">
+                  <span className="text-[11px] font-bold tracking-wider mono text-slate-900 uppercase">
                     {marker.era.name}
                   </span>
-                  <span className="text-slate-500 text-xs">•</span>
-                  <span
-                    className="text-xs font-semibold"
-                    style={{ color: marker.era.color || '#fbbf24' }}
-                  >
+                  <span className="text-slate-300 text-xs">•</span>
+                  <span className="text-xs font-medium text-slate-600">
                     {marker.era.milestone}
                   </span>
                 </div>
@@ -419,16 +446,18 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute left-0 top-6 flex items-center pointer-events-none"
+                    className="absolute left-0 top-7 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
                     <div
-                      style={{ left: '-26px' }}
-                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-teal-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(13,148,136,0.6)]"
-                    />
+                      style={{ left: '-27px' }}
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-teal-400 group-hover/lineage:ring-4 group-hover/lineage:ring-teal-100/70 group-hover/lineage:scale-110"
+                    >
+                      <div className="w-1.5 h-1.5 rounded-full bg-teal-500 transition-all duration-200 group-hover/lineage:bg-teal-600 group-hover/lineage:shadow-[0_0_6px_rgba(20,184,166,0.8)]" />
+                    </div>
                     <div
-                      style={{ left: '-15px', width: '16px' }}
-                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-teal-400"
+                      style={{ left: '-13px', width: '14px' }}
+                      className="absolute h-[1.5px] bg-gradient-to-r from-teal-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-teal-500 group-hover/lineage:to-teal-300"
                     />
                   </div>
 
@@ -485,16 +514,18 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute left-0 top-6 flex items-center pointer-events-none"
+                    className="absolute left-0 top-7 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
                     <div
-                      style={{ left: '-26px' }}
-                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-amber-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(217,119,6,0.6)]"
-                    />
+                      style={{ left: '-27px' }}
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-amber-400 group-hover/lineage:ring-4 group-hover/lineage:ring-amber-100/70 group-hover/lineage:scale-110"
+                    >
+                      <div className="w-1.5 h-1.5 rounded-full bg-amber-500 transition-all duration-200 group-hover/lineage:bg-amber-600 group-hover/lineage:shadow-[0_0_6px_rgba(245,158,11,0.8)]" />
+                    </div>
                     <div
-                      style={{ left: '-15px', width: '16px' }}
-                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-amber-400"
+                      style={{ left: '-13px', width: '14px' }}
+                      className="absolute h-[1.5px] bg-gradient-to-r from-amber-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-amber-500 group-hover/lineage:to-amber-300"
                     />
                   </div>
 
@@ -551,16 +582,18 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
-                    className="absolute left-0 top-6 flex items-center pointer-events-none"
+                    className="absolute left-0 top-7 flex items-center pointer-events-none"
                     style={{ zIndex: 2 }}
                   >
                     <div
-                      style={{ left: '-26px' }}
-                      className="absolute w-3 h-3 rounded-full ring-4 ring-[#f8fafc] bg-rose-500 shadow-xs transition-all duration-200 group-hover/lineage:scale-125 group-hover/lineage:shadow-[0_0_8px_rgba(225,29,72,0.6)]"
-                    />
+                      style={{ left: '-27px' }}
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-rose-400 group-hover/lineage:ring-4 group-hover/lineage:ring-rose-100/70 group-hover/lineage:scale-110"
+                    >
+                      <div className="w-1.5 h-1.5 rounded-full bg-rose-500 transition-all duration-200 group-hover/lineage:bg-rose-600 group-hover/lineage:shadow-[0_0_6px_rgba(244,63,94,0.8)]" />
+                    </div>
                     <div
-                      style={{ left: '-15px', width: '16px' }}
-                      className="absolute h-[1.5px] bg-slate-300 transition-colors duration-200 group-hover/lineage:bg-rose-400"
+                      style={{ left: '-13px', width: '14px' }}
+                      className="absolute h-[1.5px] bg-gradient-to-r from-rose-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-rose-500 group-hover/lineage:to-rose-300"
                     />
                   </div>
 
@@ -619,41 +652,40 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     data-era-year={era.year}
                     className="py-3 -ml-8 flex items-center justify-center gap-3 scroll-mt-36 sticky top-[126px] z-20 pointer-events-none"
                   >
-                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-300/80" />
-                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/95 backdrop-blur-md text-white text-[11px] font-semibold shadow-md pointer-events-auto border border-slate-700/80">
+                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-200" />
+                    <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xl text-slate-800 text-[11px] shadow-[0_2px_10px_rgba(15,23,42,0.06)] pointer-events-auto border border-slate-200/90">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{
                           backgroundColor: era.color || '#f59e0b',
-                          boxShadow: `0 0 6px ${era.color || '#f59e0b'}`,
+                          boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
                         }}
                       />
-                      <span className="mono uppercase tracking-wider">{era.name}</span>
-                      <span className="text-slate-500">•</span>
-                      <span
-                        className="font-semibold"
-                        style={{ color: era.color || '#fbbf24' }}
-                      >
+                      <span className="mono font-bold uppercase tracking-wider text-slate-900">{era.name}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="font-medium text-slate-600">
                         {era.milestone}
                       </span>
                     </div>
-                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-300/80" />
+                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-200" />
                   </div>
                 )}
 
                 <div className="relative group/mlineage">
                   {/* Mobile Lineage Dot */}
-                  <div className="absolute -left-[27px] top-5 flex items-center pointer-events-none">
-                    <div
-                      className={`w-3 h-3 rounded-full ring-3 ring-[#f8fafc] shadow-xs ${
-                        isPublic
-                          ? 'bg-teal-500'
-                          : isRegulatory
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                      }`}
-                    />
-                    <div className="w-[8px] h-[1.5px] bg-slate-200" />
+                  <div className="absolute -left-[27px] top-[26px] flex items-center pointer-events-none">
+                    <div className="w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center">
+                      <div
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isPublic
+                            ? 'bg-teal-500 shadow-[0_0_4px_rgba(20,184,166,0.6)]'
+                            : isRegulatory
+                            ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.6)]'
+                            : 'bg-rose-500 shadow-[0_0_4px_rgba(244,63,94,0.6)]'
+                        }`}
+                      />
+                    </div>
+                    <div className="w-[10px] h-[1.5px] bg-slate-200" />
                   </div>
 
                   {buffered ? (

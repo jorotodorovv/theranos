@@ -17,17 +17,21 @@ interface TimelineScrubberProps {
   setSelectedYear?: (y: number | null) => void;
 }
 
-const YEARS = [2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
+const START_YEAR = 2006;
+const END_YEAR = 2016;
+const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
+const TOTAL_MONTHS = (END_YEAR - START_YEAR + 1) * 12;
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function monthKeyToIndex(key: string): number {
   const [y, m] = key.split('-').map(Number);
-  return (y - 2008) * 12 + (m - 1);
+  const idx = (y - START_YEAR) * 12 + (m - 1);
+  return Math.max(0, Math.min(TOTAL_MONTHS - 1, idx));
 }
 
 function indexToMonthKey(index: number): string {
-  const clamped = Math.max(0, Math.min(107, index));
-  const year = 2008 + Math.floor(clamped / 12);
+  const clamped = Math.max(0, Math.min(TOTAL_MONTHS - 1, index));
+  const year = START_YEAR + Math.floor(clamped / 12);
   const month = (clamped % 12) + 1;
   return `${year}-${String(month).padStart(2, '0')}`;
 }
@@ -170,7 +174,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     const lastRect = yearCols[yearCols.length - 1].getBoundingClientRect();
 
     if (clientX <= firstRect.left) return 0;
-    if (clientX >= lastRect.right) return 107;
+    if (clientX >= lastRect.right) return TOTAL_MONTHS - 1;
 
     for (let k = 0; k < yearCols.length; k++) {
       const rect = yearCols[k].getBoundingClientRect();

@@ -100,13 +100,22 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Repository Stats */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-[11px] mono text-slate-500 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm">
-            <span className="font-semibold text-slate-800">
-              {visibleCards.toLocaleString()}
-            </span>
-            <span>cards</span>
-            <span className="text-slate-300">/</span>
-            <span>{formattedTotal} records</span>
+          <div
+            className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
+            title={`${visibleCards.toLocaleString()} exhibit cards displayed • ${formattedTotal} total trial evidence records in repository`}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span className="font-semibold text-slate-900">
+                {visibleCards.toLocaleString()}
+              </span>
+              <span className="text-slate-500">cards visible</span>
+            </div>
+            <span className="text-slate-300">•</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-900">{formattedTotal}</span>
+              <span className="text-slate-500">trial records</span>
+            </div>
           </div>
         </div>
       </div>

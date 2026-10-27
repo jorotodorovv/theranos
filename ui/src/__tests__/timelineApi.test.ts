@@ -236,7 +236,7 @@ describe('timeline D1 edge API', () => {
     expect(all.yearDensity![2014]).toBeGreaterThan(0);
     expect(all.actorProfiles!.length).toBeGreaterThan(0);
     expect(all.actorsList!.length).toBe(all.actorProfiles!.length);
-    expect(Object.keys(all.monthDensity!).length).toBe(9 * 12);
+    expect(Object.keys(all.monthDensity!).length).toBe(11 * 12);
 
     const reg = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory' });
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
