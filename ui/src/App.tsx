@@ -5,7 +5,9 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import { BackToTop } from './components/BackToTop';
 import type { TimelineCard, SelectedInspectorData } from './types';
+import { scrollToTop } from './utils/scroll';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
@@ -109,7 +111,10 @@ export default function App() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
-        onResetAll={() => setSelectedDateRange(null)}
+        onResetAll={() => {
+          setSelectedDateRange(null);
+          scrollToTop();
+        }}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -186,6 +191,9 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* Floating Back-to-Top Button */}
+      <BackToTop />
 
       {/* Slide-over Forensic Inspector Drawer */}
       <ForensicInspectorDrawer
