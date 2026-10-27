@@ -1,12 +1,12 @@
 /**
- * Compiles `raw_evidence` stored in Cloudflare D1 (`theranos-timeline`) into grouped timeline
- * `cards` (plus FTS5 & lookup tables) and applies the minimal SQL delta directly to D1.
+ * Syncs and compiles timeline `cards` (+ `card_actors`, `card_tags`, `meta`) directly in
+ * Cloudflare D1 (`theranos-timeline`) without any intermediate `raw_evidence` or `cards_fts` tables.
  *
- *   bun scripts/db-sync.ts                           # compile raw_evidence -> cards in remote D1
- *   bun scripts/db-sync.ts --remote                  # compile raw_evidence -> cards in remote D1
- *   bun scripts/db-sync.ts --local                   # compile raw_evidence -> cards in local D1
- *   bun scripts/db-sync.ts --import-json <file.json> # import JSON items into D1 raw_evidence and compile
- *   bun scripts/db-sync.ts --export-json <file.json> # export raw_evidence items from D1 to a JSON file
+ *   bun scripts/db-sync.ts                           # re-verify/sync cards & meta in remote D1
+ *   bun scripts/db-sync.ts --remote                  # target remote D1
+ *   bun scripts/db-sync.ts --local                   # target local D1
+ *   bun scripts/db-sync.ts --import-json <file.json> # merge JSON items into D1 cards & meta
+ *   bun scripts/db-sync.ts --export-json <file.json> # export items from D1 cards to a JSON file
  *   bun scripts/db-sync.ts --dry-run                 # print the D1 sync plan only
  */
 import fs from 'node:fs';
@@ -14,11 +14,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { RawEvidenceItem } from '../src/types';
+import type { RawEvidenceItem, TimelineCard } from '../src/types';
 import {
   buildCardRows,
   buildStaticMeta,
-  planRawEvidenceSync,
+  cardsToRawItems,
+  deduplicateRawItems,
+  normalizeExhibitName,
   planSync,
 } from './lib/ingest';
 
@@ -54,6 +56,7 @@ const d1Name = opt('--d1', opt('--db-name', 'theranos-timeline'));
 const schemaPath = path.join(root, 'db/schema.sql');
 const importJsonArg = opt('--import-json', '');
 const exportJsonArg = opt('--export-json', '');
+const replaceExhibitsArg = opt('--replace-exhibits', '');
 const BATCH_BYTES = 700_000;
 
 function wrangler(extra: string[]): string {
@@ -103,18 +106,52 @@ function execBatchedStatements(statements: string[]): number {
   return n;
 }
 
+// Check if existing cards table lacks the `exhibit` or `search_text` columns and migrate cleanly if needed
+const existingCols = new Set(
+  execQuery<{ name: string }>('PRAGMA table_info(cards)').map((c) => c.name)
+);
+
+const preMigrationCards: TimelineCard[] =
+  existingCols.size > 0
+    ? execQuery<{ card_json: string }>('SELECT card_json FROM cards ORDER BY start_time_utc, id').map(
+        (r) => JSON.parse(r.card_json) as TimelineCard
+      )
+    : [];
+
+if (existingCols.size > 0 && (!existingCols.has('exhibit') || !existingCols.has('search_text'))) {
+  execBatchedStatements([
+    'DROP TABLE IF EXISTS card_actors;',
+    'DROP TABLE IF EXISTS card_tags;',
+    'DROP TABLE IF EXISTS cards;',
+  ]);
+}
+
 execFile(schemaPath);
+
+let currentItems = cardsToRawItems(preMigrationCards);
 
 if (exportJsonArg) {
   const outPath = path.resolve(process.cwd(), exportJsonArg);
-  const rawRows = execQuery<{ item_json: string }>(
-    'SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq'
-  );
-  const rawItems = rawRows.map((r) => JSON.parse(r.item_json) as RawEvidenceItem);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, JSON.stringify(rawItems, null, 2));
-  console.log(`d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): exported ${rawItems.length} raw_evidence item(s) to ${outPath}`);
+  fs.writeFileSync(outPath, JSON.stringify(currentItems, null, 2));
+  console.log(
+    `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): exported ${currentItems.length} item(s) from ${preMigrationCards.length} card(s) to ${outPath}`
+  );
   process.exit(0);
+}
+
+if (replaceExhibitsArg) {
+  const replaceSet = new Set(
+    replaceExhibitsArg
+      .split(',')
+      .map((s) => normalizeExhibitName(s).toLowerCase())
+      .filter(Boolean)
+  );
+  if (replaceSet.size > 0) {
+    currentItems = currentItems.filter(
+      (it) => !replaceSet.has(normalizeExhibitName(it.provenance?.exhibit || '').toLowerCase())
+    );
+  }
 }
 
 if (importJsonArg) {
@@ -124,28 +161,11 @@ if (importJsonArg) {
     process.exit(1);
   }
   const incomingItems: RawEvidenceItem[] = JSON.parse(fs.readFileSync(inPath, 'utf8'));
-  const existingSigs = new Set(
-    execQuery<{ signature: string }>('SELECT signature FROM raw_evidence').map((r) => r.signature)
-  );
-  const rawPlan = planRawEvidenceSync(incomingItems, existingSigs);
-  if (rawPlan.sql.length > 0 && !flag('--dry-run')) {
-    const batches = execBatchedStatements(rawPlan.sql);
-    console.log(
-      `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): imported ${rawPlan.added} new raw_evidence item(s) (${rawPlan.unchanged} unchanged) in ${batches} batch(es)`
-    );
-  } else {
-    console.log(
-      `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): raw_evidence ${rawPlan.added} new, ${rawPlan.unchanged} unchanged`
-    );
-  }
+  currentItems = deduplicateRawItems([...currentItems, ...incomingItems]);
 }
 
-const rawRows = execQuery<{ item_json: string }>(
-  'SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq'
-);
-const raw = rawRows.map((r) => JSON.parse(r.item_json) as RawEvidenceItem);
-const rows = buildCardRows(raw);
-const meta = buildStaticMeta(raw);
+const rows = buildCardRows(currentItems);
+const meta = buildStaticMeta(currentItems);
 
 const existing = new Map(
   execQuery<{ id: string; hash: string }>('SELECT id, hash FROM cards').map((r) => [r.id, r.hash])
@@ -153,7 +173,7 @@ const existing = new Map(
 
 const d1Plan = planSync(rows, existing, meta);
 console.log(
-  `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): ${raw.length} raw items -> ${rows.length} cards | ` +
+  `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): ${currentItems.length} items -> ${rows.length} cards | ` +
     `added ${d1Plan.added}, updated ${d1Plan.updated}, removed ${d1Plan.removed}, unchanged ${d1Plan.unchanged}`
 );
 

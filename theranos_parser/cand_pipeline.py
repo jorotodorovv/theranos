@@ -594,8 +594,9 @@ class BatchDownloader:
 
 class ExhibitIngestor:
     """
-    Parses downloaded files using EvidencePipeline and stores deduplicated records in
-    Cloudflare D1 (`raw_evidence` + compiled `cards`), or an optional local SQLite `db_path` for tests.
+    Parses downloaded files using EvidencePipeline and stores deduplicated timeline cards
+    directly in Cloudflare D1 (`cards` + `card_actors`, `card_tags`, `meta`), or an optional
+    local SQLite `db_path` for offline tests.
     """
 
     def __init__(
@@ -614,7 +615,6 @@ class ExhibitIngestor:
         self.d1 = d1_storage or CloudflareD1Storage()
         self.enable_ocr = enable_ocr
         self.pipeline = pipeline or EvidencePipeline()
-        self._seen_sigs_cache: Optional[Set[str]] = None
 
     def _ensure_local_schema(self) -> None:
         if self.db_path is None:
@@ -623,18 +623,114 @@ class ExhibitIngestor:
         with sqlite3.connect(self.db_path) as conn:
             conn.executescript(
                 """
-                CREATE TABLE IF NOT EXISTS raw_evidence (
+                DROP TABLE IF EXISTS raw_evidence;
+                DROP TABLE IF EXISTS cards_fts;
+                CREATE TABLE IF NOT EXISTS cards (
                   seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                  signature TEXT NOT NULL UNIQUE,
-                  exhibit TEXT,
-                  timestamp_utc TEXT NOT NULL,
-                  title TEXT NOT NULL,
-                  item_json TEXT NOT NULL
+                  id TEXT NOT NULL UNIQUE,
+                  exhibit TEXT NOT NULL DEFAULT '',
+                  start_time_utc TEXT NOT NULL,
+                  end_time_utc TEXT NOT NULL,
+                  track TEXT NOT NULL,
+                  channel TEXT NOT NULL,
+                  message_count INTEGER NOT NULL,
+                  hash TEXT NOT NULL,
+                  search_text TEXT NOT NULL DEFAULT '',
+                  card_json TEXT NOT NULL
                 );
-                CREATE INDEX IF NOT EXISTS idx_raw_evidence_time ON raw_evidence (timestamp_utc, title, seq);
-                CREATE INDEX IF NOT EXISTS idx_raw_evidence_exhibit ON raw_evidence (exhibit);
+                CREATE INDEX IF NOT EXISTS idx_cards_time ON cards (start_time_utc, id);
+                CREATE INDEX IF NOT EXISTS idx_cards_exhibit ON cards (exhibit);
                 """
             )
+
+    @staticmethod
+    def _item_signature(item: Dict[str, Any]) -> str:
+        prov = item.get("provenance") or {}
+        key = (
+            item.get("timestamp_utc") or "",
+            item.get("quote") or "",
+            prov.get("exhibit") or "",
+            str(prov.get("page") or ""),
+            item.get("title") or "",
+        )
+        return hashlib.sha256(":".join(key).encode("utf-8")).hexdigest()
+
+    @classmethod
+    def _item_to_card_dict(cls, rec: Dict[str, Any]) -> Dict[str, Any]:
+        prov = dict(rec.get("provenance") or {})
+        raw_exh = prov.get("exhibit") or ""
+        exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else ""
+        if exhibit:
+            prov["exhibit"] = exhibit
+        page = prov.get("page") or 1
+        ts = rec.get("timestamp_utc") or "9999-99-99"
+        actors = rec.get("actors") or {}
+        from_actor = actors.get("from") or "Unknown"
+        to_actors = list(actors.get("to") or [])
+        participants = list(dict.fromkeys([from_actor, *to_actors]))
+        sig = cls._item_signature(rec)[:10]
+        card_id = f"doc_{ts}_{exhibit}_p{page}_{sig}"
+
+        card = {
+            "id": card_id,
+            "track": rec.get("track") or "private_reality",
+            "channel": rec.get("channel") or "document",
+            "is_session": False,
+            "start_time_utc": ts,
+            "end_time_utc": ts,
+            "display_time": rec.get("display_time") or ts,
+            "title": rec.get("title") or "",
+            "anchor_quote": rec.get("quote"),
+            "anchor_actor": from_actor,
+            "to_actors": to_actors,
+            "participants": participants,
+            "message_count": 1,
+            "provenance": prov,
+            "tags": list(rec.get("tags") or []),
+            "raw_item": rec,
+        }
+        return card
+
+    @staticmethod
+    def _card_to_raw_items(card: Dict[str, Any]) -> List[Dict[str, Any]]:
+        if "raw_item" in card and isinstance(card["raw_item"], dict):
+            return [card["raw_item"]]
+        if card.get("is_session") and isinstance(card.get("messages"), list) and card["messages"]:
+            out = []
+            for m in card["messages"]:
+                out.append(
+                    {
+                        "timestamp_utc": m.get("timestamp_utc") or card.get("start_time_utc"),
+                        "display_time": m.get("display_time") or card.get("display_time"),
+                        "channel": card.get("channel") or "imessage",
+                        "track": card.get("track") or "private_reality",
+                        "actors": {"from": m.get("from") or card.get("anchor_actor"), "to": m.get("to") or []},
+                        "title": card.get("title") or "",
+                        "quote": m.get("text"),
+                        "provenance": {
+                            "exhibit": m.get("exhibit") or (card.get("provenance") or {}).get("exhibit"),
+                            "page": m.get("page") or (card.get("provenance") or {}).get("page") or 1,
+                        },
+                        "tags": card.get("tags") or [],
+                    }
+                )
+            return out
+        prov = card.get("provenance") or {}
+        item: Dict[str, Any] = {
+            "timestamp_utc": card.get("start_time_utc"),
+            "display_time": card.get("display_time"),
+            "channel": card.get("channel"),
+            "track": card.get("track"),
+            "actors": {
+                "from": card.get("anchor_actor"),
+                "to": card.get("to_actors") or [],
+            },
+            "title": card.get("title"),
+            "quote": card.get("anchor_quote"),
+            "provenance": prov,
+            "tags": card.get("tags") or [],
+        }
+        return [item]
 
     def insert_raw_items(self, items: List[Dict[str, Any]]) -> int:
         if not items:
@@ -646,43 +742,40 @@ class ExhibitIngestor:
             with sqlite3.connect(self.db_path) as conn:
                 for rec in items:
                     sig = self._item_signature(rec)
-                    prov = rec.get("provenance") or {}
-                    raw_exh = prov.get("exhibit")
-                    exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
-                    ts = rec.get("timestamp_utc") or "9999-99-99"
-                    title = rec.get("title") or ""
-                    item_json = json.dumps(rec, ensure_ascii=False)
+                    card = self._item_to_card_dict(rec)
+                    exhibit = card["provenance"].get("exhibit") or ""
+                    ts = card["start_time_utc"]
+                    search_text = f"{card["title"]} {card.get("anchor_quote") or ""} {exhibit}".lower()
+                    card_json = json.dumps(card, ensure_ascii=False)
                     cur = conn.execute(
-                        "INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (?, ?, ?, ?, ?)",
-                        (sig, exhibit, ts, title, item_json),
+                        "INSERT OR IGNORE INTO cards (id, exhibit, start_time_utc, end_time_utc, track, channel, message_count, hash, search_text, card_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            sig,
+                            exhibit,
+                            ts,
+                            ts,
+                            card["track"],
+                            card["channel"],
+                            1,
+                            sig,
+                            search_text,
+                            card_json,
+                        ),
                     )
                     if cur.rowcount > 0:
                         added_count += cur.rowcount
                 conn.commit()
             return added_count
 
-        existing_rows = self.d1.query("SELECT signature FROM raw_evidence")
-        seen_sigs: Set[str] = {str(r.get("signature", "")) for r in existing_rows}
-
-        added_count = 0
-        for rec in items:
-            sig = self._item_signature(rec)
-            if sig in seen_sigs:
-                continue
-            seen_sigs.add(sig)
-            prov = rec.get("provenance") or {}
-            raw_exh = prov.get("exhibit")
-            exhibit = normalize_exhibit_name(str(raw_exh)) if raw_exh else None
-            ts = rec.get("timestamp_utc") or "9999-99-99"
-            title = rec.get("title") or ""
-            item_json = json.dumps(rec, ensure_ascii=False)
-            self.d1.query(
-                "INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (?, ?, ?, ?, ?)",
-                [sig, exhibit, ts, title, item_json],
-            )
-            added_count += 1
-
-        return added_count
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            json.dump(items, tmp, ensure_ascii=False)
+            tmp_path = Path(tmp.name)
+        try:
+            self.compile_cards(remote=True, import_json=tmp_path)
+            return len(items)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
 
     def load_raw_items(self) -> List[Dict[str, Any]]:
         if self.db_path is not None:
@@ -691,12 +784,19 @@ class ExhibitIngestor:
             self._ensure_local_schema()
             with sqlite3.connect(self.db_path) as conn:
                 rows = conn.execute(
-                    "SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq"
+                    "SELECT card_json FROM cards ORDER BY start_time_utc, id, seq"
                 ).fetchall()
-                return [json.loads(r[0]) for r in rows]
+                items: List[Dict[str, Any]] = []
+                for (c_json,) in rows:
+                    items.extend(self._card_to_raw_items(json.loads(c_json)))
+                return items
 
-        rows = self.d1.query("SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq")
-        return [json.loads(r["item_json"]) for r in rows if r.get("item_json")]
+        rows = self.d1.query("SELECT card_json FROM cards ORDER BY start_time_utc, id, seq")
+        items = []
+        for r in rows:
+            if r.get("card_json"):
+                items.extend(self._card_to_raw_items(json.loads(r["card_json"])))
+        return items
 
     def _load_timeline(self) -> List[Dict[str, Any]]:
         return self.load_raw_items()
@@ -710,24 +810,23 @@ class ExhibitIngestor:
                 return 0, set(), 0
             self._ensure_local_schema()
             with sqlite3.connect(self.db_path) as conn:
-                raw_count = conn.execute("SELECT COUNT(*) FROM raw_evidence").fetchone()[0]
+                row = conn.execute(
+                    "SELECT COALESCE(SUM(message_count), 0), COUNT(*) FROM cards"
+                ).fetchone()
+                raw_count, cards_count = int(row[0]), int(row[1])
                 exh_rows = conn.execute(
-                    "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
+                    "SELECT DISTINCT exhibit FROM cards WHERE exhibit IS NOT NULL AND exhibit != ''"
                 ).fetchall()
                 exhibit_ids = {normalize_exhibit_name(r[0]) for r in exh_rows if r[0]}
-                try:
-                    cards_count = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
-                except sqlite3.OperationalError:
-                    cards_count = 0
-                return int(raw_count), exhibit_ids, int(cards_count)
+                return raw_count, exhibit_ids, cards_count
 
         counts = self.d1.query(
-            "SELECT (SELECT COUNT(*) FROM raw_evidence) AS raw_count, (SELECT COUNT(*) FROM cards) AS card_count"
+            "SELECT COALESCE(SUM(message_count), 0) AS raw_count, COUNT(*) AS card_count FROM cards"
         )
         raw_count = int(counts[0].get("raw_count", 0)) if counts else 0
         cards_count = int(counts[0].get("card_count", 0)) if counts else 0
         exh_rows = self.d1.query(
-            "SELECT DISTINCT exhibit FROM raw_evidence WHERE exhibit IS NOT NULL AND exhibit != ''"
+            "SELECT DISTINCT exhibit FROM cards WHERE exhibit IS NOT NULL AND exhibit != ''"
         )
         exhibit_ids = {
             normalize_exhibit_name(str(r["exhibit"])) for r in exh_rows if r.get("exhibit")
@@ -752,6 +851,7 @@ class ExhibitIngestor:
         self,
         remote: bool = True,
         import_json: Optional[Path] = None,
+        replace_exhibits: Optional[List[str]] = None,
     ) -> bool:
         ui_dir = Path(__file__).resolve().parent.parent / "ui"
         script_path = ui_dir / "scripts" / "db-sync.ts"
@@ -762,44 +862,14 @@ class ExhibitIngestor:
         cmd = ["bun", "scripts/db-sync.ts", "--remote" if remote else "--local"]
         if import_json and import_json.exists():
             cmd.extend(["--import-json", str(import_json.resolve())])
+        if replace_exhibits:
+            cmd.extend(["--replace-exhibits", ",".join(replace_exhibits)])
 
         res = subprocess.run(cmd, cwd=str(ui_dir))
         return res.returncode == 0
 
-    @staticmethod
-    def _item_signature(item: Dict[str, Any]) -> str:
-        prov = item.get("provenance") or {}
-        key = (
-            item.get("timestamp_utc") or "",
-            item.get("quote") or "",
-            prov.get("exhibit") or "",
-            str(prov.get("page") or ""),
-            item.get("title") or "",
-        )
-        return hashlib.sha256(":".join(key).encode("utf-8")).hexdigest()
-
-    def delete_exhibit_records(self, exhibit_id: str) -> None:
-        norm_id = normalize_exhibit_name(exhibit_id)
-        if self.db_path is not None:
-            if not self.db_path.exists():
-                return
-            self._ensure_local_schema()
-            with sqlite3.connect(self.db_path) as conn:
-                conn.execute("DELETE FROM raw_evidence WHERE exhibit = ?", (norm_id,))
-                conn.commit()
-            return
-        if self.d1.is_configured():
-            self.d1.query("DELETE FROM raw_evidence WHERE exhibit = ?", [norm_id])
-            self._seen_sigs_cache = None
-
-    def ingest_exhibit_files(
-        self,
-        exhibit_id: str,
-        files: List[Path],
-        replace_existing: bool = False,
-    ) -> int:
+    def extract_exhibit_items(self, exhibit_id: str, files: List[Path]) -> List[Dict[str, Any]]:
         extracted_items = []
-
         for p in files:
             ext = p.suffix.lower()
             try:
@@ -812,14 +882,39 @@ class ExhibitIngestor:
             except Exception as e:
                 print(f"Error parsing {p.name} for {exhibit_id}: {e}", file=sys.stderr)
 
-        if not extracted_items:
+        return [json.loads(item.model_dump_json(by_alias=True, exclude_none=False)) for item in extracted_items]
+
+    def ingest_exhibit_files(
+        self,
+        exhibit_id: str,
+        files: List[Path],
+        replace_existing: bool = False,
+    ) -> int:
+        new_records = self.extract_exhibit_items(exhibit_id, files)
+        if not new_records:
             return 0
+        if self.db_path is not None:
+            if replace_existing and self.db_path.exists():
+                self._ensure_local_schema()
+                norm_id = normalize_exhibit_name(exhibit_id)
+                with sqlite3.connect(self.db_path) as conn:
+                    conn.execute("DELETE FROM cards WHERE exhibit = ?", (norm_id,))
+                    conn.commit()
+            return self.insert_raw_items(new_records)
 
-        if replace_existing:
-            self.delete_exhibit_records(exhibit_id)
-
-        new_records = [json.loads(item.model_dump_json(by_alias=True, exclude_none=False)) for item in extracted_items]
-        return self.insert_raw_items(new_records)
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            json.dump(new_records, tmp, ensure_ascii=False)
+            tmp_path = Path(tmp.name)
+        try:
+            self.compile_cards(
+                remote=True,
+                import_json=tmp_path,
+                replace_exhibits=[exhibit_id] if replace_existing else None,
+            )
+            return len(new_records)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
 
 
 # ---------------------------------------------------------------------------
@@ -1158,8 +1253,9 @@ def handle_ingest(args: argparse.Namespace) -> None:
 
     staged_dir = Path(args.dest)
     target_desc = str(db_path) if db_path else f"Cloudflare D1 ({d1.database_id})"
-    print(f"Ingesting {len(batch)} exhibits into raw_evidence ({target_desc})...")
-    total_added = 0
+    print(f"Ingesting {len(batch)} exhibits into timeline cards ({target_desc})...")
+    batch_records: List[Dict[str, Any]] = []
+    replaced_exhibits: List[str] = []
 
     for idx, ex in enumerate(batch, 1):
         ex_id = ex["exhibit_id"]
@@ -1169,19 +1265,33 @@ def handle_ingest(args: argparse.Namespace) -> None:
             print(f"[{idx}/{len(batch)}] {ex_id}: No staged files found. Run 'cand-sync download' first.")
             continue
 
-        added = ingestor.ingest_exhibit_files(
-            ex_id,
-            existing_files,
-            replace_existing=getattr(args, "replace_existing", False),
-        )
+        records = ingestor.extract_exhibit_items(ex_id, existing_files)
         active_model = ingestor.pipeline.extractor.get_usage_summary().get("active_slot", "ai")
-        print(f"[{idx}/{len(batch)}] {ex_id} ({active_model}): Extracted and added {added} new raw evidence records.")
-        total_added += added
+        print(f"[{idx}/{len(batch)}] {ex_id} ({active_model}): Extracted {len(records)} evidence records.")
+        if records:
+            batch_records.extend(records)
+            if getattr(args, "replace_existing", False):
+                replaced_exhibits.append(ex_id)
 
-    print(f"\nIngest batch complete: Added {total_added} raw records to {target_desc}.")
-    if not getattr(args, "no_compile", False) and (total_added > 0 or getattr(args, "compile", False)):
-        print("Compiling raw_evidence into timeline cards in Cloudflare D1...")
-        ingestor.compile_cards(remote=not getattr(args, "local_d1", False))
+    if db_path is not None:
+        total_added = ingestor.insert_raw_items(batch_records)
+        print(f"\nIngest batch complete: Added {total_added} records to {target_desc}.")
+    elif batch_records:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            json.dump(batch_records, tmp, ensure_ascii=False)
+            tmp_path = Path(tmp.name)
+        try:
+            print(f"\nSyncing {len(batch_records)} extracted records into Cloudflare D1 cards...")
+            ingestor.compile_cards(
+                remote=not getattr(args, "local_d1", False),
+                import_json=tmp_path,
+                replace_exhibits=replaced_exhibits if replaced_exhibits else None,
+            )
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+    else:
+        print("\nNo records extracted in batch.")
 
 
 def handle_compile(args: argparse.Namespace) -> None:

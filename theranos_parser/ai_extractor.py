@@ -41,16 +41,13 @@ from theranos_parser.time_utils import parse_and_normalize_timestamp
 
 # Default Gemini model rotation chain (each model has its own independent RPM/RPD quota bucket)
 DEFAULT_GEMINI_MODELS: List[str] = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
     "gemini-3-flash-preview",
-    "gemini-flash-latest",
-    "gemini-flash-lite-latest",
-    "gemini-4-argon",
 ]
 
 EXTRACTION_SYSTEM_PROMPT = """You are an expert legal forensic analyst extracting structured chronological timeline records from admitted federal trial exhibits in USA v. Elizabeth Holmes & Ramesh "Sunny" Balwani (18-CR-258, Northern District of California).

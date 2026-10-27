@@ -4,36 +4,39 @@
 
 Created in [T3 Code](https://t3.codes).
 
-## Timeline Database & Edge API (Cloudflare D1 + R2 Exhibits)
+## Timeline Database & Multi-Provider AI Pipeline (Cloudflare D1 + R2 Exhibits)
 
-The project stores all timeline records canonically in **Cloudflare D1** (`theranos-timeline`, schema in `ui/db/schema.sql`) and uses **Cloudflare R2** (`theranos-exhibits`) exclusively for exhibit asset files (`.pdf`, `.xlsx`, `.wav`, `.png`):
+The project extracts trial exhibits via a multi-provider AI pipeline (`theranos_parser/ai_extractor.py`) and stores all timeline records canonically in a single-tier **Cloudflare D1** schema (`theranos-timeline`, schema in `ui/db/schema.sql`), while using **Cloudflare R2** (`theranos-exhibits`) for exhibit asset files (`.pdf`, `.xlsx`, `.wav`, `.png`):
 
-1. **`raw_evidence`**: Archival raw extracted exhibit records written directly to Cloudflare D1 by `scripts/cand_sync.py` (`theranos_parser/cand_pipeline.py`), deduplicated by SHA-256 signature.
-2. **`cards` (+ `cards_fts`, `card_actors`, `card_tags`, `meta`)**: Pre-grouped lightweight timeline cards and FTS5 search indexes compiled from `raw_evidence` inside Cloudflare D1.
+1. **Multi-Provider AI Extraction (`theranos_parser/ai_extractor.py`)**:
+   - Native PDF multimodal extraction via the Google Gemini model family (`gemini-3.5-flash-lite` -> `gemini-3.5-flash` -> `gemini-3.1-flash-lite` -> `gemini-3.8-flash` -> `gemini-3.7-flash` -> `gemini-3.6-flash` -> `gemini-3-flash-preview`) with automatic rotation on rate limits (`429`/`503`) and resumable Files API uploads for large PDFs.
+   - Optional LlamaParse (`LLAMA_CLOUD_API_KEY`) for dense tabular reports and OpenAI/Groq/OpenRouter fallbacks.
+   - Local SHA-256 content cache in `.ai_cache/`.
+2. **Single-Tier `cards` Schema (`cards`, `card_actors`, `card_tags`, `meta`)**:
+   - Lightweight timeline cards stored directly in `cards` with indexed `exhibit` and lowercase `search_text` columns (eliminating duplicate `raw_evidence` and `cards_fts` shadow tables).
 
-The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by Cloudflare D1 (`env.DB` in Workers/Pages or the Cloudflare D1 HTTP API during local dev) and edge caching (`s-maxage=1d`).
+The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by Cloudflare D1 and edge caching (`s-maxage=1d`).
 
 ### Workflows
 
-- **Compile / Sync Cards in Cloudflare D1** (from `ui/` or via Python CLI):
+- **Check CAND Exhibit Sync Status**:
   ```bash
-  bun run db:sync              # reads raw_evidence from D1 and compiles cards/FTS5 in D1
-  ./scripts/cand_sync.py db-sync
+  uv run python ./scripts/cand_sync.py status
+  ```
+- **Ingest CAND Trial Exhibits (AI Extraction + R2 Upload + D1 Card Sync)**:
+  ```bash
+  uv run python ./scripts/cand_sync.py ingest --batch 1
+  ```
+- **Re-compile / Sync Cards in Cloudflare D1**:
+  ```bash
+  cd ui && bun run db:sync
   ```
 - **Import / Export JSON**:
   ```bash
-  bun run db:export out.json   # exports raw_evidence from Cloudflare D1 to JSON
-  bun run db:import in.json    # imports JSON into raw_evidence and compiles cards in D1
-  ./scripts/cand_sync.py export-json out.json
-  ./scripts/cand_sync.py import-json in.json
+  cd ui && bun run db:export out.json
+  cd ui && bun run db:import in.json
   ```
-- **Local dev** (from `ui/`):
+- **Local Dev**:
   ```bash
-  bun run dev                  # queries Cloudflare D1 directly
-  ```
-- **Ingesting new CAND trial exhibits**:
-  ```bash
-  ./scripts/cand_sync.py ingest --batch 1
-  # Compares exhibits against R2/D1, uploads exhibit files to R2, writes raw_evidence to D1,
-  # and compiles grouped cards in D1.
+  cd ui && bun run dev
   ```

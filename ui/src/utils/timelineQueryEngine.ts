@@ -25,15 +25,8 @@ export function normalizeRawItem(item: RawEvidenceItem): RawEvidenceItem {
   const title = cleanEvidenceTitle(item.title || '', item.channel, item.provenance?.exhibit || '');
   const quote = cleanEvidenceQuote(item.quote, item.channel);
 
-  let timestamp_utc = item.timestamp_utc || '';
-  let display_time = item.display_time || '';
-  if (
-    item.provenance?.exhibit?.includes('5387') &&
-    timestamp_utc.startsWith('2018-05-27')
-  ) {
-    timestamp_utc = timestamp_utc.replace(/^2018-/, '2015-');
-    display_time = display_time.replace(/\b2018\b/, '2015');
-  }
+  const timestamp_utc = item.timestamp_utc || '';
+  const display_time = item.display_time || '';
 
   return {
     ...item,

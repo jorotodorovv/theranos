@@ -9,16 +9,17 @@ import { cleanActorName } from '../../src/utils/formatters';
 
 export interface CardRow {
   id: string;
+  exhibit: string;
   start_time_utc: string;
   end_time_utc: string;
   track: string;
   channel: string;
   message_count: number;
   hash: string;
+  search_text: string;
   card_json: string;
   actors: string[];
   tags: string[];
-  search_text: string;
 }
 
 export interface StaticMeta {
@@ -45,7 +46,7 @@ export function normalizeExhibitName(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
-export function computeRawSignature(item: RawEvidenceItem): string {
+export function computeItemSignature(item: RawEvidenceItem): string {
   const prov = item.provenance || ({} as any);
   const key = [
     item.timestamp_utc || '',
@@ -57,36 +58,83 @@ export function computeRawSignature(item: RawEvidenceItem): string {
   return createHash('sha256').update(key, 'utf8').digest('hex');
 }
 
-export function insertRawEvidence(db: SqliteAdapter, items: RawEvidenceItem[]): number {
-  let added = 0;
-  db.exec('BEGIN');
-  try {
-    for (const item of items) {
-      const sig = computeRawSignature(item);
-      const rawExh = item.provenance?.exhibit;
-      const exhibit = rawExh ? normalizeExhibitName(String(rawExh)) : null;
-      const ts = item.timestamp_utc || '9999-99-99';
-      const title = item.title || '';
-      const itemJson = JSON.stringify(item);
-      const res = db.run(
-        'INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (?, ?, ?, ?, ?)',
-        [sig, exhibit, ts, title, itemJson]
-      );
-      if (res.changes > 0) added += res.changes;
-    }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
+export function deduplicateRawItems(items: RawEvidenceItem[]): RawEvidenceItem[] {
+  const seen = new Set<string>();
+  const unique: RawEvidenceItem[] = [];
+  for (const item of items) {
+    const sig = computeItemSignature(item);
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    unique.push(item);
   }
-  return added;
+  return unique.sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
 }
 
-export function loadRawEvidence(db: SqliteAdapter): RawEvidenceItem[] {
-  const rows = db.queryAll<{ item_json: string }>(
-    'SELECT item_json FROM raw_evidence ORDER BY timestamp_utc, title, seq'
-  );
-  return rows.map((r) => JSON.parse(r.item_json) as RawEvidenceItem);
+/**
+ * Expands stored TimelineCards back into their constituent RawEvidenceItems so cards
+ * remain the single source of truth in D1 without needing a separate raw_evidence table.
+ */
+export function cardsToRawItems(cards: TimelineCard[]): RawEvidenceItem[] {
+  const items: RawEvidenceItem[] = [];
+  for (const card of cards) {
+    if (card.is_session && card.messages && card.messages.length > 0) {
+      for (const msg of card.messages) {
+        items.push({
+          timestamp_utc: msg.timestamp_utc,
+          display_time: msg.display_time,
+          channel: card.channel,
+          track: card.track,
+          actors: {
+            from: msg.from,
+            to: msg.to || [],
+          },
+          title: card.title,
+          quote: msg.text,
+          provenance: {
+            exhibit: msg.exhibit || card.provenance.exhibit,
+            page: msg.page || card.provenance.page,
+            filename: card.filename || card.provenance.filename,
+            bates: card.bates || card.provenance.bates,
+          },
+          tags: card.tags || [],
+        });
+      }
+    } else {
+      const item: RawEvidenceItem = {
+        timestamp_utc: card.start_time_utc,
+        display_time: card.display_time,
+        channel: card.channel,
+        track: card.track,
+        actors: {
+          from: card.anchor_actor,
+          to: card.to_actors || [],
+        },
+        title: card.title,
+        quote: card.anchor_quote,
+        provenance: {
+          exhibit: card.provenance.exhibit,
+          page: card.provenance.page,
+          filename: card.filename || card.provenance.filename,
+          bates: card.bates || card.provenance.bates,
+          audio_file: card.audio_file || card.provenance.audio_file,
+          audio_url: card.audio_url || card.provenance.audio_url,
+        },
+        tags: card.tags || [],
+      };
+      if (card.audio_file) item.audio_file = card.audio_file;
+      if (card.audio_url) item.audio_url = card.audio_url;
+      if (card.audio_duration) item.audio_duration = card.audio_duration;
+      if (card.transcript) item.transcript = card.transcript;
+      if (card.topics) item.topics = card.topics;
+      if (card.image) item.image = card.image;
+      if (card.attachment) item.attachment = card.attachment;
+      if (card.body) item.body = card.body;
+      if (card.subject) item.subject = card.subject;
+      if (card.attachments) item.attachments = card.attachments;
+      items.push(item);
+    }
+  }
+  return deduplicateRawItems(items);
 }
 
 export function actorKey(name: string): string {
@@ -94,7 +142,7 @@ export function actorKey(name: string): string {
 }
 
 export function buildSearchText(card: TimelineCard): string {
-  const parts: Array<string | null | undefined> = [
+  const parts: (string | undefined | null)[] = [
     card.title,
     card.anchor_quote,
     card.subject,
@@ -110,33 +158,37 @@ export function buildSearchText(card: TimelineCard): string {
     ...(card.attachments || []),
     ...(card.messages || []).map((m) => m.text),
   ];
-  return parts.filter(Boolean).join('\n');
+  return parts.filter(Boolean).join('\n').toLowerCase();
 }
 
 export function buildCardRows(raw: RawEvidenceItem[]): CardRow[] {
-  return groupTimelineEvents(raw).map((full) => {
+  return groupTimelineEvents(deduplicateRawItems(raw)).map((full) => {
     const card = toLightweightCard(full);
     const card_json = JSON.stringify(card);
+    const search_text = buildSearchText(card);
+    const exhibit = normalizeExhibitName(card.provenance?.exhibit || '');
     return {
       id: card.id,
+      exhibit,
       start_time_utc: card.start_time_utc,
       end_time_utc: card.end_time_utc,
       track: card.track,
       channel: card.channel,
       message_count: card.message_count,
-      hash: createHash('sha1').update(card_json).digest('hex'),
+      hash: createHash('sha1').update(`${card_json}\n${search_text}\n${exhibit}`).digest('hex'),
+      search_text,
       card_json,
       actors: Array.from(new Set(card.participants.map(actorKey))),
       tags: Array.from(new Set(card.tags)),
-      search_text: buildSearchText(card),
     };
   });
 }
 
 export function buildStaticMeta(raw: RawEvidenceItem[]): StaticMeta {
-  const d = computeDensities(raw);
+  const deduped = deduplicateRawItems(raw);
+  const d = computeDensities(deduped);
   return {
-    totalRecords: raw.length,
+    totalRecords: deduped.length,
     yearDensity: d.yearDensity,
     totalMonthDensity: d.totalMonthDensity,
     trackMonthDensity: d.trackMonthDensity,
@@ -148,39 +200,8 @@ export function buildStaticMeta(raw: RawEvidenceItem[]): StaticMeta {
 const q = (v: string | number | null): string =>
   v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`;
 
-export function planRawEvidenceSync(
-  items: RawEvidenceItem[],
-  existingSignatures: Set<string>
-): { sql: string[]; added: number; unchanged: number } {
-  const sql: string[] = [];
-  let added = 0;
-  let unchanged = 0;
-  const seen = new Set(existingSignatures);
-
-  for (const item of items) {
-    const sig = computeRawSignature(item);
-    if (seen.has(sig)) {
-      unchanged++;
-      continue;
-    }
-    seen.add(sig);
-    const rawExh = item.provenance?.exhibit;
-    const exhibit = rawExh ? normalizeExhibitName(String(rawExh)) : null;
-    const ts = item.timestamp_utc || '9999-99-99';
-    const title = item.title || '';
-    const itemJson = JSON.stringify(item);
-    sql.push(
-      `INSERT OR IGNORE INTO raw_evidence (signature, exhibit, timestamp_utc, title, item_json) VALUES (${q(sig)}, ${q(exhibit)}, ${q(ts)}, ${q(title)}, ${q(itemJson)});`
-    );
-    added++;
-  }
-
-  return { sql, added, unchanged };
-}
-
 function deleteCardSql(id: string): string[] {
   return [
-    `DELETE FROM cards_fts WHERE rowid = (SELECT seq FROM cards WHERE id = ${q(id)});`,
     `DELETE FROM card_actors WHERE card_id = ${q(id)};`,
     `DELETE FROM card_tags WHERE card_id = ${q(id)};`,
     `DELETE FROM cards WHERE id = ${q(id)};`,
@@ -189,17 +210,18 @@ function deleteCardSql(id: string): string[] {
 
 function insertCardSql(row: CardRow): string[] {
   const sql = [
-    `INSERT INTO cards (id, start_time_utc, end_time_utc, track, channel, message_count, hash, card_json) VALUES (${[
+    `INSERT INTO cards (id, exhibit, start_time_utc, end_time_utc, track, channel, message_count, hash, search_text, card_json) VALUES (${[
       row.id,
+      row.exhibit,
       row.start_time_utc,
       row.end_time_utc,
       row.track,
       row.channel,
       row.message_count,
       row.hash,
+      row.search_text,
       row.card_json,
     ].map(q).join(', ')});`,
-    `INSERT INTO cards_fts (rowid, body) VALUES ((SELECT seq FROM cards WHERE id = ${q(row.id)}), ${q(row.search_text)});`,
   ];
   for (const a of row.actors) sql.push(`INSERT INTO card_actors (actor, card_id) VALUES (${q(a)}, ${q(row.id)});`);
   for (const t of row.tags) sql.push(`INSERT INTO card_tags (tag, card_id) VALUES (${q(t)}, ${q(row.id)});`);
@@ -214,11 +236,6 @@ export interface SyncPlan {
   unchanged: number;
 }
 
-/**
- * Builds the minimal SQL to bring D1/SQLite in line with `rows`. `existing` maps card id -> hash
- * as currently stored. Unchanged cards cost zero row writes, which keeps D1 inside the
- * free-tier write quota when re-syncing a large, mostly-static corpus.
- */
 export function planSync(rows: CardRow[], existing: Map<string, string>, meta: StaticMeta): SyncPlan {
   const sql: string[] = [];
   let added = 0, updated = 0, unchanged = 0;
@@ -254,19 +271,39 @@ export function planSync(rows: CardRow[], existing: Map<string, string>, meta: S
   return { sql, added, updated, removed, unchanged };
 }
 
+export function loadStoredCards(db: SqliteAdapter): TimelineCard[] {
+  const rows = db.queryAll<{ card_json: string }>(
+    'SELECT card_json FROM cards ORDER BY start_time_utc, id'
+  );
+  return rows.map((r) => JSON.parse(r.card_json) as TimelineCard);
+}
+
 /**
- * Reads `raw_evidence` from an SQLite/D1 adapter, compiles grouped `cards`, FTS5, lookup tables,
- * and `meta`, and writes any changed cards back into the database.
+ * Syncs incoming RawEvidenceItems directly into `cards`, `card_actors`, `card_tags`, and `meta`.
  */
-export function compileSqliteCards(db: SqliteAdapter): {
+export function syncItemsToCards(
+  db: SqliteAdapter,
+  incomingItems: RawEvidenceItem[],
+  options: { replaceExhibits?: string[] } = {}
+): {
   raw: RawEvidenceItem[];
   rows: CardRow[];
   meta: StaticMeta;
   plan: SyncPlan;
 } {
-  const raw = loadRawEvidence(db);
-  const rows = buildCardRows(raw);
-  const meta = buildStaticMeta(raw);
+  const existingCards = loadStoredCards(db);
+  let baseItems = cardsToRawItems(existingCards);
+
+  if (options.replaceExhibits && options.replaceExhibits.length > 0) {
+    const replaceSet = new Set(options.replaceExhibits.map((e) => normalizeExhibitName(e).toLowerCase()));
+    baseItems = baseItems.filter(
+      (it) => !replaceSet.has(normalizeExhibitName(it.provenance?.exhibit || '').toLowerCase())
+    );
+  }
+
+  const merged = deduplicateRawItems([...baseItems, ...incomingItems]);
+  const rows = buildCardRows(merged);
+  const meta = buildStaticMeta(merged);
   const existing = new Map(
     db.queryAll<{ id: string; hash: string }>('SELECT id, hash FROM cards').map((r) => [r.id, r.hash])
   );
@@ -283,5 +320,5 @@ export function compileSqliteCards(db: SqliteAdapter): {
     throw err;
   }
 
-  return { raw, rows, meta, plan };
+  return { raw: merged, rows, meta, plan };
 }
