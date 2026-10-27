@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { X, ChevronDown } from 'lucide-react';
 import { ERA_MILESTONES } from '../utils/eras';
+import { scrollToTop } from '../utils/scroll';
 
 interface TimelineScrubberProps {
   selectedDateRange: [string, string] | null;
@@ -42,7 +43,16 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   monthDensity,
   totalRecords,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const histogramRef = useRef<HTMLDivElement>(null);
+
+  // Sticky viewport state & smooth hover expansion
+  const [isSticky, setIsSticky] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [naturalHeight, setNaturalHeight] = useState<number>(200);
+  const [navOffset, setNavOffset] = useState<number>(72);
+  const leaveCardTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Drag selection state
   const [dragRange, setDragRange] = useState<[string, string] | null>(null);
@@ -68,12 +78,89 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     return Math.max(...values, 1);
   }, [monthDensity]);
 
-  const totalDensityCount = useMemo(() => {
-    const sum = Object.values(monthDensity).reduce((acc, v) => acc + v, 0);
-    return sum || totalRecords || 1552;
-  }, [monthDensity, totalRecords]);
+  // Expanded when in normal page flow OR when hovered/dragging while sticky
+  const isExpanded = !isSticky || isHovered || isDragging;
 
-  // Convert clientX to month index 0..107
+  // Measure natural card height when in normal page flow so sticky transition has zero layout jump
+  useEffect(() => {
+    if (!isSticky && cardRef.current) {
+      const h = cardRef.current.offsetHeight;
+      if (h > 80) {
+        setNaturalHeight(h);
+      }
+    }
+  }, [isSticky]);
+
+  // Measure sticky navbar bottom offset dynamically
+  useEffect(() => {
+    const updateNav = () => {
+      const navEl = document.querySelector('header');
+      if (navEl) {
+        setNavOffset(navEl.offsetHeight + 8);
+      }
+    };
+    updateNav();
+    window.addEventListener('resize', updateNav);
+    return () => window.removeEventListener('resize', updateNav);
+  }, []);
+
+  // Check whether scrubber is passed by viewbox (scroll position past sticky navbar)
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!containerRef.current) return;
+      const navEl = document.querySelector('header');
+      const navBottom = navEl ? navEl.getBoundingClientRect().bottom : 70;
+      const rect = containerRef.current.getBoundingClientRect();
+
+      // Hysteresis threshold:
+      // When scrolling down, become sticky only when the container has scrolled past the navbar viewbox
+      // When scrolling up, unstick and cleanly expand back inside the section when container top re-enters below navbar
+      setIsSticky((prevSticky) => {
+        if (!prevSticky) {
+          return rect.bottom <= navBottom + 10;
+        } else {
+          return rect.top < navBottom + 20;
+        }
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+    handleScroll();
+
+    const lenis = (window as unknown as {
+      __lenis?: { on: (ev: string, cb: () => void) => void; off: (ev: string, cb: () => void) => void };
+    }).__lenis;
+    if (lenis) {
+      lenis.on('scroll', handleScroll);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+      if (lenis) {
+        lenis.off('scroll', handleScroll);
+      }
+    };
+  }, []);
+
+  const handleCardMouseEnter = () => {
+    if (leaveCardTimeoutRef.current) {
+      clearTimeout(leaveCardTimeoutRef.current);
+      leaveCardTimeoutRef.current = null;
+    }
+    setIsHovered(true);
+  };
+
+  const handleCardMouseLeave = () => {
+    if (isDragging) return;
+    leaveCardTimeoutRef.current = setTimeout(() => {
+      setIsHovered(false);
+      leaveCardTimeoutRef.current = null;
+    }, 240);
+  };
+
+  // Convert clientX to month index 0..107 based strictly on histogram columns
   const getMonthIndexFromClientX = useCallback((clientX: number): number => {
     if (!histogramRef.current) return 0;
     const yearCols = histogramRef.current.querySelectorAll<HTMLElement>('[data-year-col]');
@@ -105,18 +192,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     return 0;
   }, []);
 
-  // Compute the actively highlighted range
-  const activeRange: [string, string] | null = useMemo(() => {
-    if (dragRange) return dragRange;
-    if (rangeAnchor && hoverMonthKey) {
-      const a = monthKeyToIndex(rangeAnchor);
-      const b = monthKeyToIndex(hoverMonthKey);
-      return [indexToMonthKey(Math.min(a, b)), indexToMonthKey(Math.max(a, b))];
-    }
-    return selectedDateRange;
-  }, [dragRange, rangeAnchor, hoverMonthKey, selectedDateRange]);
+  // Determine current active range
+  const activeRange = dragRange || selectedDateRange;
 
-  // Handle month click (two-click range or single month selection)
+  // Single-click or two-click month range logic
   const handleMonthClick = (clickedKey: string) => {
     if (!rangeAnchor) {
       if (
@@ -141,11 +220,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       setSelectedDateRange([minKey, maxKey]);
       setRangeAnchor(null);
     }
+    scrollToTop();
   };
 
-  // Click on a year button to toggle selection of all 12 months
+  // Click on a year button to toggle selection of all 12 months cleanly in 1 click
   const handleYearClick = (yr: number) => {
     setRangeAnchor(null);
+    setDragRange(null);
     const startKey = `${yr}-01`;
     const endKey = `${yr}-12`;
     if (
@@ -157,6 +238,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     } else {
       setSelectedDateRange([startKey, endKey]);
     }
+    scrollToTop();
   };
 
   // Unified pointer move on histogram container for smooth surfing
@@ -206,7 +288,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }, 180);
   };
 
-  // Pointer event handlers for drag-to-select range
+  // Pointer event handlers for drag-to-select range on month bars
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const idx = getMonthIndexFromClientX(e.clientX);
@@ -242,9 +324,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
           setSelectedDateRange(dragRange);
           setDragRange(null);
           setRangeAnchor(null);
+          scrollToTop();
         }
       } else {
-        // Plain click
+        // Plain click on month bar
         const clickedKey = indexToMonthKey(startMonthIdxRef.current);
         handleMonthClick(clickedKey);
       }
@@ -272,6 +355,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     setSelectedDateRange(null);
     setRangeAnchor(null);
     setDragRange(null);
+    scrollToTop();
   };
 
   // Display label for active selection badge
@@ -308,281 +392,349 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     return key >= activeRange[0] && key <= activeRange[1];
   };
 
-  // Determine relevant era milestone
-  const relevantEraCaption = useMemo(() => {
-    if (!activeRange) return null;
-    const startYr = parseInt(activeRange[0].slice(0, 4), 10);
-    const endYr = parseInt(activeRange[1].slice(0, 4), 10);
-
-    const matchedYears = Object.keys(ERA_MILESTONES)
-      .map(Number)
-      .filter((y) => y >= startYr && y <= endYr);
-
-    if (matchedYears.length === 0) return null;
-
-    if (matchedYears.length === 1) {
-      const y = matchedYears[0];
-      return {
-        title: `${y} Era`,
-        milestone: ERA_MILESTONES[y],
-      };
-    }
-
-    return {
-      title: `${startYr}–${endYr} Era`,
-      milestone: matchedYears
-        .map((y) => `${y}: ${ERA_MILESTONES[y]}`)
-        .join(' • '),
-    };
-  }, [activeRange]);
-
   return (
-    <div className="glass-panel rounded-2xl p-6 mb-8 border border-white/80 shadow-sm relative select-none">
-      {/* Top Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-5 gap-3 min-h-[32px]">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-semibold text-slate-800 text-sm tracking-tight shrink-0">
-            CHRONOLOGICAL EVENT DENSITY
-          </span>
-
-          {/* Smoothly Transitioning Range Badge (Flicker-free) */}
+    <div
+      ref={containerRef}
+      style={{ minHeight: isSticky ? `${naturalHeight}px` : undefined }}
+      className="relative mb-8"
+    >
+      <div
+        className={
+          isSticky
+            ? 'fixed left-0 right-0 z-30 pointer-events-none transition-all duration-200'
+            : 'relative'
+        }
+        style={isSticky ? { top: `${navOffset}px` } : undefined}
+      >
+        <div
+          className={isSticky ? 'max-w-[1700px] mx-auto px-6 lg:px-10 pointer-events-auto' : ''}
+          onMouseEnter={handleCardMouseEnter}
+          onMouseLeave={handleCardMouseLeave}
+        >
+          {/* The Scrubber Card (compact capsule when sticky, expands on hover) */}
           <div
-            className={`flex items-center gap-1.5 transition-all duration-200 ease-out ${
-              activeRange
-                ? 'opacity-100 translate-y-0 pointer-events-auto'
-                : 'opacity-0 -translate-y-1 pointer-events-none'
+            ref={cardRef}
+            onClick={() => {
+              if (isSticky && !isExpanded) {
+                setIsHovered(true);
+              }
+            }}
+            className={`w-full transition-all duration-200 select-none ${
+              isSticky
+                ? isExpanded
+                  ? 'glass-panel rounded-2xl p-6 border border-slate-300/90 shadow-2xl backdrop-blur-2xl bg-white/95 relative animate-in fade-in zoom-in-95'
+                  : 'glass-panel rounded-2xl px-5 py-2.5 border border-white/90 shadow-lg backdrop-blur-xl bg-white/90 hover:bg-white hover:shadow-xl cursor-pointer'
+                : 'glass-panel rounded-2xl p-6 border border-white/80 shadow-sm relative'
             }`}
           >
-            {activeRange && (
-              <>
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
-                  <span>Showing {displayLabel}</span>
-                  <span className="text-slate-400 font-normal">
-                    ({selectedExhibitsCount.toLocaleString()}{' '}
-                    {selectedExhibitsCount === 1 ? 'record' : 'records'})
-                  </span>
-                  {rangeAnchor && (
-                    <span className="text-amber-300 text-[10px] ml-0.5">
-                      • click end month
+            {!isExpanded ? (
+              /* Shrunk Semi-Revealed View */
+              <div className="flex items-center justify-between gap-4 min-h-[36px]">
+                {/* Left: Title & Active Range Badge */}
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-slate-900 animate-pulse" />
+                    <span className="font-semibold text-slate-800 text-xs mono tracking-tight">
+                      EVENT DENSITY
+                    </span>
+                  </div>
+
+                  {activeRange ? (
+                    <div className="flex items-center gap-1.5 ml-1">
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums">
+                        <span>{displayLabel}</span>
+                        <span className="text-slate-400 font-normal">
+                          ({selectedExhibitsCount.toLocaleString()}{' '}
+                          {selectedExhibitsCount === 1 ? 'record' : 'records'})
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          clearSelection();
+                        }}
+                        className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
+                        title="Reset date filter"
+                      >
+                        <X className="w-3 h-3 text-slate-500" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] mono text-slate-400 hidden sm:inline">
+                      ({totalRecords?.toLocaleString() || '1,552'} records)
                     </span>
                   )}
-                </span>
-                <button
-                  onClick={clearSelection}
-                  className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
-                  title="Reset date filter"
-                >
-                  <span>Reset</span>
-                  <X className="w-3 h-3 text-slate-500" />
-                </button>
+                </div>
+
+                {/* Center: Mini Density Sparkline (108 months) */}
+                <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-2 opacity-85">
+                  {YEARS.map((yr) => (
+                    <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
+                      {Array.from({ length: 12 }, (_, monthIdx) => {
+                        const monthNumber = monthIdx + 1;
+                        const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
+                        const count = monthDensity[monthKey] || 0;
+                        const inSelection = isMonthSelected(monthKey);
+                        const heightPercent =
+                          count > 0 ? Math.max(22, Math.round((count / maxDensity) * 100)) : 10;
+                        const isPeak = count >= 5 || (count > 0 && count === maxDensity);
+
+                        let barColor = '';
+                        if (activeRange) {
+                          if (inSelection) {
+                            barColor = isPeak ? 'bg-rose-500' : count > 0 ? 'bg-slate-800' : 'bg-slate-400';
+                          } else {
+                            barColor = count > 0 ? 'bg-slate-300/40' : 'bg-slate-200/30';
+                          }
+                        } else {
+                          barColor = isPeak ? 'bg-rose-500/85' : count > 0 ? 'bg-slate-700/70' : 'bg-slate-300/60';
+                        }
+
+                        return (
+                          <div
+                            key={`mini-bar-${monthKey}`}
+                            style={{ height: `${heightPercent}%` }}
+                            className={`flex-1 rounded-[1px] ${barColor}`}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Right: Expand Prompt */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] mono text-slate-600 bg-slate-100/90 hover:bg-slate-200/90 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs">
+                    <span>Hover to filter</span>
+                    <ChevronDown className="w-3 h-3 text-slate-400" />
+                  </span>
+                </div>
+              </div>
+            ) : (
+              /* Full Interactive Graph View */
+              <>
+                {/* Top Controls Bar */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-5 gap-3 min-h-[32px]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-slate-800 text-sm tracking-tight shrink-0">
+                      CHRONOLOGICAL EVENT DENSITY
+                    </span>
+
+                    {/* Smoothly Transitioning Range Badge */}
+                    <div
+                      className={`flex items-center gap-1.5 transition-all duration-200 ease-out ${
+                        activeRange
+                          ? 'opacity-100 translate-y-0 pointer-events-auto'
+                          : 'opacity-0 -translate-y-1 pointer-events-none'
+                      }`}
+                    >
+                      {activeRange && (
+                        <>
+                          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
+                            <span>Showing {displayLabel}</span>
+                            <span className="text-slate-400 font-normal">
+                              ({selectedExhibitsCount.toLocaleString()}{' '}
+                              {selectedExhibitsCount === 1 ? 'record' : 'records'})
+                            </span>
+                            {rangeAnchor && (
+                              <span className="text-amber-300 text-[10px] ml-0.5">
+                                • click end month
+                              </span>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={clearSelection}
+                            className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+                            title="Reset date filter"
+                          >
+                            <span>Reset</span>
+                            <X className="w-3 h-3 text-slate-500" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {!activeRange && (
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block transition-opacity duration-200">
+                        Drag across or click two months to select range
+                      </span>
+                    )}
+                  </div>
+
+                  {isSticky && (
+                    <span className="text-[10px] text-slate-400 mono hidden sm:inline-block">
+                      Move mouse out to collapse
+                    </span>
+                  )}
+                </div>
+
+                {/* Main Scrubber Graphic & Month Pieces */}
+                <div className="relative pt-6">
+                  {/* Single Persistent Smooth Gliding Hover Bubble */}
+                  <div
+                    style={{
+                      transform: `translate3d(${hoverX}px, 0, 0) translate(-50%, 0)`,
+                      pointerEvents: 'none',
+                    }}
+                    className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-150 ease-out ${
+                      isHoverVisible && hoverMonthKey && !isDragging
+                        ? 'opacity-100 scale-100'
+                        : 'opacity-0 scale-95 pointer-events-none'
+                    }`}
+                  >
+                    <span>{hoverMonthKey ? formatMonth(hoverMonthKey) : ''}</span>
+                    <span className="text-slate-400">•</span>
+                    <span
+                      className={
+                        (hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) > 0
+                          ? 'text-amber-300 font-semibold'
+                          : 'text-slate-300'
+                      }
+                    >
+                      {hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0}{' '}
+                      {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1
+                        ? 'record'
+                        : 'records'}
+                    </span>
+                  </div>
+
+                  {/* 1. Month Histogram (Dedicated drag & click surface) */}
+                  <div
+                    ref={histogramRef}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handleHistogramPointerMove}
+                    onPointerLeave={handleHistogramPointerLeave}
+                    className="relative h-24 flex items-end gap-3 sm:gap-4 md:gap-5 px-1 cursor-crosshair touch-none select-none"
+                  >
+                    {YEARS.map((yr) => (
+                      <div
+                        key={`bars-col-${yr}`}
+                        data-year-col={yr}
+                        className="flex-1 flex items-end gap-[1.5px] sm:gap-[2.5px] h-full"
+                      >
+                        {Array.from({ length: 12 }, (_, monthIdx) => {
+                          const monthNumber = monthIdx + 1;
+                          const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
+                          const count = monthDensity[monthKey] || 0;
+                          const inSelection = isMonthSelected(monthKey);
+                          const isAnySelected = !!activeRange;
+
+                          let heightPercent = 9;
+                          if (count > 0) {
+                            heightPercent = Math.max(
+                              24,
+                              Math.round((count / maxDensity) * 100)
+                            );
+                          }
+
+                          const isPeak =
+                            count >= 5 || (count > 0 && count === maxDensity);
+
+                          let barColorClass = '';
+                          if (isAnySelected) {
+                            if (inSelection) {
+                              if (isPeak) {
+                                barColorClass =
+                                  'bg-rose-500 shadow-md ring-2 ring-rose-400/40';
+                              } else if (count > 0) {
+                                barColorClass =
+                                  'bg-slate-900 shadow-md ring-2 ring-slate-400/40';
+                              } else {
+                                barColorClass = 'bg-slate-400/80';
+                              }
+                            } else {
+                              barColorClass =
+                                count > 0
+                                  ? 'bg-slate-300/40 opacity-30'
+                                  : 'bg-slate-200/30 opacity-20';
+                            }
+                          } else {
+                            if (isPeak) {
+                              barColorClass =
+                                'bg-rose-500/85 hover:bg-rose-600 shadow-sm';
+                            } else if (count > 0) {
+                              barColorClass =
+                                'bg-slate-700/80 hover:bg-slate-900 shadow-sm';
+                            } else {
+                              barColorClass = 'bg-slate-300/60 hover:bg-slate-400';
+                            }
+                          }
+
+                          return (
+                            <div
+                              key={monthKey}
+                              data-month={monthKey}
+                              className="flex-1 flex flex-col justify-end h-full relative cursor-pointer"
+                            >
+                              <div
+                                style={{ height: `${heightPercent}%` }}
+                                className={`w-full rounded-t-sm transition-all duration-150 ease-out ${barColorClass}`}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 2. Year Selection Buttons (Independent Row - Never conflicts with month drag) */}
+                  <div className="flex items-center gap-3 sm:gap-4 md:gap-5 px-1 mt-3">
+                    {YEARS.map((yr) => {
+                      const isYearFullySelected =
+                        activeRange &&
+                        activeRange[0] <= `${yr}-01` &&
+                        activeRange[1] >= `${yr}-12`;
+                      const isYearPartiallySelected =
+                        activeRange &&
+                        activeRange[0] <= `${yr}-12` &&
+                        activeRange[1] >= `${yr}-01`;
+
+                      return (
+                        <div
+                          key={`year-btn-col-${yr}`}
+                          className="flex-1 flex justify-center"
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              handleYearClick(yr);
+                            }}
+                            className={`text-xs mono font-semibold transition-all cursor-pointer px-2.5 py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
+                              isYearFullySelected
+                                ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
+                                : isYearPartiallySelected
+                                ? 'bg-slate-200 text-slate-900 font-bold'
+                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                            }`}
+                            title={
+                              ERA_MILESTONES[yr]
+                                ? `${yr} (${ERA_MILESTONES[yr]})`
+                                : `Click to filter to year ${yr}`
+                            }
+                          >
+                            {ERA_MILESTONES[yr] && (
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full transition-all shrink-0 ${
+                                  isYearFullySelected || isYearPartiallySelected
+                                    ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] ring-2 ring-amber-400/50'
+                                    : 'bg-amber-500/75'
+                                }`}
+                              />
+                            )}
+                            <span>{yr}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </>
             )}
           </div>
-
-          {!activeRange && (
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block transition-opacity duration-200">
-              Drag across or click two months to select range
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Main Larger Scrubber Graphic & Month Pieces */}
-      <div className="relative pt-6">
-        {/* Single Persistent Smooth Gliding Hover Bubble */}
-        <div
-          style={{
-            transform: `translate3d(${hoverX}px, 0, 0) translate(-50%, 0)`,
-            pointerEvents: 'none',
-          }}
-          className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-150 ease-out ${
-            isHoverVisible && hoverMonthKey && !isDragging
-              ? 'opacity-100 scale-100'
-              : 'opacity-0 scale-95 pointer-events-none'
-          }`}
-        >
-          <span>{hoverMonthKey ? formatMonth(hoverMonthKey) : ''}</span>
-          <span className="text-slate-400">•</span>
-          <span
-            className={
-              (hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) > 0
-                ? 'text-amber-300 font-semibold'
-                : 'text-slate-300'
-            }
-          >
-            {hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0}{' '}
-            {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1
-              ? 'record'
-              : 'records'}
-          </span>
-        </div>
-
-        <div
-          ref={histogramRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handleHistogramPointerMove}
-          onPointerLeave={handleHistogramPointerLeave}
-          className="relative h-32 flex items-end gap-3 sm:gap-4 md:gap-5 px-1 cursor-crosshair touch-none"
-        >
-          {YEARS.map((yr) => {
-            const isYearFullySelected =
-              activeRange &&
-              activeRange[0] <= `${yr}-01` &&
-              activeRange[1] >= `${yr}-12`;
-            const isYearPartiallySelected =
-              activeRange &&
-              activeRange[0] <= `${yr}-12` &&
-              activeRange[1] >= `${yr}-01`;
-
-            return (
-              <div
-                key={yr}
-                data-year-col={yr}
-                className="flex-1 flex flex-col justify-end items-center h-full group/year"
-              >
-                {/* 12 Month Bar Pieces */}
-                <div className="w-full flex items-end gap-[1.5px] sm:gap-[2.5px] h-24">
-                  {Array.from({ length: 12 }, (_, monthIdx) => {
-                    const monthNumber = monthIdx + 1;
-                    const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
-                    const count = monthDensity[monthKey] || 0;
-                    const inSelection = isMonthSelected(monthKey);
-                    const isAnySelected = !!activeRange;
-
-                    let heightPercent = 9;
-                    if (count > 0) {
-                      heightPercent = Math.max(
-                        24,
-                        Math.round((count / maxDensity) * 100)
-                      );
-                    }
-
-                    const isPeak =
-                      count >= 5 || (count > 0 && count === maxDensity);
-
-                    let barColorClass = '';
-                    if (isAnySelected) {
-                      if (inSelection) {
-                        if (isPeak) {
-                          barColorClass =
-                            'bg-rose-500 shadow-md ring-2 ring-rose-400/40';
-                        } else if (count > 0) {
-                          barColorClass =
-                            'bg-slate-900 shadow-md ring-2 ring-slate-400/40';
-                        } else {
-                          barColorClass = 'bg-slate-400/80';
-                        }
-                      } else {
-                        barColorClass =
-                          count > 0
-                            ? 'bg-slate-300/40 opacity-30'
-                            : 'bg-slate-200/30 opacity-20';
-                      }
-                    } else {
-                      if (isPeak) {
-                        barColorClass =
-                          'bg-rose-500/85 hover:bg-rose-600 shadow-sm';
-                      } else if (count > 0) {
-                        barColorClass =
-                          'bg-slate-700/80 hover:bg-slate-900 shadow-sm';
-                      } else {
-                        barColorClass = 'bg-slate-300/60 hover:bg-slate-400';
-                      }
-                    }
-
-                    return (
-                      <div
-                        key={monthKey}
-                        data-month={monthKey}
-                        className="flex-1 flex flex-col justify-end h-full relative cursor-pointer"
-                      >
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className={`w-full rounded-t-sm transition-all duration-150 ease-out ${barColorClass}`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Year Button with Visible Obvious Era Milestone Dot */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleYearClick(yr);
-                  }}
-                  className={`text-xs mono mt-3 font-semibold transition-all cursor-pointer px-2 py-0.5 rounded flex items-center gap-1.5 ${
-                    isYearFullySelected
-                      ? 'bg-slate-900 text-white shadow-sm scale-105'
-                      : isYearPartiallySelected
-                      ? 'bg-slate-200 text-slate-900'
-                      : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200/60'
-                  }`}
-                  title={
-                    ERA_MILESTONES[yr]
-                      ? `${yr} (${ERA_MILESTONES[yr]})`
-                      : `Click to filter to year ${yr}`
-                  }
-                >
-                  {ERA_MILESTONES[yr] && (
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full transition-all shrink-0 ${
-                        isYearFullySelected || isYearPartiallySelected
-                          ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] ring-2 ring-amber-400/50'
-                          : 'bg-amber-500/75'
-                      }`}
-                    />
-                  )}
-                  <span>{yr}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selected Era Milestone Caption with Visible Obvious Dot */}
-      <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs text-slate-600 gap-2">
-        {relevantEraCaption ? (
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-3 w-3 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)] ring-2 ring-amber-200" />
-            </span>
-            <span className="font-bold text-slate-800 mono tracking-wide">
-              {relevantEraCaption.title.toUpperCase()}:
-            </span>
-            <span className="text-slate-700 font-medium truncate max-w-xl">
-              {relevantEraCaption.milestone}
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2.5 text-slate-500">
-            <span className="relative flex h-3 w-3 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.9)] ring-2 ring-emerald-200" />
-            </span>
-            <span className="font-semibold text-slate-700 mono">
-              2008–2016 TRIAL RECORD:
-            </span>
-            <span>Theranos Criminal & Civil Evidence Stream</span>
-          </div>
-        )}
-
-        <div className="mono text-[11px] text-slate-400 self-end sm:self-auto shrink-0">
-          {activeRange ? (
-            <span>
-              <strong className="text-slate-700">
-                {selectedExhibitsCount.toLocaleString()}
-              </strong>{' '}
-              records in selected range
-            </span>
-          ) : (
-            <span>
-              {totalDensityCount.toLocaleString()} records cataloged
-            </span>
-          )}
         </div>
       </div>
     </div>
