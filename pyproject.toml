@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 theranos-parse = "theranos_parser.cli:main"
+cand-sync = "theranos_parser.cand_pipeline:main"
 
 [build-system]
 requires = ["hatchling"]
