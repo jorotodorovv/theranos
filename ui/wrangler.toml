@@ -2,9 +2,6 @@ name = "theranos-timeline"
 compatibility_date = "2026-06-01"
 pages_build_output_dir = "dist"
 
-# Create with:  bunx wrangler d1 create theranos-timeline
-# then paste the printed database_id below.
 [[d1_databases]]
 binding = "DB"
 database_name = "theranos-timeline"
-database_id = "REPLACE_WITH_DATABASE_ID"

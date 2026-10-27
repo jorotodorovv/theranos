@@ -3,8 +3,8 @@ import { parseTimelineQueryParams } from '../../src/utils/timelineApi';
 
 interface Ctx {
   request: Request;
-  env: { DB: D1Like };
-  waitUntil(promise: Promise<unknown>): void;
+  env?: { DB?: D1Like };
+  waitUntil?(promise: Promise<unknown>): void;
 }
 
 interface EdgeCache {
@@ -31,7 +31,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
 
   try {
     const params = parseTimelineQueryParams(new URL(request.url).searchParams);
-    const body = await queryTimelineDb(env.DB, params);
+    const body = await queryTimelineDb(env?.DB, params);
     const response = new Response(JSON.stringify(body), {
       status: 200,
       headers: {
@@ -40,7 +40,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
         ...CORS,
       },
     });
-    if (cache) waitUntil(cache.put(cacheKey, response.clone()));
+    if (cache && typeof waitUntil === 'function') waitUntil(cache.put(cacheKey, response.clone()));
     return response;
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err?.message || 'Timeline query failed' }), {
@@ -49,3 +49,5 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
     });
   }
 };
+
+export const onRequest = onRequestGet;

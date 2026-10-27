@@ -106,9 +106,12 @@ async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
 }
 
 export async function queryTimelineDb(
-  db: D1Like,
+  db?: D1Like | null,
   params: TimelineQueryParams = {}
 ): Promise<TimelineApiResponse> {
+  if (!db || typeof db.prepare !== 'function') {
+    throw new Error('Database binding "DB" is not configured. Please bind a Cloudflare D1 database.');
+  }
   const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
   const { where, binds } = buildFilters(params, true);
 

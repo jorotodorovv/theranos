@@ -271,9 +271,28 @@ describe('request parsing and Pages Function', () => {
     expect(((await res.json()) as any).error).toBe('boom');
   });
 
+  it('returns 500 JSON when D1 binding is not configured', async () => {
+    const res = await onRequestGet({
+      request: new Request('http://localhost:3000/api/timeline'),
+      env: {},
+      waitUntil: () => {},
+    });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as any).error).toContain('not configured');
+  });
+
   it('answers OPTIONS preflight', async () => {
     const res = await onRequestOptions();
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  });
+
+  it('exports matching handlers from root functions/api/timeline', async () => {
+    const rootFunc = await import('../../../functions/api/timeline');
+    expect(typeof rootFunc.onRequestGet).toBe('function');
+    expect(typeof rootFunc.onRequestOptions).toBe('function');
+    expect(typeof rootFunc.onRequest).toBe('function');
+    const optRes = await rootFunc.onRequestOptions();
+    expect(optRes.status).toBe(204);
   });
 });

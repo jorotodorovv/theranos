@@ -27,6 +27,6 @@ The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.
   ```
 - **Production Cloudflare D1 setup & sync** (from `ui/`):
   ```bash
-  bunx wrangler d1 create theranos-timeline   # paste database_id into ui/wrangler.toml
+  bunx wrangler d1 create theranos-timeline   # bind DB to Pages project or add database_id to wrangler.toml
   bun run db:sync:remote                      # push compiled card deltas to production D1
   ```
