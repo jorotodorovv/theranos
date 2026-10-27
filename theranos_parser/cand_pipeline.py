@@ -37,6 +37,27 @@ DEFAULT_MANIFEST_PATH = Path("data/cand_manifest.json")
 DEFAULT_STAGED_DIR = Path("staged_exhibits")
 DEFAULT_TIMELINE_PATH = Path("ui/public/all_exhibits_timeline.json")
 
+def load_env_file(env_path: Path | str = ".env") -> None:
+    """Loads key-value pairs from .env into os.environ if not already set."""
+    p = Path(env_path)
+    if not p.exists():
+        p = Path(__file__).resolve().parent.parent / ".env"
+    if p.exists():
+        try:
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k not in os.environ:
+                    os.environ[k] = v
+        except Exception:
+            pass
+
+load_env_file()
+
 USER_AGENT = "Mozilla/5.0 (compatible; TheranosEvidenceSync/1.0; +https://github.com/jorotodorovv/theranos)"
 
 MIME_MAP: Dict[str, Tuple[str, str]] = {
@@ -327,10 +348,10 @@ class R2BlobStorage:
         bucket_name: Optional[str] = None,
         prefix: str = "",
     ):
-        self.account_id = account_id or os.getenv("R2_ACCOUNT_ID")
-        self.access_key_id = access_key_id or os.getenv("R2_ACCESS_KEY_ID")
-        self.secret_access_key = secret_access_key or os.getenv("R2_SECRET_ACCESS_KEY")
-        self.bucket_name = bucket_name or os.getenv("R2_BUCKET_NAME", "theranos-exhibits")
+        self.account_id = account_id if account_id is not None else os.getenv("R2_ACCOUNT_ID")
+        self.access_key_id = access_key_id if access_key_id is not None else os.getenv("R2_ACCESS_KEY_ID")
+        self.secret_access_key = secret_access_key if secret_access_key is not None else os.getenv("R2_SECRET_ACCESS_KEY")
+        self.bucket_name = bucket_name if bucket_name is not None else os.getenv("R2_BUCKET_NAME", "theranos-exhibits")
         self.prefix = prefix.strip("/")
         self._s3 = None
         self._remote_keys_cache: Optional[Dict[str, Dict[str, Any]]] = None

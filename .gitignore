@@ -16,3 +16,7 @@ ui/public/assets
 staged_exhibits/
 *.local
 node_modules/
+
+.env
+.env.*
+
