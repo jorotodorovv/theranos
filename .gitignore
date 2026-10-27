@@ -9,6 +9,7 @@ build/
 *.json
 !ui/package.json
 !ui/tsconfig.json
+!ui/src/server/compiledSnapshot.json
 !ui/public/*.json
 ui/public/exhibits
 ui/public/attachments
@@ -20,3 +21,5 @@ node_modules/
 .env
 .env.*
 
+*.db-wal
+*.db-shm

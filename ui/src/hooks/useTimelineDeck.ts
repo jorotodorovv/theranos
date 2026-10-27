@@ -6,11 +6,8 @@ import type {
   DeckFilterOptions,
   ActorAccountSummary,
 } from '../types';
-import {
-  groupTimelineEvents,
-  queryTimeline,
-  type TimelineApiResponse,
-} from '../utils/timelineQueryEngine';
+import { groupTimelineEvents } from '../utils/timelineQueryEngine';
+import type { TimelineApiResponse } from '../utils/timelineApi';
 
 export { groupTimelineEvents };
 
@@ -51,11 +48,11 @@ const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
 
 async function fetchTimelinePage(
   options: DeckFilterOptions,
-  pageParam: number,
+  cursor: string | null,
   pageSize: number
 ): Promise<TimelineApiResponse> {
   const params = new URLSearchParams();
-  params.set('offset', String(pageParam));
+  if (cursor) params.set('cursor', cursor);
   params.set('limit', String(pageSize));
 
   if (options.searchQuery?.trim()) {
@@ -85,30 +82,20 @@ async function fetchTimelinePage(
     params.append('actor', a);
   }
 
-  if (pageParam !== 0) {
-    params.set('includeMetadata', 'false');
-  }
-
-  try {
-    const res = await fetch(`/api/timeline?${params.toString()}`);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+  const res = await fetch(`/api/timeline?${params.toString()}`);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const errBody = await res.json();
+      if (errBody && typeof errBody.error === "string" && errBody.error) {
+        detail = errBody.error;
+      }
+    } catch {
+      // Ignore non-JSON error body
     }
-    return (await res.json()) as TimelineApiResponse;
-  } catch (apiErr) {
-    // Graceful fallback to static JSON if edge API endpoint is unavailable
-    console.warn('/api/timeline endpoint unavailable, falling back to static json:', apiErr);
-    const fallbackRes = await fetch('/all_exhibits_timeline.json');
-    if (!fallbackRes.ok) {
-      throw new Error(`Failed to load exhibits data: ${fallbackRes.statusText}`);
-    }
-    const rawData = await fallbackRes.json();
-    return queryTimeline(rawData, {
-      ...options,
-      offset: pageParam,
-      limit: pageSize,
-    });
+    throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
   }
+  return (await res.json()) as TimelineApiResponse;
 }
 
 export function useTimelineDeck(
@@ -164,21 +151,16 @@ export function useTimelineDeck(
 
   const query = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam = 0 }) =>
-      fetchTimelinePage(options, pageParam as number, pageSize),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
-      return lastPage.hasMore && lastPage.nextCursor !== null
-        ? lastPage.nextCursor
-        : undefined;
-    },
+    queryFn: ({ pageParam }) => fetchTimelinePage(options, pageParam, pageSize),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
     staleTime: 1000 * 60 * 5, // 5 minutes cache
     gcTime: 1000 * 60 * 30, // 30 minutes garbage collection
   });
 
   const cards = useMemo(() => {
     if (!query.data?.pages) return [];
-    return query.data.pages.flatMap((page) => page.cards || page.items || []);
+    return query.data.pages.flatMap((page) => page.cards);
   }, [query.data?.pages]);
 
   const firstPage = query.data?.pages?.[0];
@@ -189,8 +171,7 @@ export function useTimelineDeck(
   const actorProfiles = firstPage?.actorProfiles || [];
   const actorsList = firstPage?.actorsList || [];
   const totalRecords = firstPage?.totalRecords ?? cards.length;
-  const totalCards = firstPage?.totalCards ?? cards.length;
-
+  
   const prefetchNextPage = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) {
       query.fetchNextPage();

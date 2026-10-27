@@ -215,17 +215,56 @@ def test_r2_blob_storage_upload_mock():
 
 def test_exhibit_ingestor_deduplication():
     with tempfile.TemporaryDirectory() as tmpdir:
-        timeline_path = Path(tmpdir) / "timeline.json"
-        existing = [
+        db_path = Path(tmpdir) / "theranos.db"
+        items = [
             {
                 "timestamp_utc": "2014-11-15T22:30:00Z",
+                "display_time": "Nov 15, 2014 • 02:30 PM",
+                "channel": "email",
+                "track": "private_reality",
+                "actors": {"from": "Sunny Balwani", "to": ["Elizabeth Holmes"]},
                 "title": "Email about lab tests",
                 "quote": "Key quote from exhibit",
-                "provenance": {"exhibit": "Trial Exh. 0112", "page": 1},
-            }
+                "provenance": {"exhibit": "Tiral Exh. 0112", "page": 1},
+                "tags": ["lab"],
+            },
+            {
+                "timestamp_utc": "2013-05-01T10:00:00Z",
+                "display_time": "May 1, 2013 • 03:00 AM",
+                "channel": "email",
+                "track": "regulatory",
+                "actors": {"from": "Elizabeth Holmes", "to": ["Sunny Balwani"]},
+                "title": "Earlier regulatory note",
+                "quote": "Inspection update",
+                "provenance": {"exhibit": "Trial Exh. 0143", "page": 2},
+                "tags": ["clia"],
+            },
         ]
-        timeline_path.write_text(json.dumps(existing), encoding="utf-8")
 
-        ingestor = ExhibitIngestor(timeline_path=timeline_path, enable_ocr=False)
-        sig = ingestor._item_signature(existing[0])
+        ingestor = ExhibitIngestor(db_path=db_path, enable_ocr=False)
+        sig = ingestor._item_signature(items[0])
         assert isinstance(sig, str) and len(sig) == 64
+
+        added1 = ingestor.insert_raw_items(items)
+        assert added1 == 2
+
+        # Duplicate insert should be ignored
+        added2 = ingestor.insert_raw_items(items)
+        assert added2 == 0
+
+        loaded = ingestor.load_raw_items()
+        assert len(loaded) == 2
+        # Sorted chronologically
+        assert loaded[0]["timestamp_utc"] == "2013-05-01T10:00:00Z"
+        assert loaded[1]["timestamp_utc"] == "2014-11-15T22:30:00Z"
+
+        raw_count, exhibits_set, cards_count = ingestor.get_timeline_stats()
+        assert raw_count == 2
+        assert exhibits_set == {"Trial Exh. 0112", "Trial Exh. 0143"}
+        assert cards_count == 0
+
+        # Compile raw_evidence -> cards inside the SQLite database
+        assert ingestor.compile_cards(sync_d1=False) is True
+        raw_count_after, _, cards_count_after = ingestor.get_timeline_stats()
+        assert raw_count_after == 2
+        assert cards_count_after == 2

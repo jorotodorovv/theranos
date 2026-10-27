@@ -3,66 +3,63 @@ import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { queryTimeline, parseTimelineQueryParams } from './src/utils/timelineQueryEngine';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Serves /api/timeline in `vite` and `vite preview` by running the same Pages Function
+ * that ships to Cloudflare, backed directly by `ui/db/theranos.db` (or Wrangler's local D1 proxy).
+ */
 function edgeApiTimelinePlugin(): Plugin {
-  let cachedData: any[] | null = null;
+  let cachedEnv: Promise<any> | null = null;
 
-  const loadData = () => {
-    if (cachedData) return cachedData;
-    const jsonPath = path.resolve(__dirname, 'public/all_exhibits_timeline.json');
-    if (fs.existsSync(jsonPath)) {
-      cachedData = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-    } else {
-      cachedData = [];
+  const getEnv = async () => {
+    const sqlitePath = path.resolve(__dirname, 'db/theranos.db');
+    if (fs.existsSync(sqlitePath)) {
+      cachedEnv ??= import('node:sqlite').then(({ DatabaseSync }: any) => {
+        const sqlite = new DatabaseSync(sqlitePath);
+        const makeStmt = (sql: string, values: unknown[] = []): any => ({
+          bind: (...v: unknown[]) => makeStmt(sql, v),
+          all: async () => ({ results: sqlite.prepare(sql).all(...(values as any[])) }),
+          first: async () => sqlite.prepare(sql).get(...(values as any[])) ?? null,
+        });
+        return { DB: { prepare: (sql: string) => makeStmt(sql) } };
+      });
+      return cachedEnv;
     }
-    return cachedData;
+
+    cachedEnv ??= import('wrangler').then((w) =>
+      w.getPlatformProxy({ configPath: path.resolve(__dirname, 'wrangler.toml') }).then((p) => p.env)
+    );
+    return cachedEnv;
   };
 
-  const handleTimelineApi = (req: any, res: any, next: any) => {
-    const rawUrl = req.url || '';
-    if (rawUrl.startsWith('/api/timeline')) {
-      try {
-        const fullUrl = new URL(rawUrl, 'http://localhost:3000');
-        const params = parseTimelineQueryParams(fullUrl.searchParams);
-        const data = loadData();
-        const result = queryTimeline(data, params);
-
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=3600');
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-        if (req.method === 'OPTIONS') {
-          res.statusCode = 204;
-          res.end();
-          return;
-        }
-
-        res.statusCode = 200;
-        res.end(JSON.stringify(result));
-        return;
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.end(JSON.stringify({ error: err?.message || 'Failed to query timeline data' }));
-        return;
-      }
+  const handle = async (req: any, res: any, next: any) => {
+    if (!req.url?.startsWith('/api/timeline')) return next();
+    try {
+      const { onRequestGet, onRequestOptions } = await import('./functions/api/timeline');
+      const request = new Request(new URL(req.url, 'http://localhost:3000'), { method: 'GET' });
+      const response =
+        req.method === 'OPTIONS'
+          ? await onRequestOptions()
+          : await onRequestGet({ request, env: await getEnv(), waitUntil: () => {} });
+      res.statusCode = response.status;
+      response.headers.forEach((v, k) => res.setHeader(k, v));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (err: any) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: err?.message || 'Timeline API failed' }));
     }
-    next();
   };
 
   return {
     name: 'vite-edge-api-timeline-plugin',
     configureServer(server) {
-      server.middlewares.use(handleTimelineApi);
+      server.middlewares.use(handle);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(handleTimelineApi);
+      server.middlewares.use(handle);
     },
   };
 }
