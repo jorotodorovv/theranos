@@ -31,7 +31,9 @@ const opt = (name: string, fallback: string) => {
 
 const target = flag('--remote') ? '--remote' : '--local';
 const d1Name = opt('--d1', opt('--db-name', 'theranos-timeline'));
+const defaultSqlitePath = path.resolve(root, 'db/theranos.db');
 const sqlitePath = path.resolve(root, opt('--sqlite', 'db/theranos.db'));
+const snapshotPath = opt('--snapshot', sqlitePath === defaultSqlitePath ? path.join(root, 'src/server/compiledSnapshot.json') : '');
 const schemaPath = path.join(root, 'db/schema.sql');
 const importJsonArg = opt('--import-json', '');
 const BATCH_BYTES = 800_000;
@@ -68,6 +70,13 @@ if (jsonToImport && fs.existsSync(jsonToImport)) {
 }
 
 const { raw, rows, meta, plan: localPlan } = compileSqliteCards(adapter);
+if (snapshotPath) {
+  const orderedCards = adapter
+    .queryAll<{ card_json: string }>('SELECT card_json FROM cards ORDER BY start_time_utc, id')
+    .map((r) => JSON.parse(r.card_json));
+  fs.mkdirSync(path.dirname(snapshotPath), { recursive: true });
+  fs.writeFileSync(snapshotPath, JSON.stringify({ meta, cards: orderedCards }));
+}
 sqliteDb.close();
 
 console.log(

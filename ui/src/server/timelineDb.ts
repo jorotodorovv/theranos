@@ -1,6 +1,7 @@
 import type { ActorAccountSummary, TimelineCard } from '../types';
 import type { TimelineApiResponse, TimelineQueryParams } from '../utils/timelineApi';
 import { cleanActorName } from '../utils/formatters';
+import compiledSnapshot from './compiledSnapshot.json';
 
 /** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite. */
 export interface D1Like {
@@ -21,7 +22,57 @@ interface StaticMeta {
   actorsList: string[];
 }
 
+interface CompiledSnapshot {
+  meta: StaticMeta;
+  cards: TimelineCard[];
+}
+
+interface IndexedSnapshotCard {
+  card: TimelineCard;
+  actorSet: Set<string>;
+  tagSet: Set<string>;
+  words: string[];
+}
+
 const MAX_SEARCH_TOKENS = 8;
+
+let cachedSnapshotIndex: { meta: StaticMeta; items: IndexedSnapshotCard[] } | null = null;
+
+function buildCardSearchText(card: TimelineCard): string {
+  const parts: Array<string | null | undefined> = [
+    card.title,
+    card.anchor_quote,
+    card.subject,
+    card.body,
+    card.transcript,
+    card.provenance.exhibit,
+    card.provenance.bates,
+    card.provenance.filename,
+    card.attachment?.filename,
+    ...card.participants,
+    ...(card.topics || []),
+    ...card.tags,
+    ...(card.attachments || []),
+    ...(card.messages || []).map((m) => m.text),
+  ];
+  return parts.filter(Boolean).join('\n');
+}
+
+function getSnapshotIndex(): { meta: StaticMeta; items: IndexedSnapshotCard[] } {
+  if (!cachedSnapshotIndex) {
+    const raw = compiledSnapshot as unknown as CompiledSnapshot;
+    const items: IndexedSnapshotCard[] = raw.cards.map((card) => ({
+      card,
+      actorSet: new Set(card.participants.map((p) => cleanActorName(p).toLowerCase())),
+      tagSet: new Set(card.tags),
+      words: Array.from(
+        new Set(buildCardSearchText(card).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+      ),
+    }));
+    cachedSnapshotIndex = { meta: raw.meta, items };
+  }
+  return cachedSnapshotIndex;
+}
 
 /** Turns free text into a safe FTS5 query: every token is quoted, prefix-matched and AND-ed. */
 export function toFtsQuery(search: string): string | null {
@@ -38,6 +89,23 @@ function parseCursor(cursor: string | null | undefined): [string, string] | null
   const i = cursor.indexOf('|');
   if (i <= 0) return null;
   return [cursor.slice(0, i), cursor.slice(i + 1)];
+}
+
+function normalizeFilterActors(params: TimelineQueryParams): string[] {
+  return (
+    params.selectedActors && params.selectedActors.length > 0
+      ? params.selectedActors
+      : params.selectedActor
+      ? [params.selectedActor]
+      : []
+  ).map((a) => cleanActorName(a).toLowerCase());
+}
+
+function parseSearchTokens(search: string | undefined): string[] | null {
+  const trimmed = search?.trim();
+  if (!trimmed) return null;
+  const tokens = trimmed.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  return tokens ? tokens.slice(0, MAX_SEARCH_TOKENS) : [];
 }
 
 function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
@@ -64,13 +132,7 @@ function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
     binds.push(params.selectedTag);
   }
 
-  const actors = (
-    params.selectedActors && params.selectedActors.length > 0
-      ? params.selectedActors
-      : params.selectedActor
-      ? [params.selectedActor]
-      : []
-  ).map((a) => cleanActorName(a).toLowerCase());
+  const actors = normalizeFilterActors(params);
   if (actors.length > 0) {
     where.push(
       `c.id IN (SELECT card_id FROM card_actors WHERE actor IN (${actors.map(() => '?').join(', ')}))`
@@ -100,6 +162,120 @@ function zeroMonths(): Record<string, number> {
   return out;
 }
 
+function matchesSnapshotCard(
+  item: IndexedSnapshotCard,
+  params: TimelineQueryParams,
+  actors: string[],
+  searchTokens: string[] | null,
+  includeDate: boolean
+): boolean {
+  const { card } = item;
+  if (includeDate) {
+    if (params.selectedDateRange) {
+      if (
+        !(
+          card.start_time_utc >= params.selectedDateRange[0] &&
+          card.start_time_utc < `${params.selectedDateRange[1]}-32`
+        )
+      ) {
+        return false;
+      }
+    } else if (params.selectedYear) {
+      if (
+        !(
+          card.start_time_utc >= `${params.selectedYear}-01` &&
+          card.start_time_utc < `${params.selectedYear}-13`
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (params.selectedTrack && params.selectedTrack !== 'all') {
+    if (card.track !== params.selectedTrack) return false;
+  }
+
+  if (params.selectedTag) {
+    if (!item.tagSet.has(params.selectedTag)) return false;
+  }
+
+  if (actors.length > 0) {
+    if (!actors.some((a) => item.actorSet.has(a))) return false;
+  }
+
+  if (searchTokens !== null) {
+    if (searchTokens.length === 0) return false;
+    if (!searchTokens.every((t) => item.words.some((w) => w.startsWith(t)))) return false;
+  }
+
+  return true;
+}
+
+export function queryTimelineSnapshot(params: TimelineQueryParams = {}): TimelineApiResponse {
+  const { meta, items } = getSnapshotIndex();
+  const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
+  const actors = normalizeFilterActors(params);
+  const searchTokens = parseSearchTokens(params.searchQuery);
+  const cursor = parseCursor(params.cursor);
+
+  const matched: TimelineCard[] = [];
+  for (const item of items) {
+    if (cursor) {
+      const { start_time_utc, id } = item.card;
+      if (start_time_utc < cursor[0] || (start_time_utc === cursor[0] && id <= cursor[1])) {
+        continue;
+      }
+    }
+    if (matchesSnapshotCard(item, params, actors, searchTokens, true)) {
+      matched.push(item.card);
+      if (matched.length > limit) break;
+    }
+  }
+
+  const hasMore = matched.length > limit;
+  const pageCards = hasMore ? matched.slice(0, limit) : matched;
+  const last = pageCards[pageCards.length - 1];
+
+  const response: TimelineApiResponse = {
+    cards: pageCards,
+    nextCursor: hasMore && last ? `${last.start_time_utc}|${last.id}` : null,
+    hasMore,
+    totalRecords: 0,
+  };
+
+  const includeMetadata = params.includeMetadata ?? !params.cursor;
+  if (!includeMetadata) return response;
+
+  response.totalRecords = meta.totalRecords;
+  response.yearDensity = meta.yearDensity;
+  response.totalMonthDensity = meta.totalMonthDensity;
+  response.trackMonthDensity = meta.trackMonthDensity;
+  response.actorProfiles = meta.actorProfiles;
+  response.actorsList = meta.actorsList;
+
+  const hasNonDateFilter =
+    Boolean(params.selectedTrack && params.selectedTrack !== 'all') ||
+    Boolean(params.selectedTag) ||
+    actors.length > 0 ||
+    searchTokens !== null;
+
+  if (!hasNonDateFilter) {
+    response.monthDensity = meta.totalMonthDensity;
+  } else {
+    const density = zeroMonths();
+    for (const item of items) {
+      if (matchesSnapshotCard(item, params, actors, searchTokens, false)) {
+        const month = item.card.start_time_utc.slice(0, 7);
+        if (month in density) density[month] += item.card.message_count;
+      }
+    }
+    response.monthDensity = density;
+  }
+
+  return response;
+}
+
 async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
   const row = await db.prepare("SELECT value FROM meta WHERE key = 'static'").first<{ value: string }>();
   return row ? (JSON.parse(row.value) as StaticMeta) : null;
@@ -110,7 +286,7 @@ export async function queryTimelineDb(
   params: TimelineQueryParams = {}
 ): Promise<TimelineApiResponse> {
   if (!db || typeof db.prepare !== 'function') {
-    throw new Error('Database binding "DB" is not configured. Please bind a Cloudflare D1 database.');
+    return queryTimelineSnapshot(params);
   }
   const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
   const { where, binds } = buildFilters(params, true);
@@ -125,10 +301,20 @@ export async function queryTimelineDb(
     'SELECT c.card_json, c.start_time_utc, c.id FROM cards c' +
     (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
     ' ORDER BY c.start_time_utc, c.id LIMIT ?';
-  const { results } = await db
-    .prepare(sql)
-    .bind(...binds, limit + 1)
-    .all<{ card_json: string; start_time_utc: string; id: string }>();
+
+  let results: Array<{ card_json: string; start_time_utc: string; id: string }>;
+  try {
+    const out = await db
+      .prepare(sql)
+      .bind(...binds, limit + 1)
+      .all<{ card_json: string; start_time_utc: string; id: string }>();
+    results = out.results;
+  } catch (err: any) {
+    if (err?.message && /no such table/i.test(err.message)) {
+      return queryTimelineSnapshot(params);
+    }
+    throw err;
+  }
 
   const hasMore = results.length > limit;
   const pageRows = hasMore ? results.slice(0, limit) : results;

@@ -271,14 +271,22 @@ describe('request parsing and Pages Function', () => {
     expect(((await res.json()) as any).error).toBe('boom');
   });
 
-  it('returns 500 JSON when D1 binding is not configured', async () => {
+  it('falls back to compiled snapshot when D1 binding is not configured', async () => {
     const res = await onRequestGet({
-      request: new Request('http://localhost:3000/api/timeline'),
+      request: new Request('http://localhost:3000/api/timeline?limit=15&year=2014&track=regulatory&search=clia'),
       env: {},
       waitUntil: () => {},
     });
-    expect(res.status).toBe(500);
-    expect(((await res.json()) as any).error).toContain('not configured');
+    expect(res.status).toBe(200);
+    const snapBody = (await res.json()) as TimelineApiResponse;
+    const d1Body = await queryTimelineDb(db, {
+      limit: 15,
+      selectedYear: 2014,
+      selectedTrack: 'regulatory',
+      searchQuery: 'clia',
+      includeMetadata: true,
+    });
+    expect(snapBody).toEqual(d1Body);
   });
 
   it('answers OPTIONS preflight', async () => {

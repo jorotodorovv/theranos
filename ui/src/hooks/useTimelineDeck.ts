@@ -84,7 +84,16 @@ async function fetchTimelinePage(
 
   const res = await fetch(`/api/timeline?${params.toString()}`);
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+    let detail = res.statusText;
+    try {
+      const errBody = await res.json();
+      if (errBody && typeof errBody.error === "string" && errBody.error) {
+        detail = errBody.error;
+      }
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
   }
   return (await res.json()) as TimelineApiResponse;
 }
