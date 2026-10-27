@@ -33,12 +33,12 @@ export interface TimelineDeckResult {
 }
 
 const DEFAULT_YEAR_DENSITY: Record<number, number> = {
-  2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
+  2006: 0, 2007: 0, 2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
 };
 
 const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
   const counts: Record<string, number> = {};
-  for (let yr = 2008; yr <= 2016; yr++) {
+  for (let yr = 2006; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       counts[`${yr}-${String(m).padStart(2, '0')}`] = 0;
     }

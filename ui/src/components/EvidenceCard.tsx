@@ -115,7 +115,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     >
       {/* Top Header Row */}
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
-        <span className="truncate" title={card.display_time}>
+        <span className="truncate">
           {card.display_time}
         </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
