@@ -30,6 +30,19 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
   const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Retain the last non-empty actors list and total so the dropdown never blinks or empties out during query transitions
+  const stableActorsRef = useRef<ActorAccountSummary[]>(actors);
+  if (actors && actors.length > 0) {
+    stableActorsRef.current = actors;
+  }
+  const currentActors = actors && actors.length > 0 ? actors : stableActorsRef.current;
+
+  const stableTotalRef = useRef<number>(totalRecords);
+  if (totalRecords > 0) {
+    stableTotalRef.current = totalRecords;
+  }
+  const currentTotal = totalRecords > 0 ? totalRecords : stableTotalRef.current;
+
   // Close on outside click or Escape
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -53,8 +66,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return actors;
-    return actors.filter((a) => {
+    if (!q) return currentActors;
+    return currentActors.filter((a) => {
       const prof = getActorProfile(a.name);
       return (
         a.name.toLowerCase().includes(q) ||
@@ -63,7 +76,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
         prof.organization.toLowerCase().includes(q)
       );
     });
-  }, [actors, search]);
+  }, [currentActors, search]);
 
   const isMultiActive = selectedActors.length > 0;
 
@@ -209,7 +222,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                         !isMultiActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
-                      Entire trial evidence stream ({(totalRecords || 1552).toLocaleString()} records)
+                      Entire trial evidence stream ({(currentTotal || 1552).toLocaleString()} records)
                     </div>
                   </div>
                 </div>
@@ -226,7 +239,10 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 <button
                   key={actor.name}
                   type="button"
-                  onClick={() => onToggleActor(actor.name)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onToggleActor(actor.name);
+                  }}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer group ${
                     isSelected
                       ? 'bg-slate-900 text-white shadow-sm border border-slate-800'

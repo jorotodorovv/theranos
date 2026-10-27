@@ -17,10 +17,13 @@ import {
   Mail,
   Newspaper,
   Camera,
-  MessageSquare,
   Info,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
+import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
+export { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
+import { ExhibitMetadataCard } from './ExhibitMetadataCard';
+export { ExhibitMetadataCard } from './ExhibitMetadataCard';
 import {
   parseTranscriptTurns,
   resolveBlobUrls,
@@ -174,9 +177,17 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           },
         ];
 
+  const isSenderSunny = Boolean(
+    data.from && (data.from.includes('Sunny') || data.from.includes('Balwani'))
+  );
+
   const chatCounterpart =
+    recipients.find((r) => {
+      const isR = r.includes('Sunny') || r.includes('Balwani');
+      return isSenderSunny ? !isR : isR;
+    }) ||
     recipients.find((r) => r !== data.from) ||
-    (data.from.includes('Holmes') ? 'Sunny Balwani' : 'Elizabeth Holmes');
+    (isSenderSunny ? 'Elizabeth Holmes' : 'Sunny Balwani');
 
   const trackInfo = data.track ? TRACK_META[data.track] : null;
 
@@ -184,6 +195,22 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     data.attachment?.type === 'xls' ||
     data.attachment?.type === 'xlsx' ||
     data.attachment?.type === 'xlsm';
+
+  const formatLabel = isAudioExhibit
+    ? 'Audio Recording (.WAV)'
+    : isPhotoExhibit
+    ? 'Court Photograph (PDF w/ Image)'
+    : isAttachmentExhibit
+    ? `Spreadsheet (${data.attachment?.type?.toUpperCase() || 'XLS'})`
+    : isEmailExhibit
+    ? 'Email Communication'
+    : isArticleExhibit
+    ? 'Published Media Article'
+    : isCellebriteChat
+    ? isSkypeChat
+      ? 'Skype Forensic Extraction'
+      : 'Cellebrite iMessage Extraction'
+    : `Court Document (Page ${data.page})`;
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden ios-font">
@@ -236,156 +263,30 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </button>
           </div>
 
-          {/* Exhibit Metadata Grid */}
-          <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-2.5 text-xs mono border border-white/90">
-            <div className="flex justify-between items-center text-slate-500 gap-2">
-              <span>EXHIBIT ID:</span>
-              <div className="flex items-center gap-1.5">
-                {trackInfo && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${trackInfo.className}`}
-                  >
-                    {trackInfo.label}
-                  </span>
-                )}
-                <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200/80">
-                  {data.exhibit}
-                </span>
-              </div>
-            </div>
+          {/* Exhibit Metadata Grid (Collapsible, renders closed initially) */}
+          <ExhibitMetadataCard
+            key={data.exhibit || data.title}
+            exhibit={data.exhibit}
+            track={data.track}
+            formatLabel={formatLabel}
+            bates={data.bates}
+            page={data.page}
+            isSession={data.is_session}
+            messageCount={data.message_count}
+            audioFile={data.audio_file}
+            audioDuration={data.audio_duration}
+            timestamp={data.timestamp}
+            tags={displayTags}
+            defaultOpen={false}
+          />
 
-            <div className="flex justify-between items-center text-slate-500">
-              <span>EVIDENCE FORMAT:</span>
-              <span className="font-semibold text-slate-900 uppercase">
-                {isAudioExhibit
-                  ? 'Audio Recording (.WAV)'
-                  : isPhotoExhibit
-                  ? 'Court Photograph (PDF w/ Image)'
-                  : isAttachmentExhibit
-                  ? `Spreadsheet (${data.attachment?.type?.toUpperCase() || 'XLS'})`
-                  : isEmailExhibit
-                  ? 'Email Communication'
-                  : isArticleExhibit
-                  ? 'Published Media Article'
-                  : isCellebriteChat
-                  ? isSkypeChat
-                    ? 'Skype Forensic Extraction'
-                    : 'Cellebrite iMessage Extraction'
-                  : `Court Document (Page ${data.page})`}
-              </span>
-            </div>
-
-            {data.bates && (
-              <div className="flex justify-between items-center text-slate-500">
-                <span>BATES STAMP:</span>
-                <span className="font-semibold text-slate-800">{data.bates}</span>
-              </div>
-            )}
-
-            {data.audio_file ? (
-              <div className="flex justify-between items-center text-slate-500">
-                <span>AUDIO FILE:</span>
-                <span className="font-semibold text-purple-700 truncate max-w-[280px]">
-                  {data.audio_file}
-                  {data.audio_duration ? ` (${data.audio_duration})` : ''}
-                </span>
-              </div>
-            ) : (
-              <div className="flex justify-between items-center text-slate-500">
-                <span>PAGE REFERENCE:</span>
-                <span className="font-semibold text-slate-900">
-                  Page {data.page}
-                  {data.is_session && data.message_count && data.message_count > 1
-                    ? ` (${data.message_count} messages in session)`
-                    : ''}
-                </span>
-              </div>
-            )}
-
-            {data.timestamp && (
-              <div className="flex justify-between items-center text-slate-500">
-                <span>TIMESTAMP:</span>
-                <span className="text-slate-700">{data.timestamp}</span>
-              </div>
-            )}
-
-            {displayTags.length > 0 && (
-              <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-slate-500 text-[10px]">EVIDENCE TAGS:</span>
-                <div className="flex flex-wrap gap-1 justify-end">
-                  {displayTags.slice(0, 6).map((tag, i) => (
-                    <span
-                      key={i}
-                      className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Involved Custodians Profile Cards */}
-          <div className="glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90">
-            <div className="text-xs mono text-slate-500 uppercase tracking-wider font-bold">
-              INVOLVED CUSTODIANS & WITNESSES
-            </div>
-
-            {/* Sender / Primary Author Card */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] mono text-slate-500 font-semibold">
-                FROM / PRIMARY:
-              </span>
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
-                <ActorAvatar name={data.from} size="lg" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                    {senderProfile.name}
-                  </div>
-                  <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
-                    {senderProfile.role}
-                  </div>
-                  <div className="text-[11px] mono text-slate-500 leading-none mt-1">
-                    {senderProfile.organization}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Recipients Profile Cards */}
-            {recipients.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] mono text-slate-500 font-semibold">
-                  TO / PARTICIPANTS ({recipients.length}):
-                </span>
-                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {recipients.map((rec, idx) => {
-                    const prof = getActorProfile(rec);
-                    return (
-                      <div
-                        key={`${rec}_${idx}`}
-                        className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-slate-300 transition-colors"
-                      >
-                        <ActorAvatar name={rec} size="md" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-slate-900 leading-tight">
-                            {prof.name}
-                          </div>
-                          <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
-                            {prof.role}
-                          </div>
-                          <div className="text-[11px] mono text-slate-400 leading-none mt-1">
-                            {prof.organization}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Involved Custodians Profile Cards (Collapsible, renders closed initially) */}
+          <InvolvedCustodiansCard
+            key={data.exhibit || data.title}
+            from={data.from}
+            recipients={recipients}
+            defaultOpen={false}
+          />
 
           {/* =========================================================
               EVIDENCE TYPE-SPECIFIC BODY RENDERERS
@@ -486,7 +387,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                       {transcriptTurns.length === 1 ? 'Speaker Segment' : 'Speaker Turns'}
                     </span>
                   </div>
-                  <div data-lenis-prevent className="max-h-96 overflow-y-auto p-4 rounded-2xl bg-white border border-slate-200/80 space-y-4 shadow-inner">
+                  <div data-lenis-prevent className="max-h-96 overflow-y-auto overflow-x-hidden p-4 rounded-2xl bg-white border border-slate-200/80 space-y-4 shadow-inner">
                     {transcriptTurns.map((turn, tIdx) => {
                       const spProf = getActorProfile(turn.speaker);
                       return (
@@ -729,7 +630,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
           ) : isCellebriteChat ? (
             /* 6. AUTHENTIC iOS / SKYPE FORENSIC CHAT TRANSCRIPT VIEW */
-            <div className="bg-white rounded-3xl p-5 mb-5 border border-slate-200/80 shadow-md flex flex-col space-y-4">
+            <div className="bg-white rounded-3xl p-5 mb-5 border border-slate-200/80 shadow-md flex flex-col space-y-4 overflow-hidden">
               {/* Mini iOS / Chat Nav Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
@@ -752,29 +653,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               </div>
 
-              {/* Pivotal Quote Callout when viewing a multi-message session */}
-              {chatMessages.length > 2 && data.text && (
-                <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs space-y-1">
-                  <div className="text-[10px] mono font-semibold text-rose-700 uppercase flex items-center gap-1">
-                    <MessageSquare className="w-3 h-3" />
-                    Anchor Exhibit Quote ({data.from})
-                  </div>
-                  <p className="text-slate-800 italic leading-snug">
-                    "{cleanEvidenceQuote(data.text, 'imessage') || data.text}"
-                  </p>
-                </div>
-              )}
-
-              {/* Chat Messages Stream */}
-              <div className="space-y-3 pt-1 max-h-[460px] overflow-y-auto px-1">
+              {/* Chat Messages Stream (no horizontal side scroll) */}
+              <div className="space-y-3 pt-1 max-h-[460px] overflow-y-auto overflow-x-hidden px-2 overscroll-x-contain">
                 {chatMessages.map((msg, idx) => {
-                  const isSunny =
+                  const isMsgSunny =
                     msg.from.includes('Sunny') || msg.from.includes('Balwani');
+                  const isOutgoing = isSenderSunny ? isMsgSunny : !isMsgSunny;
                   const isLast = idx === chatMessages.length - 1;
-                  const isAnchorMsg =
-                    chatMessages.length > 1 &&
-                    Boolean(data.text) &&
-                    msg.text === data.text;
                   const { date: msgDate, time: msgTime } = parseMessageTime(msg.display_time);
                   const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
                   const prevDate = prevMsg ? parseMessageTime(prevMsg.display_time).date : null;
@@ -791,10 +676,10 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                         </div>
                       )}
                       <div
-                        className={`flex flex-col relative ${
-                          isSunny
-                            ? 'items-start max-w-[88%]'
-                            : 'items-end max-w-[88%] ml-auto'
+                        className={`flex flex-col relative max-w-[85%] ${
+                          isOutgoing
+                            ? 'items-end ml-auto'
+                            : 'items-start'
                         }`}
                       >
                         <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1.5">
@@ -805,37 +690,33 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
                         {/* Authentic Bubble with Tail */}
                         <div
-                          className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
-                            isSunny
-                              ? 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
-                              : 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
-                          } ${
-                            isAnchorMsg
-                              ? 'ring-2 ring-amber-400 ring-offset-2'
-                              : ''
+                          className={`relative p-3 text-[13.5px] leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] break-words [overflow-wrap:anywhere] ${
+                            isOutgoing
+                              ? 'bubble-elizabeth text-white rounded-[18px] rounded-br-[4px]'
+                              : 'bubble-sunny text-slate-900 rounded-[18px] rounded-bl-[4px]'
                           }`}
                         >
                           {cleanedMsgText}
 
                           {/* Authentic Tail */}
-                          {isSunny ? (
+                          {isOutgoing ? (
                             <svg
-                              className="absolute -bottom-[0.5px] -left-[6px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
-                              viewBox="0 0 14 17"
-                            >
-                              <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                            </svg>
-                          ) : (
-                            <svg
-                              className="absolute -bottom-[0.5px] -right-[6px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
+                              className="absolute -bottom-[0.5px] -right-[5px] w-[13px] h-[16px] pointer-events-none fill-[#007aff]"
                               viewBox="0 0 14 17"
                             >
                               <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
                             </svg>
+                          ) : (
+                            <svg
+                              className="absolute -bottom-[0.5px] -left-[5px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
+                              viewBox="0 0 14 17"
+                            >
+                              <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
+                            </svg>
                           )}
                         </div>
 
-                        {!isSunny && isLast && (
+                        {isOutgoing && isLast && (
                           <span className="text-[10px] text-slate-400 pr-1 pt-0.5">
                             Delivered
                           </span>

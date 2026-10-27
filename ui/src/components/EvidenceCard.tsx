@@ -213,7 +213,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       {/* Content Preview based on Evidence Type */}
       {isChat && previewMessages.length > 0 ? (
         /* Authentic iOS / Forensic Chat Bubbles (both single and multi-message) */
-        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner">
+        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner overflow-x-hidden">
           <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium px-1 pb-1 border-b border-slate-100">
             <span>
               {isSkype
@@ -230,6 +230,11 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           {previewMessages.map((msg, idx) => {
             const isSunny =
               msg.from.includes('Sunny') || msg.from.includes('Balwani');
+            const isSenderSunny = Boolean(
+              card.anchor_actor &&
+                (card.anchor_actor.includes('Sunny') || card.anchor_actor.includes('Balwani'))
+            );
+            const isOutgoing = isSenderSunny ? isSunny : !isSunny;
             const timeShort =
               msg.display_time.split(/[•\u2022]/)[1]?.trim() || msg.display_time;
             const cleanedMsgText = cleanEvidenceQuote(msg.text, 'imessage') || msg.text;
@@ -237,10 +242,10 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             return (
               <div
                 key={`${msg.timestamp_utc}_${idx}`}
-                className={`flex flex-col relative ${
-                  isSunny
-                    ? 'items-start max-w-[88%]'
-                    : 'items-end max-w-[88%] ml-auto'
+                className={`flex flex-col relative max-w-[85%] ${
+                  isOutgoing
+                    ? 'items-end ml-auto'
+                    : 'items-start'
                 }`}
               >
                 <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium flex items-center gap-1">
@@ -250,28 +255,28 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                 </span>
 
                 <div
-                  className={`relative p-2.5 text-xs leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
-                    isSunny
-                      ? 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
-                      : 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
+                  className={`relative p-2.5 text-xs leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] break-words [overflow-wrap:anywhere] ${
+                    isOutgoing
+                      ? 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
+                      : 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
                   }`}
                 >
                   {cleanedMsgText}
 
                   {/* Mini Apple Tail */}
-                  {isSunny ? (
-                    <svg
-                      className="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]"
-                      viewBox="0 0 14 17"
-                    >
-                      <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                    </svg>
-                  ) : (
+                  {isOutgoing ? (
                     <svg
                       className="absolute -bottom-[0.5px] -right-[5px] w-[11px] h-[14px] pointer-events-none fill-[#007aff]"
                       viewBox="0 0 14 17"
                     >
                       <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]"
+                      viewBox="0 0 14 17"
+                    >
+                      <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
                     </svg>
                   )}
                 </div>
