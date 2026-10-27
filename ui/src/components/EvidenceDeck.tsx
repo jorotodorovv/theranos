@@ -10,7 +10,7 @@ import {
   estimateCardHeight,
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
-import { getEraForYear } from '../utils/eras';
+import { getEraForYear, type EraInfo } from '../utils/eras';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
@@ -21,6 +21,7 @@ interface EvidenceDeckProps {
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+  onActiveEraChange?: (era: EraInfo | null) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
@@ -28,8 +29,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   onSelectCard,
   selectedActors = [],
   onToggleActor,
+  onActiveEraChange,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
+  const deckContainerRef = useRef<HTMLDivElement>(null);
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
@@ -102,6 +105,58 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [cards, cardHeights]
   );
 
+  // Dynamically track which Era marker is currently active in the vertical timeline
+  useEffect(() => {
+    if (eraMarkers.length === 0) {
+      onActiveEraChange?.(null);
+      return;
+    }
+
+    const checkActiveEra = () => {
+      if (!deckContainerRef.current) return;
+      const deckRect = deckContainerRef.current.getBoundingClientRect();
+      // Viewport position relative to deck top:
+      // The sticky header + scrubber capsule takes ~140px
+      const relativeY = -deckRect.top + 160;
+
+      if (relativeY < 0) {
+        // User hasn't reached the deck exhibits yet
+        onActiveEraChange?.(null);
+        return;
+      }
+
+      let activeMarker = eraMarkers[0];
+      for (const marker of eraMarkers) {
+        if (relativeY >= marker.y) {
+          activeMarker = marker;
+        } else {
+          break;
+        }
+      }
+
+      onActiveEraChange?.(activeMarker.era);
+    };
+
+    window.addEventListener('scroll', checkActiveEra, { passive: true });
+    window.addEventListener('resize', checkActiveEra, { passive: true });
+    checkActiveEra();
+
+    const lenis = (window as unknown as {
+      __lenis?: { on: (ev: string, cb: () => void) => void; off: (ev: string, cb: () => void) => void };
+    }).__lenis;
+    if (lenis) {
+      lenis.on('scroll', checkActiveEra);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', checkActiveEra);
+      window.removeEventListener('resize', checkActiveEra);
+      if (lenis) {
+        lenis.off('scroll', checkActiveEra);
+      }
+    };
+  }, [eraMarkers, onActiveEraChange]);
+
   const publicCards = useMemo(
     () => sortedCards.filter((c) => c.track === 'public_representation'),
     [sortedCards]
@@ -161,7 +216,6 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         );
       }
 
-      // Multiple cards in this era: connect them with a sleek vertical track
       return (
         <div
           key={`line-seg-${track}-${yrStr}`}
@@ -179,7 +233,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   };
 
   return (
-    <div>
+    <div ref={deckContainerRef}>
       {/* 3-Column Track Headers (Always shown) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-300/70">
@@ -228,6 +282,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         {eraMarkers.map((marker) => (
           <div
             key={`era-divider-${marker.year}`}
+            id={`era-marker-${marker.year}`}
+            data-era-year={marker.year}
             style={{
               position: 'absolute',
               top: `${marker.y}px`,
@@ -235,7 +291,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               right: 0,
               zIndex: 20,
             }}
-            className="flex items-center justify-center pointer-events-none px-4 select-none"
+            className="flex items-center justify-center pointer-events-none px-4 select-none scroll-mt-36"
           >
             {/* Left Horizontal Era Guide Line */}
             <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300/70 to-slate-300/90" />
@@ -464,7 +520,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             return (
               <React.Fragment key={card.id}>
                 {isNewYear && era && (
-                  <div className="py-3 -ml-8 flex items-center justify-center gap-3">
+                  <div
+                    id={`era-marker-mobile-${era.year}`}
+                    data-era-year={era.year}
+                    className="py-3 -ml-8 flex items-center justify-center gap-3 scroll-mt-36"
+                  >
                     <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-300/80" />
                     <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold shadow-xs">
                       <span

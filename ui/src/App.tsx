@@ -5,7 +5,10 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import { BackToTop } from './components/BackToTop';
 import type { TimelineCard, SelectedInspectorData } from './types';
+import type { EraInfo } from './utils/eras';
+import { scrollToTop } from './utils/scroll';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
@@ -13,6 +16,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
+  const [activeEra, setActiveEra] = useState<EraInfo | null>(null);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -109,7 +113,10 @@ export default function App() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
-        onResetAll={() => setSelectedDateRange(null)}
+        onResetAll={() => {
+          setSelectedDateRange(null);
+          scrollToTop();
+        }}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
         visibleCards={visibleCards}
@@ -174,6 +181,7 @@ export default function App() {
               monthDensity={monthDensity}
               yearDensity={yearDensity}
               totalRecords={totalRecords}
+              activeEra={activeEra}
             />
 
             {/* Main Content: 3-Column Evidence Deck */}
@@ -182,10 +190,14 @@ export default function App() {
               onSelectCard={handleSelectCard}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
+              onActiveEraChange={setActiveEra}
             />
           </>
         )}
       </main>
+
+      {/* Floating Back-to-Top Button */}
+      <BackToTop />
 
       {/* Slide-over Forensic Inspector Drawer */}
       <ForensicInspectorDrawer
