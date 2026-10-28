@@ -21,6 +21,13 @@ const START_YEAR = 2006;
 const END_YEAR = 2016;
 const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
 const TOTAL_MONTHS = (END_YEAR - START_YEAR + 1) * 12;
+/** Stack order bottom -> top; colors match the three evidence columns below. */
+const TRACK_SEGMENTS = [
+  { key: 'private_reality', label: 'Private', bar: 'bg-rose-500', dim: 'bg-rose-200' },
+  { key: 'public_representation', label: 'Public', bar: 'bg-teal-500', dim: 'bg-teal-200' },
+  { key: 'regulatory', label: 'Regulatory', bar: 'bg-violet-500', dim: 'bg-violet-200' },
+] as const;
+
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function monthKeyToIndex(key: string): number {
@@ -45,6 +52,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   selectedDateRange,
   setSelectedDateRange,
   monthDensity,
+  trackMonthDensity,
   totalRecords,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -390,6 +398,18 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     return sum;
   }, [activeRange, monthDensity]);
 
+  // Per-track share of a month's bar, as percentages summing to 100 (empty when the month has no records)
+  const getSegments = (monthKey: string) => {
+    const tracks = trackMonthDensity?.[monthKey];
+    const total = monthDensity[monthKey] || 0;
+    if (!tracks || total <= 0) return [];
+    const sum = TRACK_SEGMENTS.reduce((acc, t) => acc + (tracks[t.key] || 0), 0);
+    if (sum <= 0) return [];
+    return TRACK_SEGMENTS.map((t) => ({ ...t, count: tracks[t.key] || 0, pct: ((tracks[t.key] || 0) / sum) * 100 })).filter(
+      (t) => t.count > 0
+    );
+  };
+
   // Check if a month is within the active selection
   const isMonthSelected = (key: string): boolean => {
     if (!activeRange) return false;
@@ -466,7 +486,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     </div>
                   ) : (
                     <span className="text-[11px] mono text-slate-400 hidden sm:inline">
-                      ({totalRecords?.toLocaleString() || '1,552'} records)
+                      ({(totalRecords ?? 0).toLocaleString()} records)
                     </span>
                   )}
                 </div>
@@ -482,25 +502,22 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         const inSelection = isMonthSelected(monthKey);
                         const heightPercent =
                           count > 0 ? Math.max(22, Math.round((count / maxDensity) * 100)) : 10;
-                        const isPeak = count >= 5 || (count > 0 && count === maxDensity);
 
-                        let barColor = '';
-                        if (activeRange) {
-                          if (inSelection) {
-                            barColor = isPeak ? 'bg-rose-500' : count > 0 ? 'bg-slate-800' : 'bg-slate-400';
-                          } else {
-                            barColor = count > 0 ? 'bg-slate-300/40' : 'bg-slate-200/30';
-                          }
-                        } else {
-                          barColor = isPeak ? 'bg-rose-500/85' : count > 0 ? 'bg-slate-700/70' : 'bg-slate-300/60';
-                        }
+                        const segments = getSegments(monthKey);
+                        const dimmed = Boolean(activeRange) && !inSelection;
 
                         return (
                           <div
                             key={`mini-bar-${monthKey}`}
                             style={{ height: `${heightPercent}%` }}
-                            className={`flex-1 rounded-[1px] ${barColor}`}
-                          />
+                            className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
+                              count > 0 ? '' : dimmed ? 'bg-slate-200/30' : 'bg-slate-300/60'
+                            } ${dimmed ? 'opacity-30' : ''}`}
+                          >
+                            {segments.map((seg) => (
+                              <div key={seg.key} style={{ height: `${seg.pct}%` }} className={seg.bar} />
+                            ))}
+                          </div>
                         );
                       })}
                     </div>
@@ -542,7 +559,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                               {selectedExhibitsCount === 1 ? 'record' : 'records'})
                             </span>
                             {rangeAnchor && (
-                              <span className="text-amber-300 text-[10px] ml-0.5">
+                              <span className="text-sky-300 text-[10px] ml-0.5">
                                 • click end month
                               </span>
                             )}
@@ -565,6 +582,15 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         Drag across or click two months to select range
                       </span>
                     )}
+                  </div>
+
+                  <div className="hidden md:flex items-center gap-3 text-[10px] text-slate-500 mono">
+                    {TRACK_SEGMENTS.map((t) => (
+                      <span key={t.key} className="flex items-center gap-1">
+                        <span className={`w-2 h-2 rounded-sm ${t.bar}`} />
+                        {t.label}
+                      </span>
+                    ))}
                   </div>
 
                   {isSticky && (
@@ -593,7 +619,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     <span
                       className={
                         (hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) > 0
-                          ? 'text-amber-300 font-semibold'
+                          ? 'text-emerald-300 font-semibold'
                           : 'text-slate-300'
                       }
                     >
@@ -633,49 +659,35 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             );
                           }
 
-                          const isPeak =
-                            count >= 5 || (count > 0 && count === maxDensity);
-
-                          let barColorClass = '';
-                          if (isAnySelected) {
-                            if (inSelection) {
-                              if (isPeak) {
-                                barColorClass =
-                                  'bg-rose-500 shadow-md ring-2 ring-rose-400/40';
-                              } else if (count > 0) {
-                                barColorClass =
-                                  'bg-slate-900 shadow-md ring-2 ring-slate-400/40';
-                              } else {
-                                barColorClass = 'bg-slate-400/80';
-                              }
-                            } else {
-                              barColorClass =
-                                count > 0
-                                  ? 'bg-slate-300/40 opacity-30'
-                                  : 'bg-slate-200/30 opacity-20';
-                            }
-                          } else {
-                            if (isPeak) {
-                              barColorClass =
-                                'bg-rose-500/85 hover:bg-rose-600 shadow-sm';
-                            } else if (count > 0) {
-                              barColorClass =
-                                'bg-slate-700/80 hover:bg-slate-900 shadow-sm';
-                            } else {
-                              barColorClass = 'bg-slate-300/60 hover:bg-slate-400';
-                            }
-                          }
+                          const segments = getSegments(monthKey);
+                          const dimmed = isAnySelected && !inSelection;
 
                           return (
                             <div
                               key={monthKey}
                               data-month={monthKey}
-                              className="flex-1 flex flex-col justify-end h-full relative cursor-pointer"
+                              className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
                             >
                               <div
                                 style={{ height: `${heightPercent}%` }}
-                                className={`w-full rounded-t-sm transition-all duration-150 ease-out ${barColorClass}`}
-                              />
+                                className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
+                                  count > 0
+                                    ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
+                                        inSelection ? 'shadow-md ring-2 ring-slate-400/40' : ''
+                                      }`
+                                    : dimmed
+                                    ? 'bg-slate-200/30 opacity-20'
+                                    : 'bg-slate-300/60 group-hover/bar:bg-slate-400'
+                                }`}
+                              >
+                                {segments.map((seg) => (
+                                  <div
+                                    key={seg.key}
+                                    style={{ height: `${seg.pct}%` }}
+                                    className={seg.bar}
+                                  />
+                                ))}
+                              </div>
                             </div>
                           );
                         })}
@@ -720,15 +732,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                 : `Click to filter to year ${yr}`
                             }
                           >
-                            {ERA_MILESTONES[yr] && (
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full transition-all shrink-0 ${
-                                  isYearFullySelected || isYearPartiallySelected
-                                    ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] ring-2 ring-amber-400/50'
-                                    : 'bg-amber-500/75'
-                                }`}
-                              />
-                            )}
                             <span>{yr}</span>
                           </button>
                         </div>

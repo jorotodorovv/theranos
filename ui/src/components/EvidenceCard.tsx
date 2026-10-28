@@ -13,6 +13,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
+import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 
@@ -21,6 +22,7 @@ interface EvidenceCardProps {
   onSelect: (card: TimelineCard) => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+  searchQuery?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   onSelect,
   selectedActors = [],
   onToggleActor,
+  searchQuery = '',
 }) => {
   const isAudio = card.channel === 'audio';
   const isChat = card.channel === 'imessage';
@@ -168,14 +171,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           <span
             className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
           >
-            {card.provenance.exhibit}
+            <Highlight text={card.provenance.exhibit} query={searchQuery} />
           </span>
         </div>
       </div>
 
       {/* Main Title */}
       <h3 className="font-semibold text-slate-900 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-        {card.title}
+        <Highlight text={card.title} query={searchQuery} />
       </h3>
 
       {/* Embedded Audio Snippet Card (for Audio Exhibits) */}
@@ -204,7 +207,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               key={i}
               className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 font-medium"
             >
-              {pill}
+              <Highlight text={pill} query={searchQuery} />
             </span>
           ))}
         </div>
@@ -261,7 +264,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                       : 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
                   }`}
                 >
-                  {cleanedMsgText}
+                  <Highlight text={cleanedMsgText} query={searchQuery} />
 
                   {/* Mini Apple Tail */}
                   {isOutgoing ? (
@@ -294,14 +297,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         /* Descriptive Caption / Data Summary (Non-Quote) for Photos & Spreadsheets */
         card.anchor_quote && (
           <p className="text-xs text-slate-600 leading-relaxed mb-3.5 line-clamp-4">
-            {card.anchor_quote}
+            <Highlight text={card.anchor_quote} query={searchQuery} />
           </p>
         )
       ) : (
         /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
         card.anchor_quote && (
           <blockquote className="text-xs text-slate-600 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 line-clamp-4">
-            "{card.anchor_quote}"
+            "<Highlight text={card.anchor_quote} query={searchQuery} />"
           </blockquote>
         )
       )}
@@ -334,7 +337,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 truncate">
-              {card.attachment.filename}
+              <Highlight text={card.attachment.filename} query={searchQuery} />
             </div>
             <div className="text-[10px] mono text-emerald-800">
               {card.attachment.size ? `Size: ${card.attachment.size} • ` : ''}
@@ -367,9 +370,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             })}
           </div>
           <span className="truncate pr-1 text-slate-500">
-            {uniqueParticipants.length === 1
-              ? `${uniqueParticipants[0]} (Self-Note)`
-              : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')}
+            <Highlight
+              text={
+                uniqueParticipants.length === 1
+                  ? `${uniqueParticipants[0]} (Self-Note)`
+                  : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')
+              }
+              query={searchQuery}
+            />
             {uniqueParticipants.length > 2
               ? ` (+${uniqueParticipants.length - 2})`
               : ''}

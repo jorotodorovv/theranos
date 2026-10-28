@@ -247,6 +247,62 @@ describe('timeline D1 edge API', () => {
     expect(yr.monthDensity).toEqual(reg.monthDensity);
   });
 
+  it('computes totals, track counts and per-actor counts live from cards under every filter', async () => {
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    const all = await queryTimelineDb(db, { limit: 1 });
+    expect(all.totalRecords).toBe(rawItems.length);
+    expect(sum(all.monthDensity!)).toBe(rawItems.length);
+    expect(sum(all.trackCounts!)).toBe(rows.length);
+    expect(all.actorScopeRecords).toBe(rawItems.length);
+
+    // Date range narrows total, actors and track counts; the density graph keeps the full range
+    const y2015 = await queryTimelineDb(db, { limit: 1, selectedDateRange: ['2015-01', '2015-12'] });
+    const in2015 = rawItems.filter((i) => i.timestamp_utc.startsWith('2015')).length;
+    expect(y2015.totalRecords).toBe(in2015);
+    expect(y2015.actorScopeRecords).toBe(in2015);
+    expect(sum(y2015.monthDensity!)).toBe(rawItems.length);
+    for (const p of y2015.actorProfiles!) expect(p.totalCount).toBeLessThanOrEqual(in2015);
+
+    // Exhibit type narrows everything, including the scrubber and the actor list
+    const none = await queryTimelineDb(db, { limit: 1, selectedExhibitTypes: ['audio'] });
+    expect(none.totalRecords).toBe(0);
+    expect(sum(none.monthDensity!)).toBe(0);
+    expect(none.actorProfiles).toEqual([]);
+    const emails = await queryTimelineDb(db, { limit: 1, selectedExhibitTypes: ['email'] });
+    expect(emails.totalRecords).toBe(rawItems.length);
+
+    // Per-track stacking sums to the monthly total
+    for (const [month, n] of Object.entries(all.monthDensity!)) {
+      expect(sum(all.trackMonthDensity![month])).toBe(n);
+    }
+
+    // Actors are ordered by record count (descending) and the actor selection does not shrink the list
+    const counts = all.actorProfiles!.map((p) => p.totalCount);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    const one = await queryTimelineDb(db, { limit: 1, selectedActors: [all.actorProfiles![0].name] });
+    expect(one.actorProfiles!.length).toBe(all.actorProfiles!.length);
+    expect(one.actorScopeRecords).toBe(all.totalRecords);
+  });
+
+  it('does not depend on a stale precomputed meta snapshot', async () => {
+    const staleMeta = JSON.stringify({
+      totalRecords: 1,
+      yearDensity: {},
+      totalMonthDensity: {},
+      trackMonthDensity: {},
+      actorProfiles: (await queryTimelineDb(db, { limit: 1 })).actorProfiles,
+      actorsList: [],
+    });
+    const original = (sqlite.query("SELECT value FROM meta WHERE key = 'static'").get() as { value: string }).value;
+    sqlite.run("UPDATE meta SET value = ? WHERE key = 'static'", [staleMeta]);
+    try {
+      const res = await queryTimelineDb(db, { limit: 1 });
+      expect(res.totalRecords).toBe(rawItems.length);
+    } finally {
+      sqlite.run("UPDATE meta SET value = ? WHERE key = 'static'", [original]);
+    }
+  });
+
   it('re-sync writes only changed cards', () => {
     const noop = syncInto(sqlite, rawItems);
     expect(noop.added + noop.updated + noop.removed).toBe(0);

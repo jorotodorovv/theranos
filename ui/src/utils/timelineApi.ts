@@ -12,7 +12,7 @@ export interface TimelineApiResponse {
   cards: TimelineCard[];
   nextCursor: string | null;
   hasMore: boolean;
-  /** Number of source records (not cards) in the whole dataset. */
+  /** Number of source records (not cards) matching the active filters. */
   totalRecords: number;
   /** Metadata below is only present on the first page (`includeMetadata`). */
   yearDensity?: Record<number, number>;
@@ -21,6 +21,10 @@ export interface TimelineApiResponse {
   trackMonthDensity?: Record<string, Record<string, number>>;
   actorsList?: string[];
   actorProfiles?: ActorAccountSummary[];
+  /** Card (exhibit) counts per track under all active filters. */
+  trackCounts?: Record<string, number>;
+  /** Records matching every filter except the actor selection (the "All People" scope). */
+  actorScopeRecords?: number;
 }
 
 export function parseTimelineQueryParams(

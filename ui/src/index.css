@@ -137,3 +137,12 @@ html.lenis body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.6);
 }
+
+/* Search term highlight inside evidence cards */
+mark.search-hit {
+  background: rgba(250, 204, 21, 0.55);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}

@@ -13,7 +13,7 @@ interface ActorAccountSwitcherTriggerProps {
 
 /**
  * Large, modern, high-contrast account switcher dropdown for the top navigation bar.
- * - Ordered by photo availability & importance hierarchy
+ * - Ordered by record count within the active filters
  * - Multi-selection support with clear checkboxes & active pills
  * - Solid opaque background ensuring text and photos are crystal clear
  * - Larger options with high-res avatars, full names, roles, and organizations
@@ -30,18 +30,9 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
   const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Retain the last non-empty actors list and total so the dropdown never blinks or empties out during query transitions
-  const stableActorsRef = useRef<ActorAccountSummary[]>(actors);
-  if (actors && actors.length > 0) {
-    stableActorsRef.current = actors;
-  }
-  const currentActors = actors && actors.length > 0 ? actors : stableActorsRef.current;
-
-  const stableTotalRef = useRef<number>(totalRecords);
-  if (totalRecords > 0) {
-    stableTotalRef.current = totalRecords;
-  }
-  const currentTotal = totalRecords > 0 ? totalRecords : stableTotalRef.current;
+  // Counts are server-computed for the active date range, exhibit types and search, so show them as-is
+  const currentActors = actors;
+  const currentTotal = totalRecords;
 
   // Close on outside click or Escape
   useEffect(() => {
@@ -222,12 +213,18 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                         !isMultiActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
-                      Entire trial evidence stream ({(currentTotal || 1552).toLocaleString()} records)
+                      Entire trial evidence stream ({currentTotal.toLocaleString()} {currentTotal === 1 ? 'record' : 'records'})
                     </div>
                   </div>
                 </div>
                 {!isMultiActive && <Check className="w-5 h-5 text-emerald-400 stroke-[2.5]" />}
               </button>
+            )}
+
+            {filtered.length === 0 && (
+              <div className="px-3 py-6 text-center text-xs mono text-slate-500">
+                No people match the current filters.
+              </div>
             )}
 
             {/* Individual People Options */}

@@ -18,6 +18,9 @@ export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_CO
 
 interface EvidenceDeckProps {
   cards: TimelineCard[];
+  searchQuery?: string;
+  /** Server-side exhibit counts per track under all active filters (not just the loaded pages). */
+  trackCounts?: Record<string, number> | null;
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedActors?: string[];
@@ -30,6 +33,8 @@ interface EvidenceDeckProps {
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
+  searchQuery = '',
+  trackCounts = null,
   onSelectCard,
   selectedActors = [],
   onToggleActor,
@@ -215,6 +220,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
+  // Prefer the server's full count over the number of cards loaded so far
+  const trackTotal = (track: TimelineCard['track'], loaded: number) =>
+    Math.max(trackCounts?.[track] ?? 0, loaded).toLocaleString();
+
   // Helper to render segmented vertical timeline tracks for a column
   const renderColumnLineSegments = (
     colCards: TimelineCard[],
@@ -295,7 +304,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs">
-              {publicCards.length} {publicCards.length === 1 ? 'exhibit' : 'exhibits'}
+              {trackTotal('public_representation', publicCards.length)} {(trackCounts?.public_representation ?? publicCards.length) === 1 ? 'exhibit' : 'exhibits'}
             </span>
           </div>
         </div>
@@ -317,7 +326,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs">
-              {regulatoryCards.length} {regulatoryCards.length === 1 ? 'exhibit' : 'exhibits'}
+              {trackTotal('regulatory', regulatoryCards.length)} {(trackCounts?.regulatory ?? regulatoryCards.length) === 1 ? 'exhibit' : 'exhibits'}
             </span>
           </div>
         </div>
@@ -339,7 +348,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs">
-              {privateCards.length} {privateCards.length === 1 ? 'exhibit' : 'exhibits'}
+              {trackTotal('private_reality', privateCards.length)} {(trackCounts?.private_reality ?? privateCards.length) === 1 ? 'exhibit' : 'exhibits'}
             </span>
           </div>
         </div>
@@ -386,7 +395,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 className="flex items-center justify-center pointer-events-none px-4"
               >
                 <div
-                  className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
+                  className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
                   title={marker.era.summary}
                 >
                   {/* Steady Glow Dot matching era color */}
@@ -467,6 +476,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -535,6 +545,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -603,6 +614,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -694,6 +706,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div

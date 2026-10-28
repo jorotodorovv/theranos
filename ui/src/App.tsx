@@ -50,8 +50,10 @@ function TimelineApp() {
     yearDensity,
     monthDensity,
     actorProfiles,
+    trackMonthDensity,
+    trackCounts,
     totalRecords,
-    visibleCards,
+    actorScopeRecords,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -175,7 +177,7 @@ function TimelineApp() {
         }}
         actorProfiles={actorProfiles}
         totalRecords={totalRecords}
-        visibleCards={visibleCards}
+        actorScopeRecords={actorScopeRecords}
       />
 
       <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
@@ -235,6 +237,7 @@ function TimelineApp() {
               selectedDateRange={selectedDateRange}
               setSelectedDateRange={setSelectedDateRange}
               monthDensity={monthDensity}
+              trackMonthDensity={trackMonthDensity}
               yearDensity={yearDensity}
               totalRecords={totalRecords}
             />
@@ -242,6 +245,8 @@ function TimelineApp() {
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck
               cards={cards}
+              searchQuery={searchQuery}
+              trackCounts={trackCounts}
               onSelectCard={handleSelectCard}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
