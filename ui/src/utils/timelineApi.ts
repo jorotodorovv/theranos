@@ -1,3 +1,5 @@
+import { isExhibitType } from './exhibitTypes';
+import type { CountSummary } from './counts';
 import type { ActorAccountSummary, DeckFilterOptions, TimelineCard } from '../types';
 
 export interface TimelineQueryParams extends DeckFilterOptions {
@@ -11,7 +13,7 @@ export interface TimelineApiResponse {
   cards: TimelineCard[];
   nextCursor: string | null;
   hasMore: boolean;
-  /** Number of source records (not cards) in the whole dataset. */
+  /** Records (not cards) matching the active filters. */
   totalRecords: number;
   /** Metadata below is only present on the first page (`includeMetadata`). */
   yearDensity?: Record<number, number>;
@@ -20,6 +22,12 @@ export interface TimelineApiResponse {
   trackMonthDensity?: Record<string, Record<string, number>>;
   actorsList?: string[];
   actorProfiles?: ActorAccountSummary[];
+  /** Records / cards / distinct exhibits under all active filters. `totals.records === totalRecords`. */
+  totals?: CountSummary;
+  /** The same breakdown per track; the per-track records always sum to `totals.records`. */
+  trackTotals?: Record<string, CountSummary>;
+  /** Records matching every filter except the actor selection (the "All People" scope). */
+  actorScopeRecords?: number;
 }
 
 export function parseTimelineQueryParams(
@@ -89,6 +97,16 @@ export function parseTimelineQueryParams(
     selectedActors = [singleActor];
   }
 
+  // Exhibit type filtering: repeated `type` params and/or comma-separated `types`
+  const selectedExhibitTypes = Array.from(
+    new Set(
+      [...getAllParams('type'), ...(getParam('types') ?? '').split(',')]
+        .flatMap((s) => s.split(','))
+        .map((s) => s.trim().toLowerCase())
+        .filter(isExhibitType)
+    )
+  );
+
   const includeMetadataParam = getParam('includeMetadata');
   const includeMetadata =
     includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null;
@@ -103,6 +121,7 @@ export function parseTimelineQueryParams(
     selectedTag,
     selectedActor: selectedActors[0] || null,
     selectedActors,
+    selectedExhibitTypes,
     includeMetadata,
   };
 }

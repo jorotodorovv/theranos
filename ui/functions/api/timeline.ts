@@ -28,8 +28,8 @@ export const onRequestOptions = async (): Promise<Response> =>
   new Response(null, { status: 204, headers: CORS });
 
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
-  // Identical page requests are answered from Cloudflare's colo cache so D1 reads stay
-  // far below the free-tier quota (5M reads/day).
+  // Identical page requests are answered from Cloudflare's colo cache so D1 reads stay far below
+  // the free-tier quota (5M reads/day). The TTL is short so freshly synced data shows up quickly.
   const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
   const cacheKey = new Request(request.url, { method: 'GET' });
   const hit = await cache?.match(cacheKey);
@@ -46,7 +46,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800',
+        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60',
         ...CORS,
       },
     });

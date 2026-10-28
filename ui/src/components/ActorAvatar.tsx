@@ -64,10 +64,10 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
 
   return (
     <div
-      className={`relative flex items-center justify-center flex-shrink-0 select-none ${sz.box} ${className}`}
+      className={`relative flex items-center justify-center shrink-0 flex-shrink-0 select-none aspect-square isolate ${sz.box} ${className}`}
     >
       <div
-        className={`w-full h-full rounded-full relative overflow-hidden flex items-center justify-center transition-all duration-150 box-border ${
+        className={`w-full h-full aspect-square rounded-full relative overflow-hidden flex items-center justify-center transition-all duration-150 box-border shrink-0 ${
           active
             ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-white shadow-md scale-105 z-10'
             : `${sz.ring} shadow-sm hover:scale-105`
@@ -78,8 +78,9 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
             src={profile.photo}
             alt={profile.name}
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover object-center select-none block"
-            loading="lazy"
+            className="w-full h-full aspect-square rounded-full object-cover object-center select-none block shrink-0"
+            loading="eager"
+            decoding="async"
           />
         ) : (
           <span

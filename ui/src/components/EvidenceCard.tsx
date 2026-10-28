@@ -13,6 +13,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
+import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 
@@ -21,6 +22,7 @@ interface EvidenceCardProps {
   onSelect: (card: TimelineCard) => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+  searchQuery?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   onSelect,
   selectedActors = [],
   onToggleActor,
+  searchQuery = '',
 }) => {
   const isAudio = card.channel === 'audio';
   const isChat = card.channel === 'imessage';
@@ -74,13 +77,13 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     : isPublic
     ? 'hover:border-teal-500/60'
     : isRegulatory
-    ? 'hover:border-amber-500/60'
+    ? 'hover:border-violet-500/60'
     : 'hover:border-rose-500/60';
 
   const badgeBgClass = isPublic
     ? 'bg-teal-50/80 border-teal-200/70 text-teal-700'
     : isRegulatory
-    ? 'bg-amber-50/80 border-amber-200/70 text-amber-700'
+    ? 'bg-violet-50/80 border-violet-200/70 text-violet-700'
     : 'bg-rose-50/80 border-rose-200/70 text-rose-700';
 
   const isSpreadsheet =
@@ -115,7 +118,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     >
       {/* Top Header Row */}
       <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
-        <span className="truncate" title={card.display_time}>
+        <span className="truncate">
           {card.display_time}
         </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -168,14 +171,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           <span
             className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
           >
-            {card.provenance.exhibit}
+            <Highlight text={card.provenance.exhibit} query={searchQuery} />
           </span>
         </div>
       </div>
 
       {/* Main Title */}
       <h3 className="font-semibold text-slate-900 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-        {card.title}
+        <Highlight text={card.title} query={searchQuery} />
       </h3>
 
       {/* Embedded Audio Snippet Card (for Audio Exhibits) */}
@@ -204,7 +207,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               key={i}
               className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 font-medium"
             >
-              {pill}
+              <Highlight text={pill} query={searchQuery} />
             </span>
           ))}
         </div>
@@ -213,7 +216,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       {/* Content Preview based on Evidence Type */}
       {isChat && previewMessages.length > 0 ? (
         /* Authentic iOS / Forensic Chat Bubbles (both single and multi-message) */
-        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner">
+        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 text-xs shadow-inner overflow-x-hidden">
           <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium px-1 pb-1 border-b border-slate-100">
             <span>
               {isSkype
@@ -230,6 +233,11 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           {previewMessages.map((msg, idx) => {
             const isSunny =
               msg.from.includes('Sunny') || msg.from.includes('Balwani');
+            const isSenderSunny = Boolean(
+              card.anchor_actor &&
+                (card.anchor_actor.includes('Sunny') || card.anchor_actor.includes('Balwani'))
+            );
+            const isOutgoing = isSenderSunny ? isSunny : !isSunny;
             const timeShort =
               msg.display_time.split(/[•\u2022]/)[1]?.trim() || msg.display_time;
             const cleanedMsgText = cleanEvidenceQuote(msg.text, 'imessage') || msg.text;
@@ -237,10 +245,10 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             return (
               <div
                 key={`${msg.timestamp_utc}_${idx}`}
-                className={`flex flex-col relative ${
-                  isSunny
-                    ? 'items-start max-w-[88%]'
-                    : 'items-end max-w-[88%] ml-auto'
+                className={`flex flex-col relative max-w-[85%] ${
+                  isOutgoing
+                    ? 'items-end ml-auto'
+                    : 'items-start'
                 }`}
               >
                 <span className="text-[10px] text-slate-400 mb-0.5 px-1 font-medium flex items-center gap-1">
@@ -250,28 +258,28 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                 </span>
 
                 <div
-                  className={`relative p-2.5 text-xs leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] ${
-                    isSunny
-                      ? 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
-                      : 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
+                  className={`relative p-2.5 text-xs leading-relaxed shadow-[0_1px_1px_rgba(0,0,0,0.05)] break-words [overflow-wrap:anywhere] ${
+                    isOutgoing
+                      ? 'bubble-elizabeth text-white rounded-[16px] rounded-br-[3px]'
+                      : 'bubble-sunny text-slate-900 rounded-[16px] rounded-bl-[3px]'
                   }`}
                 >
-                  {cleanedMsgText}
+                  <Highlight text={cleanedMsgText} query={searchQuery} />
 
                   {/* Mini Apple Tail */}
-                  {isSunny ? (
-                    <svg
-                      className="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]"
-                      viewBox="0 0 14 17"
-                    >
-                      <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
-                    </svg>
-                  ) : (
+                  {isOutgoing ? (
                     <svg
                       className="absolute -bottom-[0.5px] -right-[5px] w-[11px] h-[14px] pointer-events-none fill-[#007aff]"
                       viewBox="0 0 14 17"
                     >
                       <path d="M0 0 C0 8 4 14 14 16 C7 16 1 14 0 17 Z" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="absolute -bottom-[0.5px] -left-[5px] w-[11px] h-[14px] pointer-events-none fill-[#e9e9eb]"
+                      viewBox="0 0 14 17"
+                    >
+                      <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
                     </svg>
                   )}
                 </div>
@@ -289,14 +297,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         /* Descriptive Caption / Data Summary (Non-Quote) for Photos & Spreadsheets */
         card.anchor_quote && (
           <p className="text-xs text-slate-600 leading-relaxed mb-3.5 line-clamp-4">
-            {card.anchor_quote}
+            <Highlight text={card.anchor_quote} query={searchQuery} />
           </p>
         )
       ) : (
         /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
         card.anchor_quote && (
           <blockquote className="text-xs text-slate-600 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 line-clamp-4">
-            "{card.anchor_quote}"
+            "<Highlight text={card.anchor_quote} query={searchQuery} />"
           </blockquote>
         )
       )}
@@ -329,7 +337,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 truncate">
-              {card.attachment.filename}
+              <Highlight text={card.attachment.filename} query={searchQuery} />
             </div>
             <div className="text-[10px] mono text-emerald-800">
               {card.attachment.size ? `Size: ${card.attachment.size} • ` : ''}
@@ -353,7 +361,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                     e.stopPropagation();
                     if (onToggleActor) onToggleActor(person);
                   }}
-                  className="rounded-full transition-transform hover:scale-110 focus:outline-hidden"
+                  className="rounded-full transition-transform hover:scale-110 focus:outline-hidden shrink-0 inline-flex items-center justify-center w-6 h-6"
                   title={`Filter by ${person}`}
                 >
                   <ActorAvatar name={person} size="xs" active={isSelected} />
@@ -362,9 +370,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             })}
           </div>
           <span className="truncate pr-1 text-slate-500">
-            {uniqueParticipants.length === 1
-              ? `${uniqueParticipants[0]} (Self-Note)`
-              : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')}
+            <Highlight
+              text={
+                uniqueParticipants.length === 1
+                  ? `${uniqueParticipants[0]} (Self-Note)`
+                  : uniqueParticipants.slice(0, 2).join(isChat ? ' ↔ ' : ' → ')
+              }
+              query={searchQuery}
+            />
             {uniqueParticipants.length > 2
               ? ` (+${uniqueParticipants.length - 2})`
               : ''}

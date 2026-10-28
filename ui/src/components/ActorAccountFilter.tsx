@@ -13,7 +13,7 @@ interface ActorAccountSwitcherTriggerProps {
 
 /**
  * Large, modern, high-contrast account switcher dropdown for the top navigation bar.
- * - Ordered by photo availability & importance hierarchy
+ * - Ordered by record count within the active filters
  * - Multi-selection support with clear checkboxes & active pills
  * - Solid opaque background ensuring text and photos are crystal clear
  * - Larger options with high-res avatars, full names, roles, and organizations
@@ -29,6 +29,10 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
   const [search, setSearch] = useState('');
   const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Counts are server-computed for the active date range, exhibit types and search, so show them as-is
+  const currentActors = actors;
+  const currentTotal = totalRecords;
 
   // Close on outside click or Escape
   useEffect(() => {
@@ -53,8 +57,8 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return actors;
-    return actors.filter((a) => {
+    if (!q) return currentActors;
+    return currentActors.filter((a) => {
       const prof = getActorProfile(a.name);
       return (
         a.name.toLowerCase().includes(q) ||
@@ -63,7 +67,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
         prof.organization.toLowerCase().includes(q)
       );
     });
-  }, [actors, search]);
+  }, [currentActors, search]);
 
   const isMultiActive = selectedActors.length > 0;
 
@@ -80,12 +84,12 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
         }`}
       >
         {isMultiActive ? (
-          <div className="flex items-center -space-x-1.5">
+          <div className="flex items-center -space-x-1.5 shrink-0">
             {selectedActors.slice(0, 3).map((name) => (
               <ActorAvatar key={name} name={name} size="xs" active={false} />
             ))}
             {selectedActors.length > 3 && (
-              <span className="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-900 text-[10px] text-white flex items-center justify-center font-bold">
+              <span className="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-900 text-[10px] text-white flex items-center justify-center font-bold shrink-0">
                 +{selectedActors.length - 3}
               </span>
             )}
@@ -209,12 +213,18 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                         !isMultiActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
-                      Entire trial evidence stream ({(totalRecords || 1552).toLocaleString()} records)
+                      Entire trial evidence stream ({currentTotal.toLocaleString()} {currentTotal === 1 ? 'record' : 'records'})
                     </div>
                   </div>
                 </div>
                 {!isMultiActive && <Check className="w-5 h-5 text-emerald-400 stroke-[2.5]" />}
               </button>
+            )}
+
+            {filtered.length === 0 && (
+              <div className="px-3 py-6 text-center text-xs mono text-slate-500">
+                No people match the current filters.
+              </div>
             )}
 
             {/* Individual People Options */}
@@ -226,7 +236,10 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 <button
                   key={actor.name}
                   type="button"
-                  onClick={() => onToggleActor(actor.name)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onToggleActor(actor.name);
+                  }}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer group ${
                     isSelected
                       ? 'bg-slate-900 text-white shadow-sm border border-slate-800'

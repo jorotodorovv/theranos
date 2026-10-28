@@ -11,6 +11,8 @@ export interface EraInfo {
 }
 
 export const ERA_MILESTONES: Record<number, string> = {
+  2006: 'Early Patents & Prototyping',
+  2007: 'Initial Investor Demonstrations',
   2008: 'Pharma Validations (GSK/Pfizer)',
   2009: 'Pharma Validations (Pfizer/Schering-Plough)',
   2010: 'Edison Early Development',
@@ -23,6 +25,28 @@ export const ERA_MILESTONES: Record<number, string> = {
 };
 
 export const ERA_DETAILS: Record<number, EraInfo> = {
+  2006: {
+    year: 2006,
+    name: '2006 Era',
+    milestone: 'Early Patents & Prototyping',
+    color: '#0d9488',
+    dotColor: 'bg-teal-600 shadow-[0_0_10px_rgba(13,148,136,0.9)] ring-teal-300',
+    badgeBg: 'bg-teal-50/90',
+    badgeBorder: 'border-teal-200',
+    badgeText: 'text-teal-800',
+    summary: 'Early Theranos patent filings, microfluidic cartridge concepts, and seed stage development.',
+  },
+  2007: {
+    year: 2007,
+    name: '2007 Era',
+    milestone: 'Initial Investor Demonstrations',
+    color: '#14b8a6',
+    dotColor: 'bg-teal-500 shadow-[0_0_10px_rgba(20,184,166,0.9)] ring-teal-300',
+    badgeBg: 'bg-teal-50/90',
+    badgeBorder: 'border-teal-200',
+    badgeText: 'text-teal-800',
+    summary: 'Early venture presentations to investors, prototype testing, and initial pharma discussions.',
+  },
   2008: {
     year: 2008,
     name: '2008 Era',
@@ -128,6 +152,6 @@ export function getEraForYear(year: number): EraInfo {
   if (year in ERA_DETAILS) {
     return ERA_DETAILS[year];
   }
-  if (year < 2008) return ERA_DETAILS[2008];
+  if (year < 2006) return ERA_DETAILS[2006];
   return ERA_DETAILS[2016];
 }

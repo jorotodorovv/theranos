@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import {
   QueryClient,
   QueryClientProvider,
@@ -31,6 +31,7 @@ function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
+  const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -49,8 +50,11 @@ function TimelineApp() {
     yearDensity,
     monthDensity,
     actorProfiles,
+    trackMonthDensity,
+    totals,
+    trackTotals,
     totalRecords,
-    visibleCards,
+    actorScopeRecords,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -58,6 +62,7 @@ function TimelineApp() {
     searchQuery,
     selectedDateRange,
     selectedActors,
+    selectedExhibitTypes,
     selectedTrack: 'all',
   });
 
@@ -95,14 +100,24 @@ function TimelineApp() {
     };
   }, [hasNextPage, isFetchingNextPage, loading, fetchNextPage, cards.length]);
 
-  const handleToggleActor = (actor: string) => {
+  const handleToggleActor = useCallback((actor: string) => {
     setSelectedActors((prev) =>
       prev.includes(actor) ? prev.filter((a) => a !== actor) : [...prev, actor]
     );
+  }, []);
+
+  const handleClearActors = useCallback(() => {
+    setSelectedActors([]);
+  }, []);
+
+  const handleToggleExhibitType = (type: string) => {
+    setSelectedExhibitTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+    );
   };
 
-  const handleClearActors = () => {
-    setSelectedActors([]);
+  const handleClearExhibitTypes = () => {
+    setSelectedExhibitTypes([]);
   };
 
   const handleSelectCard = (card: TimelineCard) => {
@@ -154,17 +169,20 @@ function TimelineApp() {
         selectedActors={selectedActors}
         onToggleActor={handleToggleActor}
         onClearActors={handleClearActors}
+        selectedExhibitTypes={selectedExhibitTypes}
+        onToggleExhibitType={handleToggleExhibitType}
+        onClearExhibitTypes={handleClearExhibitTypes}
         onResetAll={() => {
           setSelectedDateRange(null);
           scrollToTop();
         }}
         actorProfiles={actorProfiles}
-        totalRecords={totalRecords}
-        visibleCards={visibleCards}
+        totals={totals}
+        actorScopeRecords={actorScopeRecords}
       />
 
       <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
-        {loading ? (
+        {loading && cards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
             <span className="text-xs mono text-slate-500">
@@ -220,6 +238,7 @@ function TimelineApp() {
               selectedDateRange={selectedDateRange}
               setSelectedDateRange={setSelectedDateRange}
               monthDensity={monthDensity}
+              trackMonthDensity={trackMonthDensity}
               yearDensity={yearDensity}
               totalRecords={totalRecords}
             />
@@ -227,6 +246,8 @@ function TimelineApp() {
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck
               cards={cards}
+              searchQuery={searchQuery}
+              trackTotals={trackTotals}
               onSelectCard={handleSelectCard}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}

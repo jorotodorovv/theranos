@@ -1,6 +1,9 @@
 import type { ActorAccountSummary, TimelineCard } from '../types';
 import type { TimelineApiResponse, TimelineQueryParams } from '../utils/timelineApi';
+import { EXHIBIT_TYPES } from '../utils/exhibitTypes';
 import { cleanActorName } from '../utils/formatters';
+import { toSearchTokens } from '../utils/search';
+import type { CountSummary } from '../utils/counts';
 
 /** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or HTTP D1. */
 export interface D1Like {
@@ -83,14 +86,7 @@ interface StaticMeta {
   actorsList: string[];
 }
 
-const MAX_SEARCH_TOKENS = 8;
-
-/** Extracts normalized lowercase alphanumeric search tokens from a free-text query. */
-export function toSearchTokens(search: string): string[] {
-  const tokens = search.toLowerCase().match(/[\p{L}\p{N}]+/gu);
-  if (!tokens) return [];
-  return tokens.slice(0, MAX_SEARCH_TOKENS);
-}
+export { toSearchTokens };
 
 function parseCursor(cursor: string | null | undefined): [string, string] | null {
   if (!cursor) return null;
@@ -99,11 +95,28 @@ function parseCursor(cursor: string | null | undefined): [string, string] | null
   return [cursor.slice(0, i), cursor.slice(i + 1)];
 }
 
-function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
+interface FilterScope {
+  /** Apply the selected date range / year. */
+  date: boolean;
+  /** Apply the selected actors. */
+  actors: boolean;
+}
+
+function selectedActorKeys(params: TimelineQueryParams): string[] {
+  const list =
+    params.selectedActors && params.selectedActors.length > 0
+      ? params.selectedActors
+      : params.selectedActor
+      ? [params.selectedActor]
+      : [];
+  return list.map((a) => cleanActorName(a).toLowerCase());
+}
+
+function buildFilters(params: TimelineQueryParams, scope: FilterScope) {
   const where: string[] = [];
   const binds: unknown[] = [];
 
-  if (includeDate) {
+  if (scope.date) {
     if (params.selectedDateRange) {
       where.push('c.start_time_utc >= ? AND c.start_time_utc < ?');
       binds.push(params.selectedDateRange[0], `${params.selectedDateRange[1]}-32`);
@@ -123,13 +136,14 @@ function buildFilters(params: TimelineQueryParams, includeDate: boolean) {
     binds.push(params.selectedTag);
   }
 
-  const actors = (
-    params.selectedActors && params.selectedActors.length > 0
-      ? params.selectedActors
-      : params.selectedActor
-      ? [params.selectedActor]
-      : []
-  ).map((a) => cleanActorName(a).toLowerCase());
+  const typeClauses = EXHIBIT_TYPES.filter((t) =>
+    params.selectedExhibitTypes?.includes(t.id)
+  ).map((t) => t.sql);
+  if (typeClauses.length > 0) {
+    where.push(`(${typeClauses.join(' OR ')})`);
+  }
+
+  const actors = scope.actors ? selectedActorKeys(params) : [];
   if (actors.length > 0) {
     where.push(
       `c.id IN (SELECT card_id FROM card_actors WHERE actor IN (${actors.map(() => '?').join(', ')}))`
@@ -159,6 +173,26 @@ async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
   return row ? (JSON.parse(row.value) as StaticMeta) : null;
 }
 
+/** Distinct source documents; cards without an exhibit don't count as one. */
+const EXHIBITS_SQL = "COUNT(DISTINCT NULLIF(c.exhibit, ''))";
+
+const TRACKS = ['private_reality', 'public_representation', 'regulatory'] as const;
+
+function emptyMonthMaps() {
+  const monthDensity: Record<string, number> = {};
+  const trackMonthDensity: Record<string, Record<string, number>> = {};
+  for (let yr = 2006; yr <= 2016; yr++) {
+    for (let m = 1; m <= 12; m++) {
+      const key = `${yr}-${String(m).padStart(2, '0')}`;
+      monthDensity[key] = 0;
+      trackMonthDensity[key] = { private_reality: 0, public_representation: 0, regulatory: 0 };
+    }
+  }
+  return { monthDensity, trackMonthDensity };
+}
+
+const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
+
 export async function queryTimelineDb(
   db: D1Like | null | undefined,
   params: TimelineQueryParams,
@@ -168,7 +202,7 @@ export async function queryTimelineDb(
   const activeDb: D1Like =
     db && typeof db.prepare === 'function' ? db : createCloudflareHttpD1(httpFallbackConfig);
 
-  const { where, binds } = buildFilters(params, true);
+  const { where, binds } = buildFilters(params, { date: true, actors: true });
 
   const cursor = parseCursor(params.cursor);
   if (cursor) {
@@ -178,7 +212,7 @@ export async function queryTimelineDb(
 
   const sql =
     'SELECT c.card_json, c.start_time_utc, c.id FROM cards c' +
-    (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
+    whereSql(where) +
     ' ORDER BY c.start_time_utc, c.id LIMIT ?';
 
   const { results } = await activeDb
@@ -200,35 +234,88 @@ export async function queryTimelineDb(
   const includeMetadata = params.includeMetadata ?? !params.cursor;
   if (!includeMetadata) return response;
 
-  const meta = await loadStaticMeta(activeDb);
+  // Every count below is computed live from `cards`, so it always reflects the imported data and
+  // the active filters (date range, exhibit types, search, actors, ...). Only the identity of
+  // actors (photo / importance) and the unfiltered year / month aggregates come from `meta`.
+  const full = buildFilters(params, { date: true, actors: true });
+  const noDate = buildFilters(params, { date: false, actors: true });
+  const noActor = buildFilters(params, { date: true, actors: false });
+
+  const [meta, monthRows, trackRows, totalRow, actorRows, scopeRow] = await Promise.all([
+    loadStaticMeta(activeDb),
+    activeDb
+      .prepare(
+        'SELECT substr(c.start_time_utc, 1, 7) AS ym, c.track AS track, SUM(c.message_count) AS n FROM cards c' +
+          whereSql(noDate.where) +
+          ' GROUP BY ym, track'
+      )
+      .bind(...noDate.binds)
+      .all<{ ym: string; track: string; n: number }>(),
+    activeDb
+      .prepare(
+        `SELECT c.track AS track, COUNT(*) AS cards, SUM(c.message_count) AS records, ${EXHIBITS_SQL} AS exhibits FROM cards c` +
+          whereSql(full.where) +
+          ' GROUP BY c.track'
+      )
+      .bind(...full.binds)
+      .all<{ track: string; cards: number; records: number; exhibits: number }>(),
+    // Distinct exhibits can't be summed across tracks (one exhibit may span several), so count them overall too
+    activeDb
+      .prepare(`SELECT ${EXHIBITS_SQL} AS exhibits FROM cards c` + whereSql(full.where))
+      .bind(...full.binds)
+      .first<{ exhibits: number }>(),
+    activeDb
+      .prepare(
+        'SELECT ca.actor AS actor, SUM(c.message_count) AS n FROM cards c JOIN card_actors ca ON ca.card_id = c.id' +
+          whereSql(noActor.where) +
+          ' GROUP BY ca.actor'
+      )
+      .bind(...noActor.binds)
+      .all<{ actor: string; n: number }>(),
+    activeDb
+      .prepare(
+        'SELECT COALESCE(SUM(c.message_count), 0) AS n FROM cards c' + whereSql(noActor.where)
+      )
+      .bind(...noActor.binds)
+      .first<{ n: number }>(),
+  ]);
+
   if (meta) {
-    response.totalRecords = meta.totalRecords;
     response.yearDensity = meta.yearDensity;
     response.totalMonthDensity = meta.totalMonthDensity;
-    response.trackMonthDensity = meta.trackMonthDensity;
-    response.actorProfiles = meta.actorProfiles;
-    response.actorsList = meta.actorsList;
   }
 
-  const nonDate = buildFilters(params, false);
-  if (nonDate.where.length === 0 && meta) {
-    response.monthDensity = meta.totalMonthDensity;
-    return response;
-  }
-
-  const densitySql =
-    'SELECT substr(c.start_time_utc, 1, 7) AS ym, SUM(c.message_count) AS n FROM cards c' +
-    (nonDate.where.length ? ` WHERE ${nonDate.where.join(' AND ')}` : '') +
-    ' GROUP BY ym';
-  const { results: densityRows } = await activeDb
-    .prepare(densitySql)
-    .bind(...binds.slice(0, 0), ...nonDate.binds)
-    .all<{ ym: string; n: number }>();
-
-  const monthDensity: Record<string, number> = {};
-  for (const r of densityRows) {
-    if (/^\d{4}-\d{2}$/.test(r.ym)) monthDensity[r.ym] = Number(r.n);
+  const { monthDensity, trackMonthDensity } = emptyMonthMaps();
+  for (const r of monthRows.results) {
+    if (!/^\d{4}-\d{2}$/.test(r.ym) || monthDensity[r.ym] === undefined) continue;
+    const n = Number(r.n);
+    monthDensity[r.ym] += n;
+    if (trackMonthDensity[r.ym][r.track] !== undefined) trackMonthDensity[r.ym][r.track] += n;
   }
   response.monthDensity = monthDensity;
+  response.trackMonthDensity = trackMonthDensity;
+
+  const trackTotals: Record<string, CountSummary> = {};
+  for (const t of TRACKS) trackTotals[t] = { records: 0, cards: 0, exhibits: 0 };
+  const totals: CountSummary = { records: 0, cards: 0, exhibits: Number(totalRow?.exhibits ?? 0) };
+  for (const r of trackRows.results) {
+    trackTotals[r.track] = { records: Number(r.records), cards: Number(r.cards), exhibits: Number(r.exhibits) };
+    totals.records += Number(r.records);
+    totals.cards += Number(r.cards);
+  }
+  response.totals = totals;
+  response.trackTotals = trackTotals;
+  response.totalRecords = totals.records;
+  response.actorScopeRecords = Number(scopeRow?.n ?? 0);
+
+  const actorCounts = new Map(actorRows.results.map((r) => [r.actor, Number(r.n)]));
+  const selected = new Set(selectedActorKeys(params));
+  const actorProfiles = (meta?.actorProfiles ?? [])
+    .map((p) => ({ ...p, totalCount: actorCounts.get(cleanActorName(p.name).toLowerCase()) ?? 0 }))
+    .filter((p) => p.totalCount > 0 || selected.has(cleanActorName(p.name).toLowerCase()))
+    .sort((a, b) => b.totalCount - a.totalCount || a.name.localeCompare(b.name));
+  response.actorProfiles = actorProfiles;
+  response.actorsList = actorProfiles.map((p) => p.name);
+
   return response;
 }

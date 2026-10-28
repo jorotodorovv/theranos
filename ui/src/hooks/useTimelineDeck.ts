@@ -1,5 +1,5 @@
 import { useMemo, useCallback } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
 import type {
   RawEvidenceItem,
   TimelineCard,
@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { groupTimelineEvents } from '../utils/timelineQueryEngine';
 import type { TimelineApiResponse } from '../utils/timelineApi';
+import { EMPTY_COUNTS, type CountSummary } from '../utils/counts';
 
 export { groupTimelineEvents };
 
@@ -22,8 +23,10 @@ export interface TimelineDeckResult {
   trackMonthDensity: Record<string, Record<string, number>>;
   actorsList: string[];
   actorProfiles: ActorAccountSummary[];
+  totals: CountSummary;
+  trackTotals: Record<string, CountSummary> | null;
   totalRecords: number;
-  visibleCards: number;
+  actorScopeRecords: number;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => Promise<any>;
@@ -33,18 +36,22 @@ export interface TimelineDeckResult {
 }
 
 const DEFAULT_YEAR_DENSITY: Record<number, number> = {
-  2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
+  2006: 0, 2007: 0, 2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
 };
 
 const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
   const counts: Record<string, number> = {};
-  for (let yr = 2008; yr <= 2016; yr++) {
+  for (let yr = 2006; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       counts[`${yr}-${String(m).padStart(2, '0')}`] = 0;
     }
   }
   return counts;
 })();
+
+const EMPTY_TRACK_MONTH_DENSITY: Record<string, Record<string, number>> = {};
+const EMPTY_ACTOR_PROFILES: ActorAccountSummary[] = [];
+const EMPTY_ACTORS_LIST: string[] = [];
 
 async function fetchTimelinePage(
   options: DeckFilterOptions,
@@ -70,6 +77,9 @@ async function fetchTimelinePage(
   }
   if (options.selectedTag) {
     params.set('tag', options.selectedTag);
+  }
+  for (const t of options.selectedExhibitTypes ?? []) {
+    params.append('type', t);
   }
 
   const actors =
@@ -109,6 +119,7 @@ export function useTimelineDeck(
     selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
+    selectedExhibitTypes = [],
     pageSize = 30,
   } = options;
 
@@ -121,6 +132,8 @@ export function useTimelineDeck(
         : [];
     return [...list].sort();
   }, [selectedActors, selectedActor]);
+
+  const normalizedTypes = useMemo(() => [...selectedExhibitTypes].sort(), [selectedExhibitTypes]);
 
   const queryKey = useMemo(
     () =>
@@ -135,6 +148,7 @@ export function useTimelineDeck(
           actors: normalizedActors,
           selectedTrack: selectedTrack || 'all',
           selectedTag: selectedTag || null,
+          exhibitTypes: normalizedTypes,
           pageSize,
         },
       ] as const,
@@ -145,6 +159,7 @@ export function useTimelineDeck(
       normalizedActors,
       selectedTrack,
       selectedTag,
+      normalizedTypes,
       pageSize,
     ]
   );
@@ -156,6 +171,7 @@ export function useTimelineDeck(
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
     staleTime: 1000 * 60 * 5, // 5 minutes cache
     gcTime: 1000 * 60 * 30, // 30 minutes garbage collection
+    placeholderData: keepPreviousData,
   });
 
   const cards = useMemo(() => {
@@ -164,14 +180,20 @@ export function useTimelineDeck(
   }, [query.data?.pages]);
 
   const firstPage = query.data?.pages?.[0];
-  const yearDensity = firstPage?.yearDensity || DEFAULT_YEAR_DENSITY;
-  const monthDensity = firstPage?.monthDensity || DEFAULT_MONTH_DENSITY;
-  const totalMonthDensity = firstPage?.totalMonthDensity || DEFAULT_MONTH_DENSITY;
-  const trackMonthDensity = firstPage?.trackMonthDensity || {};
-  const actorProfiles = firstPage?.actorProfiles || [];
-  const actorsList = firstPage?.actorsList || [];
-  const totalRecords = firstPage?.totalRecords ?? cards.length;
-  
+
+  // `keepPreviousData` keeps the previous response on screen while a new filter set loads, so every
+  // count below is always the server's live answer for the filters that are active.
+  const yearDensity = firstPage?.yearDensity ?? DEFAULT_YEAR_DENSITY;
+  const monthDensity = firstPage?.monthDensity ?? DEFAULT_MONTH_DENSITY;
+  const totalMonthDensity = firstPage?.totalMonthDensity ?? DEFAULT_MONTH_DENSITY;
+  const trackMonthDensity = firstPage?.trackMonthDensity ?? EMPTY_TRACK_MONTH_DENSITY;
+  const totals = firstPage?.totals ?? EMPTY_COUNTS;
+  const trackTotals = firstPage?.trackTotals ?? null;
+  const actorProfiles = firstPage?.actorProfiles ?? EMPTY_ACTOR_PROFILES;
+  const actorsList = firstPage?.actorsList ?? EMPTY_ACTORS_LIST;
+  const totalRecords = firstPage?.totalRecords ?? 0;
+  const actorScopeRecords = firstPage?.actorScopeRecords ?? totalRecords;
+
   const prefetchNextPage = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) {
       query.fetchNextPage();
@@ -181,7 +203,7 @@ export function useTimelineDeck(
   return {
     rawItems: [],
     cards,
-    loading: query.isLoading,
+    loading: query.isLoading && cards.length === 0,
     error: query.error ? (query.error as Error).message : null,
     yearDensity,
     monthDensity,
@@ -189,8 +211,10 @@ export function useTimelineDeck(
     trackMonthDensity,
     actorsList,
     actorProfiles,
+    totals,
+    trackTotals,
     totalRecords,
-    visibleCards: cards.length,
+    actorScopeRecords,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,

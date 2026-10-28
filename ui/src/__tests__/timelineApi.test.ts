@@ -198,6 +198,18 @@ describe('timeline D1 edge API', () => {
     for (const c of tagged) expect(c.tags).toContain(tag);
   });
 
+  it('filters by multi-select exhibit type', async () => {
+    const { cardMatchesExhibitType } = await import('../utils/exhibitTypes');
+    const all = await drain({ limit: 100 });
+    const types = ['email', 'message', 'photo', 'audio', 'spreadsheet', 'document', 'news'] as const;
+    for (const t of types) {
+      const got = await drain({ selectedExhibitTypes: [t], limit: 100 });
+      expect(got.map((c) => c.id)).toEqual(all.filter((c) => cardMatchesExhibitType(c, t)).map((c) => c.id));
+    }
+    const multi = await drain({ selectedExhibitTypes: ['email', 'message'], limit: 100 });
+    expect(multi.length).toBe(all.filter((c) => c.channel === 'email' || c.channel === 'imessage').length);
+  });
+
   it('full-text searches with prefix and multi-token matching', async () => {
     const hit = await drain({ searchQuery: 'siemens', limit: 100 });
     expect(hit.length).toBeGreaterThan(0);
@@ -224,7 +236,7 @@ describe('timeline D1 edge API', () => {
     expect(all.yearDensity![2014]).toBeGreaterThan(0);
     expect(all.actorProfiles!.length).toBeGreaterThan(0);
     expect(all.actorsList!.length).toBe(all.actorProfiles!.length);
-    expect(Object.keys(all.monthDensity!).length).toBe(9 * 12);
+    expect(Object.keys(all.monthDensity!).length).toBe(11 * 12);
 
     const reg = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory' });
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -233,6 +245,97 @@ describe('timeline D1 edge API', () => {
     // Date filter must not narrow the density (the scrubber needs the full range)
     const yr = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory', selectedYear: 2014 });
     expect(yr.monthDensity).toEqual(reg.monthDensity);
+  });
+
+  it('computes totals, track counts and per-actor counts live from cards under every filter', async () => {
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    const all = await queryTimelineDb(db, { limit: 1 });
+    expect(all.totalRecords).toBe(rawItems.length);
+    expect(sum(all.monthDensity!)).toBe(rawItems.length);
+    // Unit consistency: the three column badges (records per track) always add up to the navbar total
+    expect(sum(Object.fromEntries(Object.entries(all.trackTotals!).map(([k, v]) => [k, v.records])))).toBe(
+      all.totalRecords
+    );
+    expect(all.totals!.records).toBe(all.totalRecords);
+    expect(all.totals!.cards).toBe(rows.length);
+    expect(all.totals!.exhibits).toBe(new Set(rows.map((r) => r.exhibit)).size);
+    expect(all.actorScopeRecords).toBe(rawItems.length);
+
+    // Date range narrows total, actors and track counts; the density graph keeps the full range
+    const y2015 = await queryTimelineDb(db, { limit: 1, selectedDateRange: ['2015-01', '2015-12'] });
+    const in2015 = rawItems.filter((i) => i.timestamp_utc.startsWith('2015')).length;
+    expect(y2015.totalRecords).toBe(in2015);
+    expect(y2015.actorScopeRecords).toBe(in2015);
+    expect(sum(y2015.monthDensity!)).toBe(rawItems.length);
+    for (const p of y2015.actorProfiles!) expect(p.totalCount).toBeLessThanOrEqual(in2015);
+
+    // Exhibit type narrows everything, including the scrubber and the actor list
+    const none = await queryTimelineDb(db, { limit: 1, selectedExhibitTypes: ['audio'] });
+    expect(none.totalRecords).toBe(0);
+    expect(sum(none.monthDensity!)).toBe(0);
+    expect(none.actorProfiles).toEqual([]);
+    const emails = await queryTimelineDb(db, { limit: 1, selectedExhibitTypes: ['email'] });
+    expect(emails.totalRecords).toBe(rawItems.length);
+
+    // Per-track stacking sums to the monthly total
+    for (const [month, n] of Object.entries(all.monthDensity!)) {
+      expect(sum(all.trackMonthDensity![month])).toBe(n);
+    }
+
+    // Actors are ordered by record count (descending) and the actor selection does not shrink the list
+    const counts = all.actorProfiles!.map((p) => p.totalCount);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    const one = await queryTimelineDb(db, { limit: 1, selectedActors: [all.actorProfiles![0].name] });
+    expect(one.actorProfiles!.length).toBe(all.actorProfiles!.length);
+    expect(one.actorScopeRecords).toBe(all.totalRecords);
+  });
+
+  it('counts chat sessions as many records but one card, and an exhibit once however many cards it has', async () => {
+    const mk = (i: number, exhibit: string, channel: 'imessage' | 'email'): RawEvidenceItem => ({
+      // same day, minutes apart: chat messages inside the 4h inactivity window collapse into one session
+      timestamp_utc: `2013-05-01T10:0${i}:00Z`,
+      display_time: `2013-05-01 • 10:0${i} AM`,
+      channel,
+      track: 'private_reality',
+      actors: { from: 'Sunny Balwani', to: ['Elizabeth Holmes'] },
+      title: `Item ${i}`,
+      quote: `unique multi-card exhibit body ${i}`,
+      provenance: { exhibit, page: i },
+      tags: [],
+    });
+    const sqliteB = new Database(':memory:');
+    sqliteB.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+    // 3 chat messages minutes apart -> 1 session card with 3 records; 2 emails from one exhibit -> 2 cards
+    syncItemsToCards(wrapSqlite(sqliteB), [
+      mk(1, 'Trial Exh. 9000', 'imessage'),
+      mk(2, 'Trial Exh. 9000', 'imessage'),
+      mk(3, 'Trial Exh. 9000', 'imessage'),
+      mk(4, 'Trial Exh. 9100', 'email'),
+      mk(5, 'Trial Exh. 9100', 'email'),
+    ]);
+    const res = await queryTimelineDb(asD1(sqliteB), { limit: 10 });
+    expect(res.totals).toEqual({ records: 5, cards: 3, exhibits: 2 });
+    expect(res.trackTotals!.private_reality).toEqual({ records: 5, cards: 3, exhibits: 2 });
+    expect(res.trackTotals!.regulatory).toEqual({ records: 0, cards: 0, exhibits: 0 });
+  });
+
+  it('does not depend on a stale precomputed meta snapshot', async () => {
+    const staleMeta = JSON.stringify({
+      totalRecords: 1,
+      yearDensity: {},
+      totalMonthDensity: {},
+      trackMonthDensity: {},
+      actorProfiles: (await queryTimelineDb(db, { limit: 1 })).actorProfiles,
+      actorsList: [],
+    });
+    const original = (sqlite.query("SELECT value FROM meta WHERE key = 'static'").get() as { value: string }).value;
+    sqlite.run("UPDATE meta SET value = ? WHERE key = 'static'", [staleMeta]);
+    try {
+      const res = await queryTimelineDb(db, { limit: 1 });
+      expect(res.totalRecords).toBe(rawItems.length);
+    } finally {
+      sqlite.run("UPDATE meta SET value = ? WHERE key = 'static'", [original]);
+    }
   });
 
   it('re-sync writes only changed cards', () => {
@@ -271,6 +374,7 @@ describe('request parsing and Pages Function', () => {
     expect(p.selectedYear).toBe(2015);
     expect(p.selectedTrack).toBe('regulatory');
     expect(p.selectedTag).toBe('clia');
+    expect(parseTimelineQueryParams(new URLSearchParams('type=email&types=photo,bogus')).selectedExhibitTypes).toEqual(['email', 'photo']);
     expect(p.searchQuery).toBe('inspection');
     expect(p.selectedActors).toEqual(['Sunny Balwani']);
     expect(p.includeMetadata).toBe(false);
