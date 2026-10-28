@@ -197,9 +197,9 @@ function TimelineApp() {
   return (
     <div className="relative min-h-screen text-slate-900 bg-[#f8fafc]">
       {/* Ambient Cleanroom Glass Glow Orbs */}
-      <div className="ambient-orb w-[650px] h-[650px] bg-teal-200/40 -top-32 -left-32"></div>
-      <div className="ambient-orb w-[550px] h-[550px] bg-amber-100/45 top-1/3 -right-24"></div>
-      <div className="ambient-orb w-[750px] h-[750px] bg-rose-100/35 -bottom-48 left-1/4"></div>
+      <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 -top-32 -left-32"></div>
+      <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 top-1/3 -right-24"></div>
+      <div className="ambient-orb w-[360px] h-[360px] sm:w-[750px] sm:h-[750px] bg-rose-100/35 -bottom-48 left-1/4"></div>
 
       {/* Navigation Bar */}
       <Navbar
@@ -224,16 +224,16 @@ function TimelineApp() {
         actorScopeRecords={actorScopeRecords}
       />
 
-      <main className="max-w-[1700px] mx-auto px-6 lg:px-10 pb-20">
+      <main className="max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-10 pb-20">
         {loading && cards.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-32 space-y-3">
+          <div className="flex flex-col items-center justify-center py-20 sm:py-32 space-y-3 text-center px-4">
             <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
             <span className="text-xs mono text-slate-500">
               Loading trial exhibits into client memory...
             </span>
           </div>
         ) : error ? (
-          <div className="glass-card rounded-2xl p-8 max-w-md mx-auto text-center border-rose-300">
+          <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center border-rose-300 break-words">
             <h3 className="font-semibold text-rose-700 text-sm mb-1">
               Failed to load exhibits
             </h3>

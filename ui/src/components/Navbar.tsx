@@ -1,5 +1,5 @@
-import React from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
@@ -44,14 +44,50 @@ export const Navbar: React.FC<NavbarProps> = ({
   actorScopeRecords,
 }) => {
   const formattedTotal = totals.records.toLocaleString();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Below lg the filters live in a panel under the bar; close it on outside tap or Escape
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setFiltersOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFiltersOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [filtersOpen]);
+
+  const activeFilterCount =
+    selectedActors.length + selectedExhibitTypes.length + (selectedTrack !== 'all' ? 1 : 0);
+
+  const statsPill = (
+    <div
+      className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
+      title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span className="font-semibold text-slate-900">{formattedTotal}</span>
+      <span className="text-slate-500">{pluralize(totals.records, 'record')}</span>
+    </div>
+  );
 
   return (
-    <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
-      <div className="max-w-[1700px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 glass-panel border-b border-white/70 px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
+    >
+      <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
         {/* Brand & Identity */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <div
-            className="flex items-center gap-2 font-medium tracking-tight text-xl text-slate-900 cursor-pointer"
+            className="flex items-center gap-2 font-medium tracking-tight text-lg lg:text-xl text-slate-900 cursor-pointer"
             onClick={() => {
               setSearchQuery('');
               onClearActors();
@@ -61,69 +97,91 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
-            <span className="font-semibold">theranos</span>
+            <span className="font-semibold max-[380px]:hidden">theranos</span>
           </div>
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 mono font-medium border border-white/80">
+          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 mono font-medium border border-white/80">
             TRIAL REPOSITORY
           </span>
         </div>
 
         {/* Search & Account Switcher Bar */}
-        <div className="flex items-center gap-3 flex-1 max-w-4xl w-full">
-          <div className="relative flex-1">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 xl:max-w-4xl">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search records, quotes, actors, transcripts, Bates..."
-              className="w-full pl-10 pr-9 py-2 text-xs md:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm"
+              className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
             />
             {searchQuery && (
               <button
+                type="button"
+                aria-label="Clear search"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-2 lg:p-1.5 rounded-full cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Timeline Path (Public, Regulatory, Private) Dropdown Filter */}
-          <TimelinePathFilter
-            selectedTrack={selectedTrack}
-            onSelectTrack={(track) => setSelectedTrack?.(track)}
-            trackTotals={trackTotals}
-            totalRecords={totals.records}
-          />
+          {/* Filters toggle (below lg only) */}
+          <button
+            type="button"
+            aria-label="Filters"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            className={`xl:hidden relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center border shadow-sm cursor-pointer transition-colors ${
+              filtersOpen || activeFilterCount > 0
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'glass-card text-slate-700 border-white/90'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] mono font-bold flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
 
-          {/* Clean Modern Account Switcher Pill */}
-          <ActorAccountSwitcherTrigger
-            actors={actorProfiles}
-            selectedActors={selectedActors}
-            onToggleActor={onToggleActor}
-            onClearActors={onClearActors}
-            totalRecords={actorScopeRecords}
-          />
+          {/* Filters: a drop-down panel below lg, inline in the bar at lg+ */}
+          <div
+            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:absolute max-xl:left-0 max-xl:right-0 max-xl:top-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:px-3 sm:max-xl:px-6 max-xl:py-3 max-xl:bg-white/95 max-xl:border-b max-xl:border-slate-200 max-xl:shadow-lg`}
+          >
+            {/* Timeline Path (Public, Regulatory, Private) Dropdown Filter */}
+            <TimelinePathFilter
+              selectedTrack={selectedTrack}
+              onSelectTrack={(track) => setSelectedTrack?.(track)}
+              trackTotals={trackTotals}
+              totalRecords={totals.records}
+            />
 
-          <ExhibitTypeFilter
-            selectedTypes={selectedExhibitTypes}
-            onToggleType={onToggleExhibitType}
-            onClearTypes={onClearExhibitTypes}
-          />
+            {/* Clean Modern Account Switcher Pill */}
+            <ActorAccountSwitcherTrigger
+              actors={actorProfiles}
+              selectedActors={selectedActors}
+              onToggleActor={onToggleActor}
+              onClearActors={onClearActors}
+              totalRecords={actorScopeRecords}
+            />
+
+            <ExhibitTypeFilter
+              selectedTypes={selectedExhibitTypes}
+              onToggleType={onToggleExhibitType}
+              onClearTypes={onClearExhibitTypes}
+            />
+
+            <div className="xl:hidden ml-auto">{statsPill}</div>
+          </div>
         </div>
 
         {/* Repository Stats */}
-        <div className="flex items-center gap-3">
-          <div
-            className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
-            title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span className="font-semibold text-slate-900">{formattedTotal}</span>
-            <span className="text-slate-500">{pluralize(totals.records, 'record')}</span>
-          </div>
-        </div>
+        <div className="hidden xl:flex items-center gap-3">{statsPill}</div>
       </div>
     </header>
   );

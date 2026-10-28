@@ -35,7 +35,7 @@ export const BackToTop: React.FC = () => {
       onClick={() => scrollToTop()}
       aria-label="Back to top"
       title="Back to top of timeline"
-      className={`fixed bottom-7 right-7 z-40 group flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white border border-slate-200/90 shadow-lg hover:shadow-xl hover:border-slate-300 text-slate-700 hover:text-slate-900 backdrop-blur-xl transition-all duration-300 cursor-pointer active:scale-95 ${
+      className={`fixed bottom-4 right-4 sm:bottom-7 sm:right-7 z-40 group flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white border border-slate-200/90 shadow-lg hover:shadow-xl hover:border-slate-300 text-slate-700 hover:text-slate-900 backdrop-blur-xl transition-all duration-300 cursor-pointer active:scale-95 ${
         isVisible
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-4 pointer-events-none'
