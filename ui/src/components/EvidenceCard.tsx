@@ -287,9 +287,9 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             );
           })}
 
-          {card.messages.length > 2 && (
+          {(card.message_count > 2 || card.messages.length > 2) && (
             <div className="text-center pt-1 text-[11px] font-medium text-blue-600 hover:text-blue-800">
-              + View all {card.messages.length} messages in conversation ↗
+              + View all {Math.max(card.message_count, card.messages.length)} messages in conversation ↗
             </div>
           )}
         </div>
