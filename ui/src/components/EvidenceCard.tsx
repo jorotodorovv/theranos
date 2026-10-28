@@ -358,7 +358,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                     e.stopPropagation();
                     if (onToggleActor) onToggleActor(person);
                   }}
-                  className="rounded-full transition-transform hover:scale-110 focus:outline-hidden"
+                  className="rounded-full transition-transform hover:scale-110 focus:outline-hidden shrink-0 inline-flex items-center justify-center w-6 h-6"
                   title={`Filter by ${person}`}
                 >
                   <ActorAvatar name={person} size="xs" active={isSelected} />
