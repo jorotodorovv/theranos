@@ -2,7 +2,7 @@
  * Smoothly scrolls the window/Lenis instance to the top (or target element/position).
  */
 export function scrollToTop(instant = false): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
 
   const lenis = (window as unknown as {
     __lenis?: { scrollTo: (target: number | string | HTMLElement, opts?: Record<string, unknown>) => void };
@@ -13,13 +13,13 @@ export function scrollToTop(instant = false): void {
   } else {
     window.scrollTo({
       top: 0,
-      behavior: instant ? 'auto' : 'smooth',
+      behavior: instant ? "auto" : "smooth",
     });
   }
 }
 
 export function scrollToElement(selector: string, offset = -140): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
 
   const target = document.querySelector(selector);
   if (!target) return;
@@ -35,7 +35,44 @@ export function scrollToElement(selector: string, offset = -140): void {
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     window.scrollTo({
       top: rect.top + scrollTop + offset,
-      behavior: 'smooth',
+      behavior: "smooth",
     });
   }
+}
+
+export function scrollDown(distance = 450): void {
+  if (typeof window === "undefined") return;
+
+  const lenis = (window as unknown as {
+    __lenis?: { scrollTo: (target: number | string | HTMLElement, opts?: Record<string, unknown>) => void; scroll?: number };
+  }).__lenis;
+
+  if (lenis && typeof lenis.scroll === "number") {
+    lenis.scrollTo(lenis.scroll + distance, { lerp: 0.075 });
+  } else {
+    window.scrollBy({
+      top: distance,
+      behavior: "smooth",
+    });
+  }
+}
+
+export function scrollToTimeline(offset = -120): void {
+  if (typeof window === "undefined") return;
+
+  const currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+  const target = document.querySelector("#timeline-start");
+
+  if (target) {
+    const rect = target.getBoundingClientRect();
+    const targetScroll = rect.top + currentScroll + offset;
+    if (currentScroll >= targetScroll - 40) {
+      scrollDown(450);
+      return;
+    }
+    scrollToElement("#timeline-start", offset);
+    return;
+  }
+
+  scrollDown(450);
 }
