@@ -77,13 +77,13 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     : isPublic
     ? 'hover:border-teal-500/60'
     : isRegulatory
-    ? 'hover:border-amber-500/60'
+    ? 'hover:border-violet-500/60'
     : 'hover:border-rose-500/60';
 
   const badgeBgClass = isPublic
     ? 'bg-teal-50/80 border-teal-200/70 text-teal-700'
     : isRegulatory
-    ? 'bg-amber-50/80 border-amber-200/70 text-amber-700'
+    ? 'bg-violet-50/80 border-violet-200/70 text-violet-700'
     : 'bg-rose-50/80 border-rose-200/70 text-rose-700';
 
   const isSpreadsheet =

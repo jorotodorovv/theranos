@@ -500,8 +500,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
                         const count = monthDensity[monthKey] || 0;
                         const inSelection = isMonthSelected(monthKey);
-                        const heightPercent =
-                          count > 0 ? Math.max(22, Math.round((count / maxDensity) * 100)) : 10;
+                        const heightPercent = (count / maxDensity) * 100;
 
                         const segments = getSegments(monthKey);
                         const dimmed = Boolean(activeRange) && !inSelection;
@@ -509,7 +508,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         return (
                           <div
                             key={`mini-bar-${monthKey}`}
-                            style={{ height: `${heightPercent}%` }}
+                            style={{ height: `${heightPercent}%`, minHeight: '2px' }}
                             className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
                               count > 0 ? '' : dimmed ? 'bg-slate-200/30' : 'bg-slate-300/60'
                             } ${dimmed ? 'opacity-30' : ''}`}
@@ -651,13 +650,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                           const inSelection = isMonthSelected(monthKey);
                           const isAnySelected = !!activeRange;
 
-                          let heightPercent = 9;
-                          if (count > 0) {
-                            heightPercent = Math.max(
-                              24,
-                              Math.round((count / maxDensity) * 100)
-                            );
-                          }
+                          // Strictly proportional to the tallest month in the current view
+                          const heightPercent = (count / maxDensity) * 100;
 
                           const segments = getSegments(monthKey);
                           const dimmed = isAnySelected && !inSelection;
@@ -669,7 +663,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                               className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
                             >
                               <div
-                                style={{ height: `${heightPercent}%` }}
+                                style={{ height: `${heightPercent}%`, minHeight: '2px' }}
                                 className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
                                   count > 0
                                     ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${

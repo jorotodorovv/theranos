@@ -240,7 +240,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
     const trackColorClasses = {
       public_representation: 'via-teal-400/50',
-      regulatory: 'via-amber-400/50',
+      regulatory: 'via-violet-400/50',
       private_reality: 'via-rose-400/50',
     }[track];
 
@@ -310,13 +310,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         </div>
 
         {/* Track 2: Regulatory & Audits */}
-        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-amber-300/70 hover:shadow-md">
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500 via-amber-400 to-transparent" />
+        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-violet-300/70 hover:shadow-md">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-violet-400 to-transparent" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-30"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-30"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.7)]"></span>
               </span>
               <div className="min-w-0">
                 <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase mono truncate">
@@ -325,7 +325,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs">
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs">
               {trackTotal('regulatory', regulatoryCards.length)} {(trackCounts?.regulatory ?? regulatoryCards.length) === 1 ? 'exhibit' : 'exhibits'}
             </span>
           </div>
@@ -529,13 +529,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   >
                     <div
                       style={{ left: '-27px' }}
-                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-amber-400 group-hover/lineage:ring-4 group-hover/lineage:ring-amber-100/70 group-hover/lineage:scale-110"
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-violet-400 group-hover/lineage:ring-4 group-hover/lineage:ring-violet-100/70 group-hover/lineage:scale-110"
                     >
-                      <div className="w-1.5 h-1.5 rounded-full bg-amber-500 transition-all duration-200 group-hover/lineage:bg-amber-600 group-hover/lineage:shadow-[0_0_6px_rgba(245,158,11,0.8)]" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-violet-500 transition-all duration-200 group-hover/lineage:bg-violet-600 group-hover/lineage:shadow-[0_0_6px_rgba(139,92,246,0.8)]" />
                     </div>
                     <div
                       style={{ left: '-13px', width: '14px' }}
-                      className="absolute h-[1.5px] bg-gradient-to-r from-amber-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-amber-500 group-hover/lineage:to-amber-300"
+                      className="absolute h-[1.5px] bg-gradient-to-r from-violet-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-violet-500 group-hover/lineage:to-violet-300"
                     />
                   </div>
 
@@ -692,7 +692,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                           isPublic
                             ? 'bg-teal-500 shadow-[0_0_4px_rgba(20,184,166,0.6)]'
                             : isRegulatory
-                            ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.6)]'
+                            ? 'bg-violet-500 shadow-[0_0_4px_rgba(139,92,246,0.6)]'
                             : 'bg-rose-500 shadow-[0_0_4px_rgba(244,63,94,0.6)]'
                         }`}
                       />
