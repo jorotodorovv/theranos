@@ -26,10 +26,12 @@ import hashlib
 import html
 import json
 import os
+import shutil
 import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -125,6 +127,16 @@ def normalize_exhibit_name(raw_name: str) -> str:
     cleaned = re.sub(r"^Trial\s+Exh([0-9])", r"Trial Exh. \1", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned
+
+
+def canonical_pdf_filename(exhibit_id: str, filename: str) -> str:
+    """Returns canonical R2 root key for an exhibit PDF ('<exhibit_id>.pdf' or '<exhibit_id> Attachment.pdf')."""
+    norm_exh = normalize_exhibit_name(exhibit_id)
+    lower = filename.lower()
+    is_combined_email = "email and " in lower or "email &" in lower or "email &amp;" in lower
+    if not is_combined_email and ("attachment" in lower or "part 2" in lower):
+        return f"{norm_exh} Attachment.pdf"
+    return f"{norm_exh}.pdf"
 
 
 def determine_blob_folder(filename: str | Path, explicit_folder: Optional[str] = None) -> str:
@@ -403,7 +415,7 @@ class R2BlobStorage:
             if fname in remote:
                 continue
             if fname.lower().endswith(".pdf"):
-                canonical = f"{exh_id} Attachment.pdf" if "attachment" in fname.lower() else f"{exh_id}.pdf"
+                canonical = canonical_pdf_filename(exh_id, fname)
                 if canonical in remote:
                     continue
             return False
@@ -550,31 +562,58 @@ class BatchDownloader:
                 downloaded = True
 
         if not downloaded:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            clean_url = url.replace("&amp;", "%26")
             temp_file = target_file.with_suffix(f"{target_file.suffix}.tmp")
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp, open(temp_file, "wb") as out:
-                    chunk_size = 64 * 1024
-                    while True:
-                        chunk = resp.read(chunk_size)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                temp_file.replace(target_file)
-            except Exception as e:
-                if temp_file.exists():
-                    temp_file.unlink()
-                raise RuntimeError(f"Failed to download {url}: {e}") from e
+            used_fast_dl = False
+            if shutil.which("aria2c") and expected_size > 5 * 1024 * 1024:
+                try:
+                    # Clean up any leftover aria2 control file before starting
+                    ctrl_file = target_dir / f"{temp_file.name}.aria2"
+                    if ctrl_file.exists():
+                        ctrl_file.unlink()
+                    aria_cmd = [
+                        "aria2c",
+                        "-s", "4",
+                        "-x", "4",
+                        "-k", "1M",
+                        "--connect-timeout=15",
+                        "--timeout=30",
+                        "--max-tries=3",
+                        "--header", f"User-Agent: {USER_AGENT}",
+                        "-d", str(target_dir),
+                        "-o", temp_file.name,
+                        "--allow-overwrite=true",
+                        "--auto-file-renaming=false",
+                        "--quiet=true",
+                        clean_url,
+                    ]
+                    res = subprocess.run(aria_cmd, timeout=max(self.timeout * 3, 180))
+                    if res.returncode == 0 and temp_file.exists() and temp_file.stat().st_size > 0:
+                        temp_file.replace(target_file)
+                        used_fast_dl = True
+                except Exception:
+                    used_fast_dl = False
+
+            if not used_fast_dl and not target_file.exists():
+                req = urllib.request.Request(clean_url, headers={"User-Agent": USER_AGENT})
+                try:
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp, open(temp_file, "wb") as out:
+                        chunk_size = 64 * 1024
+                        while True:
+                            chunk = resp.read(chunk_size)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                    temp_file.replace(target_file)
+                except Exception as e:
+                    if temp_file.exists():
+                        temp_file.unlink()
+                    raise RuntimeError(f"Failed to download {url}: {e}") from e
 
         if upload_to_blob and self.blob_storage and self.blob_storage.is_configured():
             try:
-                norm_exh = normalize_exhibit_name(exhibit_id)
                 if target_file.suffix.lower() == ".pdf" and not determine_blob_folder(target_file, folder):
-                    canonical_key = (
-                        f"{norm_exh} Attachment.pdf"
-                        if "attachment" in target_file.name.lower()
-                        else f"{norm_exh}.pdf"
-                    )
+                    canonical_key = canonical_pdf_filename(exhibit_id, target_file.name)
                     uploaded_key = self.blob_storage.upload_file(target_file, key=canonical_key)
                 else:
                     uploaded_key = self.blob_storage.upload_file(target_file, folder=folder)
@@ -886,11 +925,15 @@ class ExhibitIngestor:
 
     def extract_exhibit_items(self, exhibit_id: str, files: List[Path]) -> List[Dict[str, Any]]:
         extracted_items = []
+        norm_exh = normalize_exhibit_name(exhibit_id)
         for p in files:
             ext = p.suffix.lower()
             try:
                 if ext == ".pdf":
+                    canonical_fname = canonical_pdf_filename(exhibit_id, p.name)
                     items = self.pipeline.parse_pdf(p, fallback_exhibit=exhibit_id)
+                    for it in items:
+                        it.provenance.filename = canonical_fname
                     extracted_items.extend(items)
                 elif ext in [".xls", ".xlsx", ".xlsm"]:
                     items = self.pipeline.parse_spreadsheet(p, fallback_exhibit=exhibit_id)
@@ -1263,11 +1306,13 @@ def handle_ingest(args: argparse.Namespace) -> None:
         exhibits_filter=args.exhibits,
         search_query=getattr(args, "search", None),
         file_type=getattr(args, "type", None),
-        only_unuploaded=False,
+        only_unuploaded=args.only_unuploaded,
         blob_storage=blob,
     )
 
     staged_dir = Path(args.dest)
+    downloader = BatchDownloader(staged_dir=staged_dir, blob_storage=blob)
+    should_upload_blob = db_path is None and blob.is_configured()
     target_desc = str(db_path) if db_path else f"Cloudflare D1 ({d1.database_id})"
     print(f"Ingesting {len(batch)} exhibits into timeline cards ({target_desc})...")
     batch_records: List[Dict[str, Any]] = []
@@ -1277,13 +1322,21 @@ def handle_ingest(args: argparse.Namespace) -> None:
         ex_id = ex["exhibit_id"]
         files = [staged_dir / ex_id / f["filename"] for f in ex.get("files", [])]
         existing_files = [p for p in files if p.exists()]
+        if len(existing_files) < len(files) or (should_upload_blob and not blob.is_exhibit_uploaded(ex)):
+            print(f"[{idx}/{len(batch)}] Downloading & uploading {ex_id} ({len(ex.get('files', []))} files)...")
+            downloader.download_exhibit(
+                ex,
+                force=False,
+                upload_to_blob=should_upload_blob,
+            )
+            existing_files = [p for p in files if p.exists()]
         if not existing_files:
             print(f"[{idx}/{len(batch)}] {ex_id}: No staged files found. Run 'cand-sync download' first.")
             continue
 
         records = ingestor.extract_exhibit_items(ex_id, existing_files)
         active_model = ingestor.pipeline.extractor.get_usage_summary().get("active_slot", "ai")
-        print(f"[{idx}/{len(batch)}] {ex_id} ({active_model}): Extracted {len(records)} evidence records.")
+        print(f"[{idx}/{len(batch)}] {ex_id} ({active_model}): Extracted", flush=True); # {len(records)} evidence records.")
         if records:
             batch_records.extend(records)
             if getattr(args, "replace_existing", False):

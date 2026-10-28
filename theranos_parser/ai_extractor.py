@@ -215,6 +215,29 @@ class ModelQuotaState:
             self.cooldown_until = time.time() + cooldown_seconds
 
 
+def _sample_pdf_bytes_if_long(pdf_bytes: bytes, max_pages: int = 20) -> bytes:
+    """Limits large scanned PDFs (>20 pages) to first 16 and last 4 pages to prevent AI read timeouts."""
+    try:
+        import pypdfium2 as pdfium
+        import io
+        src = pdfium.PdfDocument(pdf_bytes)
+        total = len(src)
+        if total <= max_pages:
+            return pdf_bytes
+        dest = pdfium.PdfDocument.new()
+        head = min(16, total)
+        indices = list(range(head))
+        if total > head:
+            tail = min(4, total - head)
+            indices.extend(range(total - tail, total))
+        dest.import_pages(src, indices)
+        buf = io.BytesIO()
+        dest.save(buf)
+        return buf.getvalue()
+    except Exception:
+        return pdf_bytes
+
+
 class MultiProviderAIExtractor:
     """
     Coordinates PDF and document extraction across multiple AI models and platforms:
@@ -432,8 +455,9 @@ class MultiProviderAIExtractor:
         # Strategy 2: Direct Multimodal PDF Extraction via Gemini Model Rotation
         if raw_records is None and self.model_slots:
             try:
+                sampled_pdf_bytes = _sample_pdf_bytes_if_long(pdf_bytes, max_pages=20)
                 raw_records = self._extract_with_gemini_rotation(
-                    content_bytes=pdf_bytes,
+                    content_bytes=sampled_pdf_bytes,
                     mime_type="application/pdf",
                     exhibit_name=exhibit_name,
                     filename=pdf_path.name,
