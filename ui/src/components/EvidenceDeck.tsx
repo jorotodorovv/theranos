@@ -12,10 +12,13 @@ import {
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowDown } from 'lucide-react';
+import { scrollToTimeline } from '../utils/scroll';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface EvidenceDeckProps {
   cards: TimelineCard[];
@@ -131,7 +134,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     });
   }, []);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined' || !('ResizeObserver' in window)) return;
 
     const observer = new ResizeObserver((entries) => {
@@ -160,7 +163,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     };
   }, []);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     measureAllCards();
   }, [cards, measureAllCards]);
 
@@ -231,9 +234,30 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     const t = trackTotals?.[track];
     const records = t?.records ?? loaded.reduce((n, c) => n + c.message_count, 0);
     return {
+      records,
       label: `${records.toLocaleString()} ${pluralize(records, 'record')}`,
+      shortLabel: `${records.toLocaleString()} ${records === 1 ? 'rec' : 'recs'}`,
       title: t ? describeCounts(t) : undefined,
     };
+  };
+
+  // Determine if all matching records across the chronicle under active filters is 0
+  const isChronicleEmpty = useMemo(() => {
+    if (trackTotals) {
+      if (selectedTrack === 'all') {
+        return Object.values(trackTotals).reduce((sum, t) => sum + t.records, 0) === 0;
+      }
+      return (trackTotals[selectedTrack]?.records ?? 0) === 0;
+    }
+    return !hasNextPage && !isFetchingNextPage;
+  }, [trackTotals, selectedTrack, hasNextPage, isFetchingNextPage]);
+
+  // Determine if a track genuinely has 0 records across the entire chronicle under active filters
+  const isTrackEmpty = (track: TimelineCard['track'], loaded: TimelineCard[]) => {
+    if (trackTotals) {
+      return (trackTotals[track]?.records ?? 0) === 0;
+    }
+    return !hasNextPage && !isFetchingNextPage && loaded.length === 0;
   };
 
   // Helper to render segmented vertical timeline tracks for a column
@@ -296,7 +320,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   };
 
   return (
-    <div ref={deckContainerRef}>
+    <div ref={deckContainerRef} id="timeline-start">
       {/* 3-Column Track Headers (Always shown) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6 items-stretch lg:items-start mb-4 lg:mb-6">
         {/* Track 1: Public Representation */}
@@ -332,8 +356,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
-              {trackBadge('public_representation', publicCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+              <span className="hidden sm:inline">{trackBadge('public_representation', publicCards).label}</span>
+              <span className="sm:hidden">{trackBadge('public_representation', publicCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -371,8 +396,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
-              {trackBadge('regulatory', regulatoryCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+              <span className="hidden sm:inline">{trackBadge('regulatory', regulatoryCards).label}</span>
+              <span className="sm:hidden">{trackBadge('regulatory', regulatoryCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -410,8 +436,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
-              {trackBadge('private_reality', privateCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+              <span className="hidden sm:inline">{trackBadge('private_reality', privateCards).label}</span>
+              <span className="sm:hidden">{trackBadge('private_reality', privateCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -492,24 +519,39 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {/* Segmented Vertical Timeline Tracks */}
           {renderColumnLineSegments(publicCards, 'public_representation')}
 
-          {publicCards.length === 0 ? (
-            selectedTrack !== 'all' && selectedTrack !== 'public_representation' ? (
-              <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-                <div className="font-semibold text-slate-600 mb-1">Public path filtered</div>
-                <p className="text-[11px] text-slate-400 mb-3">Public representation records hidden</p>
-                <button
-                  type="button"
-                  onClick={() => onSelectTrack?.('public_representation')}
-                  className="px-3 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
-                >
-                  Switch to Public
-                </button>
+          {selectedTrack !== 'all' && selectedTrack !== 'public_representation' ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">Public path filtered</div>
+              <p className="text-[11px] text-slate-400 mb-3">Public representation records hidden</p>
+              <button
+                type="button"
+                onClick={() => onSelectTrack?.('public_representation')}
+                className="px-3 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                Switch to Public
+              </button>
+            </div>
+          ) : isTrackEmpty('public_representation', publicCards) ? (
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+              No public representation records in current view.
+            </div>
+          ) : publicCards.length === 0 ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">
+                {trackBadge('public_representation', publicCards).label} in chronicle
               </div>
-            ) : (
-              <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-                No public representation records in current view.
-              </div>
-            )
+              <p className="text-[11px] text-slate-400 mb-3">
+                Records appear further down the chronological timeline
+              </p>
+              <button
+                type="button"
+                onClick={() => scrollToTimeline()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                <span>Scroll down to explore</span>
+                <ArrowDown className="w-3 h-3 animate-bounce" />
+              </button>
+            </div>
           ) : (
             publicCards.map((card) => {
               const y = positions[card.id] ?? 0;
@@ -575,24 +617,39 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {/* Segmented Vertical Timeline Tracks */}
           {renderColumnLineSegments(regulatoryCards, 'regulatory')}
 
-          {regulatoryCards.length === 0 ? (
-            selectedTrack !== 'all' && selectedTrack !== 'regulatory' ? (
-              <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-                <div className="font-semibold text-slate-600 mb-1">Regulatory path filtered</div>
-                <p className="text-[11px] text-slate-400 mb-3">Regulatory inspection records hidden</p>
-                <button
-                  type="button"
-                  onClick={() => onSelectTrack?.('regulatory')}
-                  className="px-3 py-1 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
-                >
-                  Switch to Regulatory
-                </button>
+          {selectedTrack !== 'all' && selectedTrack !== 'regulatory' ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">Regulatory path filtered</div>
+              <p className="text-[11px] text-slate-400 mb-3">Regulatory inspection records hidden</p>
+              <button
+                type="button"
+                onClick={() => onSelectTrack?.('regulatory')}
+                className="px-3 py-1 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                Switch to Regulatory
+              </button>
+            </div>
+          ) : isTrackEmpty('regulatory', regulatoryCards) ? (
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+              No regulatory records in current view.
+            </div>
+          ) : regulatoryCards.length === 0 ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">
+                {trackBadge('regulatory', regulatoryCards).label} in chronicle
               </div>
-            ) : (
-              <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-                No regulatory records in current view.
-              </div>
-            )
+              <p className="text-[11px] text-slate-400 mb-3">
+                Records appear further down the chronological timeline
+              </p>
+              <button
+                type="button"
+                onClick={() => scrollToTimeline()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                <span>Scroll down to explore</span>
+                <ArrowDown className="w-3 h-3 animate-bounce" />
+              </button>
+            </div>
           ) : (
             regulatoryCards.map((card) => {
               const y = positions[card.id] ?? 0;
@@ -658,24 +715,39 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {/* Segmented Vertical Timeline Tracks */}
           {renderColumnLineSegments(privateCards, 'private_reality')}
 
-          {privateCards.length === 0 ? (
-            selectedTrack !== 'all' && selectedTrack !== 'private_reality' ? (
-              <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-                <div className="font-semibold text-slate-600 mb-1">Private path filtered</div>
-                <p className="text-[11px] text-slate-400 mb-3">Private reality internal comms hidden</p>
-                <button
-                  type="button"
-                  onClick={() => onSelectTrack?.('private_reality')}
-                  className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
-                >
-                  Switch to Private
-                </button>
+          {selectedTrack !== 'all' && selectedTrack !== 'private_reality' ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">Private path filtered</div>
+              <p className="text-[11px] text-slate-400 mb-3">Private reality internal comms hidden</p>
+              <button
+                type="button"
+                onClick={() => onSelectTrack?.('private_reality')}
+                className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                Switch to Private
+              </button>
+            </div>
+          ) : isTrackEmpty('private_reality', privateCards) ? (
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+              No private reality records in current view.
+            </div>
+          ) : privateCards.length === 0 ? (
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
+              <div className="font-semibold text-slate-600 mb-1">
+                {trackBadge('private_reality', privateCards).label} in chronicle
               </div>
-            ) : (
-              <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-                No private reality records in current view.
-              </div>
-            )
+              <p className="text-[11px] text-slate-400 mb-3">
+                Records appear further down the chronological timeline
+              </p>
+              <button
+                type="button"
+                onClick={() => scrollToTimeline()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
+              >
+                <span>Scroll down to explore</span>
+                <ArrowDown className="w-3 h-3 animate-bounce" />
+              </button>
+            </div>
           ) : (
             privateCards.map((card) => {
               const y = positions[card.id] ?? 0;
@@ -743,9 +815,16 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         />
 
         {sortedCards.length === 0 ? (
-          <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
-            No records match the current filter.
-          </div>
+          isChronicleEmpty ? (
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
+              No records match the current filter.
+            </div>
+          ) : (
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+              <span>Loading chronological records...</span>
+            </div>
+          )
         ) : (
           sortedCards.map((card, idx) => {
             const parsed = parsedById[card.id];

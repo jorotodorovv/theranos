@@ -1,0 +1,131 @@
+import { describe, it, expect } from "bun:test";
+import React from "react";
+import { renderToString } from "react-dom/server";
+import { EvidenceDeck } from "../components/EvidenceDeck";
+import type { CountSummary } from "../utils/counts";
+
+const mockTrackTotals: Record<string, CountSummary> = {
+  public_representation: { records: 420, cards: 150, exhibits: 45 },
+  regulatory: { records: 234, cards: 100, exhibits: 20 },
+  private_reality: { records: 822, cards: 380, exhibits: 80 },
+};
+
+describe("EvidenceDeck record counts and empty-state behavior", () => {
+  it("does not show false empty state when track has 234 records but none rendered yet", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    // Track badge reflects full 234 records from server trackTotals
+    expect(html).toContain("234 records");
+
+    // Must NOT claim that there are no regulatory records in current view
+    expect(html).not.toContain("No regulatory records in current view.");
+
+    // Instead shows chronicle continuation with scroll action
+    expect(html).toContain("in chronicle");
+    expect(html).toContain("Records appear further down the chronological timeline");
+    expect(html).toContain("Scroll down to explore");
+  });
+
+  it("shows empty state only when the track genuinely has 0 records", () => {
+    const zeroRegulatoryTotals: Record<string, CountSummary> = {
+      ...mockTrackTotals,
+      regulatory: { records: 0, cards: 0, exhibits: 0 },
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={zeroRegulatoryTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain("No regulatory records in current view.");
+    expect(html).not.toContain("234 records");
+  });
+
+  it("shows track filtered message when track is deliberately filtered out", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="public_representation"
+      />
+    );
+
+    expect(html).toContain("Regulatory path filtered");
+    expect(html).toContain("Switch to Regulatory");
+    expect(html).not.toContain("No regulatory records in current view.");
+  });
+
+  it("provides timeline-start anchor id for scroll targeting", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+      />
+    );
+
+    expect(html).toContain("id=\"timeline-start\"");
+  });
+});
+
+  it("renders both responsive mobile short label and desktop label for track badges", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    // Desktop view shows full pluralized record text
+    expect(html).toContain("234 records");
+    // Mobile view shows compact recs label
+    expect(html).toContain("234 recs");
+  });
+
+  it("shows loading indicator in mobile feed when chronicle has records not yet loaded", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain("Loading chronological records...");
+    expect(html).not.toContain("No records match the current filter.");
+  });
+
+  it("shows no-records message in mobile feed when chronicle is genuinely empty", () => {
+    const allZeroTotals: Record<string, CountSummary> = {
+      public_representation: { records: 0, cards: 0, exhibits: 0 },
+      regulatory: { records: 0, cards: 0, exhibits: 0 },
+      private_reality: { records: 0, cards: 0, exhibits: 0 },
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={allZeroTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain("No records match the current filter.");
+    expect(html).not.toContain("Loading chronological records...");
+  });

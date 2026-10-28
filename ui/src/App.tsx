@@ -11,6 +11,7 @@ import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import { BackToTop } from './components/BackToTop';
+import { ScrollDownIndicator } from './components/ScrollDownIndicator';
 import type { TimelineCard, SelectedInspectorData } from './types';
 import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
@@ -365,6 +366,9 @@ function TimelineApp() {
           </>
         )}
       </main>
+
+      {/* Scroll Down Indication for Vertical Timeline */}
+      <ScrollDownIndicator />
 
       {/* Floating Back-to-Top Button */}
       <BackToTop />
