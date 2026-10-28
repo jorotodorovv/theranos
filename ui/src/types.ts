@@ -113,7 +113,16 @@ export interface SelectedInspectorData {
 }
 
 export interface ActorAccountSummary {
+  actorKey?: string;
   name: string;
+  shortName?: string;
+  initials?: string;
+  role?: string;
+  organization?: string;
+  photo?: string;
+  gradient?: string;
+  ringColor?: string;
+  accentColor?: string;
   totalCount: number;
   sentCount: number;
   receivedCount: number;
@@ -124,6 +133,28 @@ export interface ActorAccountSummary {
     regulatory: number;
     private_reality: number;
   };
+}
+
+export interface TagCatalogItem {
+  tag: string;
+  label: string;
+  isHidden: boolean;
+  cardCount?: number;
+  recordCount?: number;
+}
+
+export interface TrackCatalogItem {
+  id: 'private_reality' | 'public_representation' | 'regulatory' | string;
+  label: string;
+  shortLabel: string;
+  badgeClass: string;
+  cardBadgeClass: string;
+  hoverBorderClass: string;
+  barColor: string;
+  sortOrder: number;
+  cardCount?: number;
+  recordCount?: number;
+  exhibitCount?: number;
 }
 
 export interface DeckFilterOptions {

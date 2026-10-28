@@ -8,6 +8,7 @@ export interface EraInfo {
   badgeBorder: string;
   badgeText: string;
   summary: string;
+  recordCount?: number;
 }
 
 export const ERA_MILESTONES: Record<number, string> = {
@@ -154,4 +155,16 @@ export function getEraForYear(year: number): EraInfo {
   }
   if (year < 2006) return ERA_DETAILS[2006];
   return ERA_DETAILS[2016];
+}
+
+export function hydrateErasFromDb(eras: EraInfo[] | undefined): void {
+  if (!eras || eras.length === 0) return;
+  for (const era of eras) {
+    if (typeof era.year === 'number') {
+      ERA_DETAILS[era.year] = era;
+      if (era.milestone) {
+        ERA_MILESTONES[era.year] = era.milestone;
+      }
+    }
+  }
 }

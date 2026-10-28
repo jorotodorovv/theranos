@@ -9,6 +9,10 @@ import type {
 import { groupTimelineEvents } from '../utils/timelineQueryEngine';
 import type { TimelineApiResponse } from '../utils/timelineApi';
 import { EMPTY_COUNTS, type CountSummary } from '../utils/counts';
+import { hydrateActorProfilesFromDb } from '../utils/actorProfiles';
+import { hydrateFormattersFromDb } from '../utils/formatters';
+import { hydrateErasFromDb } from '../utils/eras';
+import { hydrateExhibitTypesFromDb, hydrateTracksFromDb } from '../utils/exhibitTypes';
 
 export { groupTimelineEvents };
 
@@ -105,7 +109,23 @@ async function fetchTimelinePage(
     }
     throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
   }
-  return (await res.json()) as TimelineApiResponse;
+  const data = (await res.json()) as TimelineApiResponse;
+  if (data.actorAliases || data.tags) {
+    hydrateFormattersFromDb({ aliases: data.actorAliases, tags: data.tags });
+  }
+  if (data.actorCatalog || data.actorProfiles) {
+    hydrateActorProfilesFromDb(data.actorCatalog ?? data.actorProfiles);
+  }
+  if (data.eras) {
+    hydrateErasFromDb(data.eras);
+  }
+  if (data.tracks) {
+    hydrateTracksFromDb(data.tracks);
+  }
+  if (data.exhibitTypes) {
+    hydrateExhibitTypesFromDb(data.exhibitTypes);
+  }
+  return data;
 }
 
 export function useTimelineDeck(

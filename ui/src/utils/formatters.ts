@@ -1,10 +1,12 @@
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from "./blob";
+import type { TagCatalogItem } from "../types";
+
 export interface TranscriptTurn {
   speaker: string;
   paragraphs: string[];
 }
 
-const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
+export const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
   "donald tschirhart": "Dr. Donald Tschirhart",
   "kingshuk das": "Dr. Kingshuk Das",
   "adam rosendorff": "Dr. Adam Rosendorff",
@@ -18,12 +20,14 @@ const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
   "ran": "Ran Hu",
 };
 
+const runtimeActorOverrides: Record<string, string> = { ...ACTOR_DISPLAY_OVERRIDES };
+
 export function cleanActorName(rawName: string): string {
   if (!rawName) return "Unknown";
   const trimmed = rawName.trim();
   const lower = trimmed.toLowerCase();
-  if (lower in ACTOR_DISPLAY_OVERRIDES) {
-    return ACTOR_DISPLAY_OVERRIDES[lower];
+  if (lower in runtimeActorOverrides) {
+    return runtimeActorOverrides[lower];
   }
   if (/tschirhart/i.test(trimmed)) {
     return "Dr. Donald Tschirhart";
@@ -77,7 +81,7 @@ export function cleanEvidenceQuote(
   return q || null;
 }
 
-const HIDDEN_REDUNDANT_TAGS = new Set([
+export const HIDDEN_REDUNDANT_TAGS = new Set([
   "imessage",
   "email",
   "document",
@@ -87,7 +91,7 @@ const HIDDEN_REDUNDANT_TAGS = new Set([
   "trial_exhibit",
 ]);
 
-const TAG_LABELS: Record<string, string> = {
+export const TAG_LABELS: Record<string, string> = {
   "fda": "FDA",
   "cms": "CMS",
   "clia": "CLIA",
@@ -130,9 +134,38 @@ const TAG_LABELS: Record<string, string> = {
   "skype": "Skype Log",
 };
 
+const runtimeTagLabels: Record<string, string> = { ...TAG_LABELS };
+const runtimeHiddenTags = new Set<string>(HIDDEN_REDUNDANT_TAGS);
+
+export function hydrateFormattersFromDb(options: {
+  aliases?: Record<string, string>;
+  tags?: TagCatalogItem[];
+}): void {
+  if (options.aliases) {
+    for (const [aliasKey, canonicalName] of Object.entries(options.aliases)) {
+      if (aliasKey && canonicalName) {
+        runtimeActorOverrides[aliasKey.toLowerCase()] = canonicalName;
+      }
+    }
+  }
+  if (options.tags && options.tags.length > 0) {
+    for (const t of options.tags) {
+      const key = t.tag.toLowerCase();
+      if (t.label) {
+        runtimeTagLabels[key] = t.label;
+      }
+      if (t.isHidden) {
+        runtimeHiddenTags.add(key);
+      } else {
+        runtimeHiddenTags.delete(key);
+      }
+    }
+  }
+}
+
 export function formatTagLabel(tag: string): string {
   const lower = tag.toLowerCase();
-  if (lower in TAG_LABELS) return TAG_LABELS[lower];
+  if (lower in runtimeTagLabels) return runtimeTagLabels[lower];
   return tag
     .replace(/[_-]+/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -140,7 +173,7 @@ export function formatTagLabel(tag: string): string {
 
 export function filterDisplayTags(tags: string[] | undefined): string[] {
   if (!tags || tags.length === 0) return [];
-  return tags.filter((t) => !HIDDEN_REDUNDANT_TAGS.has(t.toLowerCase()));
+  return tags.filter((t) => !runtimeHiddenTags.has(t.toLowerCase()));
 }
 
 function unwrapTranscriptParagraphs(rawBlock: string): string[] {
