@@ -79,3 +79,53 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain("id=\"timeline-start\"");
   });
 });
+
+  it("renders both responsive mobile short label and desktop label for track badges", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    // Desktop view shows full pluralized record text
+    expect(html).toContain("234 records");
+    // Mobile view shows compact recs label
+    expect(html).toContain("234 recs");
+  });
+
+  it("shows loading indicator in mobile feed when chronicle has records not yet loaded", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain("Loading chronological records...");
+    expect(html).not.toContain("No records match the current filter.");
+  });
+
+  it("shows no-records message in mobile feed when chronicle is genuinely empty", () => {
+    const allZeroTotals: Record<string, CountSummary> = {
+      public_representation: { records: 0, cards: 0, exhibits: 0 },
+      regulatory: { records: 0, cards: 0, exhibits: 0 },
+      private_reality: { records: 0, cards: 0, exhibits: 0 },
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={allZeroTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain("No records match the current filter.");
+    expect(html).not.toContain("Loading chronological records...");
+  });

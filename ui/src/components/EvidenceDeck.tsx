@@ -234,10 +234,23 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     const t = trackTotals?.[track];
     const records = t?.records ?? loaded.reduce((n, c) => n + c.message_count, 0);
     return {
+      records,
       label: `${records.toLocaleString()} ${pluralize(records, 'record')}`,
+      shortLabel: `${records.toLocaleString()} ${records === 1 ? 'rec' : 'recs'}`,
       title: t ? describeCounts(t) : undefined,
     };
   };
+
+  // Determine if all matching records across the chronicle under active filters is 0
+  const isChronicleEmpty = useMemo(() => {
+    if (trackTotals) {
+      if (selectedTrack === 'all') {
+        return Object.values(trackTotals).reduce((sum, t) => sum + t.records, 0) === 0;
+      }
+      return (trackTotals[selectedTrack]?.records ?? 0) === 0;
+    }
+    return !hasNextPage && !isFetchingNextPage;
+  }, [trackTotals, selectedTrack, hasNextPage, isFetchingNextPage]);
 
   // Determine if a track genuinely has 0 records across the entire chronicle under active filters
   const isTrackEmpty = (track: TimelineCard['track'], loaded: TimelineCard[]) => {
@@ -343,8 +356,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
-              {trackBadge('public_representation', publicCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+              <span className="hidden sm:inline">{trackBadge('public_representation', publicCards).label}</span>
+              <span className="sm:hidden">{trackBadge('public_representation', publicCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -382,8 +396,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
-              {trackBadge('regulatory', regulatoryCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+              <span className="hidden sm:inline">{trackBadge('regulatory', regulatoryCards).label}</span>
+              <span className="sm:hidden">{trackBadge('regulatory', regulatoryCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -421,8 +436,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
-              {trackBadge('private_reality', privateCards).label}
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+              <span className="hidden sm:inline">{trackBadge('private_reality', privateCards).label}</span>
+              <span className="sm:hidden">{trackBadge('private_reality', privateCards).shortLabel}</span>
             </span>
           </div>
         </div>
@@ -799,7 +815,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         />
 
         {sortedCards.length === 0 ? (
-          (trackTotals ? Object.values(trackTotals).reduce((sum, t) => sum + t.records, 0) === 0 : (!hasNextPage && !isFetchingNextPage)) ? (
+          isChronicleEmpty ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
               No records match the current filter.
             </div>

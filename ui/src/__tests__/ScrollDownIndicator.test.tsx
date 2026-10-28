@@ -22,3 +22,11 @@ describe("ScrollDownIndicator", () => {
     expect(html).toContain("rounded-full");
   });
 });
+
+  it("includes mobile touch manipulation and responsive styling", () => {
+    const html = renderToString(<ScrollDownIndicator />);
+
+    expect(html).toContain("touch-manipulation");
+    expect(html).toContain("bottom-4");
+    expect(html).toContain("sm:bottom-7");
+  });

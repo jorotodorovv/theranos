@@ -57,20 +57,28 @@ export function scrollDown(distance = 450): void {
   }
 }
 
-export function scrollToTimeline(offset = -120): void {
+export function scrollToTimeline(offset?: number): void {
   if (typeof window === "undefined") return;
 
   const currentScroll = window.pageYOffset || document.documentElement.scrollTop;
   const target = document.querySelector("#timeline-start");
 
+  let effectiveOffset = offset;
+  if (effectiveOffset === undefined) {
+    const navEl = document.querySelector("header");
+    const navHeight = navEl ? navEl.offsetHeight : 60;
+    // Sticky scrubber capsule is navHeight + 8, and ~44-48px tall + 8px margin
+    effectiveOffset = -(navHeight + 8 + 48 + 8);
+  }
+
   if (target) {
     const rect = target.getBoundingClientRect();
-    const targetScroll = rect.top + currentScroll + offset;
+    const targetScroll = rect.top + currentScroll + effectiveOffset;
     if (currentScroll >= targetScroll - 40) {
       scrollDown(450);
       return;
     }
-    scrollToElement("#timeline-start", offset);
+    scrollToElement("#timeline-start", effectiveOffset);
     return;
   }
 
