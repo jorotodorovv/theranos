@@ -58,6 +58,7 @@ const target = flag('--local') ? '--local' : '--remote';
 const sqlitePathArg = opt('--sqlite', '');
 const d1Name = opt('--d1', opt('--db-name', 'theranos-timeline'));
 const schemaPath = path.join(root, 'db/schema.sql');
+const fromSqliteArg = opt('--from-sqlite', '');
 const importJsonArg = opt('--import-json', '');
 const exportJsonArg = opt('--export-json', '');
 const replaceExhibitsArg = opt('--replace-exhibits', '');
@@ -77,6 +78,20 @@ if (sqlitePathArg) {
       return { changes: res.changes };
     },
   };
+
+  if (exportJsonArg) {
+    const { loadStoredCards } = await import('./lib/ingest');
+    const storedCards = loadStoredCards(adapter);
+    const rawItems = cardsToRawItems(storedCards);
+    const outPath = path.resolve(process.cwd(), exportJsonArg);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, JSON.stringify(rawItems, null, 2));
+    console.log(
+      `sqlite (${resolvedSqlite}): exported ${rawItems.length} item(s) from ${storedCards.length} card(s) to ${outPath}`
+    );
+    sqlite.close();
+    process.exit(0);
+  }
 
   const existingCols = new Set(
     adapter.queryAll<{ name: string }>('PRAGMA table_info(cards)').map((c) => c.name)
@@ -215,6 +230,31 @@ if (
 execFile(schemaPath);
 
 let currentItems = cardsToRawItems(preMigrationCards);
+
+if (fromSqliteArg) {
+  const { Database } = await import('bun:sqlite');
+  const { loadStoredCards } = await import('./lib/ingest');
+  const srcPath = path.resolve(process.cwd(), fromSqliteArg);
+  if (!fs.existsSync(srcPath)) {
+    console.error(`Error: SQLite file not found: ${srcPath}`);
+    process.exit(1);
+  }
+  const srcSqlite = new Database(srcPath, { readonly: true });
+  const srcAdapter: SqliteAdapter = {
+    exec: (sql: string) => srcSqlite.exec(sql),
+    queryAll: <T>(sql: string, params: unknown[] = []) =>
+      srcSqlite.query(sql).all(...(params as any[])) as T[],
+    run: (sql: string, params: unknown[] = []) => {
+      const res = srcSqlite.query(sql).run(...(params as any[]));
+      return { changes: res.changes };
+    },
+  };
+  const srcCards = loadStoredCards(srcAdapter);
+  const srcItems = cardsToRawItems(srcCards);
+  currentItems = deduplicateRawItems([...currentItems, ...srcItems]);
+  srcSqlite.close();
+  console.log(`Loaded ${srcItems.length} items (${srcCards.length} cards) from SQLite source: ${srcPath}`);
+}
 
 if (exportJsonArg) {
   const outPath = path.resolve(process.cwd(), exportJsonArg);
