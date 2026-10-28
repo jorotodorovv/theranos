@@ -1,5 +1,20 @@
+const getEnvBlobBaseUrl = (): string | undefined => {
+  try {
+    if (typeof import.meta !== 'undefined' && (import.meta as any).env) {
+      return import.meta.env.VITE_BLOB_BASE_URL;
+    }
+  } catch {}
+  try {
+    const proc = typeof globalThis !== 'undefined' ? (globalThis as any).process : undefined;
+    if (proc?.env?.VITE_BLOB_BASE_URL) {
+      return proc.env.VITE_BLOB_BASE_URL;
+    }
+  } catch {}
+  return undefined;
+};
+
 export const DEFAULT_BLOB_BASE_URL =
-  (import.meta.env.VITE_BLOB_BASE_URL as string) || '/api/blob/';
+  getEnvBlobBaseUrl() || '/api/blob/';
 
 const LEGACY_ATTACHMENT_PATHS: Record<string, string> = {
   'attachments/trial_exh_0143_attachment.xls': 'attachments/Trial Exh. 0143 Attachment.xls',
