@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
+import { TimelinePathFilter, type TimelineTrack } from './TimelinePathFilter';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
@@ -15,8 +16,9 @@ interface NavbarProps {
   onToggleExhibitType: (type: string) => void;
   onClearExhibitTypes: () => void;
   onResetAll?: () => void;
-  selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
+  selectedTrack?: TimelineTrack;
+  setSelectedTrack?: (t: TimelineTrack) => void;
+  trackTotals?: Record<string, CountSummary> | null;
   actorProfiles: ActorAccountSummary[];
   /** Records / cards / exhibits matching every active filter. */
   totals: CountSummary;
@@ -34,7 +36,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleExhibitType,
   onClearExhibitTypes,
   onResetAll,
+  selectedTrack = 'all',
   setSelectedTrack,
+  trackTotals,
   actorProfiles,
   totals,
   actorScopeRecords,
@@ -65,7 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Search & Account Switcher Bar */}
-        <div className="flex items-center gap-3 flex-1 max-w-3xl w-full">
+        <div className="flex items-center gap-3 flex-1 max-w-4xl w-full">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -84,6 +88,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
           </div>
+
+          {/* Timeline Path (Public, Regulatory, Private) Dropdown Filter */}
+          <TimelinePathFilter
+            selectedTrack={selectedTrack}
+            onSelectTrack={(track) => setSelectedTrack?.(track)}
+            trackTotals={trackTotals}
+            totalRecords={totals.records}
+          />
 
           {/* Clean Modern Account Switcher Pill */}
           <ActorAccountSwitcherTrigger

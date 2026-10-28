@@ -12,6 +12,7 @@ import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import { BackToTop } from './components/BackToTop';
 import type { TimelineCard, SelectedInspectorData } from './types';
+import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop } from './utils/scroll';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
@@ -32,6 +33,7 @@ function TimelineApp() {
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
   const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
+  const [selectedTrack, setSelectedTrack] = useState<TimelineTrack>('all');
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -63,7 +65,7 @@ function TimelineApp() {
     selectedDateRange,
     selectedActors,
     selectedExhibitTypes,
-    selectedTrack: 'all',
+    selectedTrack,
   });
 
   // Keep smooth scroll boundaries updated when cards load or filter sets change
@@ -172,8 +174,12 @@ function TimelineApp() {
         selectedExhibitTypes={selectedExhibitTypes}
         onToggleExhibitType={handleToggleExhibitType}
         onClearExhibitTypes={handleClearExhibitTypes}
+        selectedTrack={selectedTrack}
+        setSelectedTrack={setSelectedTrack}
+        trackTotals={trackTotals}
         onResetAll={() => {
           setSelectedDateRange(null);
+          setSelectedTrack('all');
           scrollToTop();
         }}
         actorProfiles={actorProfiles}
@@ -198,12 +204,40 @@ function TimelineApp() {
           </div>
         ) : (
           <>
-            {/* Active People Filter Pills */}
-            {selectedActors.length > 0 && (
+            {/* Active Filter Pills (Actors & Timeline Track) */}
+            {(selectedActors.length > 0 || selectedTrack !== 'all') && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 font-semibold mr-1">
                   Filtering by:
                 </span>
+                {selectedTrack !== 'all' && (
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        selectedTrack === 'public_representation'
+                          ? 'bg-teal-400 shadow-[0_0_6px_rgba(20,184,166,0.8)]'
+                          : selectedTrack === 'regulatory'
+                          ? 'bg-violet-400 shadow-[0_0_6px_rgba(139,92,246,0.8)]'
+                          : 'bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.8)]'
+                      }`}
+                    />
+                    <span>
+                      {selectedTrack === 'public_representation'
+                        ? 'Public Representation'
+                        : selectedTrack === 'regulatory'
+                        ? 'Regulatory & Audits'
+                        : 'Private Reality'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTrack('all')}
+                      className="hover:text-rose-300 transition-colors cursor-pointer ml-0.5"
+                      title="Clear timeline path filter"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
                 {selectedActors.map((actor) => {
                   const prof = getActorProfile(actor);
                   return (
@@ -225,7 +259,10 @@ function TimelineApp() {
                 })}
                 <button
                   type="button"
-                  onClick={handleClearActors}
+                  onClick={() => {
+                    handleClearActors();
+                    setSelectedTrack('all');
+                  }}
                   className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
                 >
                   Clear all
@@ -241,6 +278,8 @@ function TimelineApp() {
               trackMonthDensity={trackMonthDensity}
               yearDensity={yearDensity}
               totalRecords={totalRecords}
+              selectedTrack={selectedTrack}
+              setSelectedTrack={setSelectedTrack}
             />
 
             {/* Main Content: 3-Column Evidence Deck */}
@@ -249,6 +288,8 @@ function TimelineApp() {
               searchQuery={searchQuery}
               trackTotals={trackTotals}
               onSelectCard={handleSelectCard}
+              selectedTrack={selectedTrack}
+              onSelectTrack={setSelectedTrack}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
               hasNextPage={hasNextPage}
