@@ -21,10 +21,9 @@ export interface CloudflareHttpD1Config {
   apiToken?: string;
 }
 
-export const DEFAULT_CLOUDFLARE_ACCOUNT_ID =
-  (typeof process !== 'undefined' && process.env?.CLOUDFLARE_ACCOUNT_ID) || '';
-export const DEFAULT_D1_DATABASE_ID =
-  (typeof process !== 'undefined' && process.env?.D1_DATABASE_ID) || '';
+const proc = (globalThis as any).process;
+export const DEFAULT_CLOUDFLARE_ACCOUNT_ID: string = proc?.env?.CLOUDFLARE_ACCOUNT_ID || '';
+export const DEFAULT_D1_DATABASE_ID: string = proc?.env?.D1_DATABASE_ID || '';
 
 /**
  * Creates a D1Like client backed by the Cloudflare D1 HTTP REST API.

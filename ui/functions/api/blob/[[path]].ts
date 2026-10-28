@@ -211,13 +211,14 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
   }
 
   // 2. Upstream R2 dev / custom domain fetch (encapsulating origin URL)
+  const proc = (globalThis as any).process;
   const upstreamBase =
     env?.BLOB_BASE_URL ||
     env?.R2_BASE_URL ||
     env?.R2_PUBLIC_URL ||
-    (typeof process !== 'undefined'
-      ? process.env?.BLOB_BASE_URL || process.env?.R2_BASE_URL || process.env?.R2_PUBLIC_URL
-      : undefined);
+    proc?.env?.BLOB_BASE_URL ||
+    proc?.env?.R2_BASE_URL ||
+    proc?.env?.R2_PUBLIC_URL;
 
   if (!upstreamBase) {
     return new Response(
