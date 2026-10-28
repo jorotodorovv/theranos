@@ -134,6 +134,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     Boolean(data.attachment);
 
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
+  const hasTranscriptPdf = isAudioExhibit && Boolean(data.exhibit.includes('1348') || data.exhibit.includes('1349'));
+  const isDeliberationReplay = isAudioExhibit && (data.exhibit.startsWith('Trial Exh. 1348-') || data.exhibit === 'Trial Exh. 1349-1');
 
   const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
     exhibit: data.exhibit,
@@ -305,12 +307,14 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
               <h4 className="font-semibold text-slate-900 text-sm">{data.title}</h4>
 
-              <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div className="leading-snug">
-                  <span className="font-semibold">Jury Deliberation Replay:</span> On Dec 23, 2021, the jury sent a note specifically requesting replay of Trial Exhibits 1348 and 1349 (Dec 20, 2013 Investor Update Call).
+              {isDeliberationReplay && (
+                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2.5">
+                  <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div className="leading-snug">
+                    <span className="font-semibold">Jury Deliberation Replay:</span> On Dec 23, 2021, the jury sent a note specifically requesting replay of Trial Exhibits 1348 and 1349 (Dec 20, 2013 Investor Update Call).
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200/70 space-y-3">
                 <div className="flex items-center justify-between text-xs">
@@ -336,7 +340,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <div className="flex items-start gap-2 text-[11px] text-purple-900 bg-white/90 p-2.5 rounded-xl border border-purple-200/80 leading-snug">
                     <Info className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
                     <span>
-                      Raw WAV audio file (<span className="mono font-medium">{data.audio_file}</span>) is not mounted in the public R2 bucket. Full official court verbatim transcript is rendered below.
+                      Audio stream could not be decoded in this browser or is currently buffering. You can open the raw audio directly from storage, or review the complete verbatim transcript below.
                     </span>
                   </div>
                 )}
@@ -776,15 +780,17 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>OPEN RAW AUDIO IN BLOB STORAGE</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                <a
-                  href={blobPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
-                >
-                  <span>OPEN TRANSCRIPT PDF</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                {hasTranscriptPdf && (
+                  <a
+                    href={blobPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
+                  >
+                    <span>OPEN TRANSCRIPT PDF</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
                   Target blob URL: {blobAudioUrl}
                 </p>
