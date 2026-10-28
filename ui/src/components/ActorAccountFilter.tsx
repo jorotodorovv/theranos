@@ -84,12 +84,12 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
         }`}
       >
         {isMultiActive ? (
-          <div className="flex items-center -space-x-1.5">
+          <div className="flex items-center -space-x-1.5 shrink-0">
             {selectedActors.slice(0, 3).map((name) => (
               <ActorAvatar key={name} name={name} size="xs" active={false} />
             ))}
             {selectedActors.length > 3 && (
-              <span className="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-900 text-[10px] text-white flex items-center justify-center font-bold">
+              <span className="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-900 text-[10px] text-white flex items-center justify-center font-bold shrink-0">
                 +{selectedActors.length - 3}
               </span>
             )}
