@@ -59,6 +59,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   monthDensity,
   trackMonthDensity,
   totalRecords,
+  selectedTrack = 'all',
+  setSelectedTrack,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -636,13 +638,45 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       )}
                     </div>
 
-                    <div className="hidden md:flex items-center gap-3 text-[10px] text-slate-500 mono">
-                      {TRACK_SEGMENTS.map((t) => (
-                        <span key={t.key} className="flex items-center gap-1">
-                          <span className={`w-2 h-2 rounded-sm ${t.bar}`} />
-                          {t.label}
-                        </span>
-                      ))}
+                    <div className="hidden md:flex items-center gap-1.5 text-[10px] mono">
+                      <span className="text-slate-400 mr-1 font-semibold uppercase text-[9px] tracking-wider">Tracks:</span>
+                      {TRACK_SEGMENTS.map((t) => {
+                        const isCurrent = selectedTrack === t.key;
+                        const isAnyTrackFiltered = selectedTrack !== 'all';
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedTrack?.(isCurrent ? 'all' : t.key);
+                            }}
+                            className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                              isCurrent
+                                ? 'bg-slate-900 text-white shadow-xs font-semibold ring-1 ring-slate-800'
+                                : isAnyTrackFiltered
+                                ? 'text-slate-400 opacity-60 hover:opacity-100 hover:bg-slate-100'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                            }`}
+                            title={isCurrent ? `Active: ${t.label} path (Click to show all)` : `Filter to ${t.label} path`}
+                          >
+                            <span className={`w-2 h-2 rounded-sm ${t.bar}`} />
+                            <span>{t.label}</span>
+                          </button>
+                        );
+                      })}
+                      {selectedTrack !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTrack?.('all');
+                          }}
+                          className="text-[9px] font-semibold text-rose-600 hover:text-rose-700 underline ml-1 cursor-pointer"
+                        >
+                          Show all
+                        </button>
+                      )}
                     </div>
 
                     {isSticky && (
