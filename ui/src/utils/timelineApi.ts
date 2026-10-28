@@ -1,16 +1,27 @@
 import { isExhibitType } from './exhibitTypes';
 import type { CountSummary } from './counts';
-import type { ActorAccountSummary, DeckFilterOptions, TimelineCard } from '../types';
+import type {
+  ActorAccountSummary,
+  DeckFilterOptions,
+  TagCatalogItem,
+  TimelineCard,
+  TrackCatalogItem,
+} from '../types';
+import type { EraInfo } from './eras';
 
 export interface TimelineQueryParams extends DeckFilterOptions {
   /** Opaque keyset cursor (`<start_time_utc>|<card id>`) of the last card already received. */
   cursor?: string | null;
   limit?: number;
   includeMetadata?: boolean;
+  /** Optional single card ID to fetch with full cold inspector details (`card_details`). */
+  cardId?: string | null;
 }
 
 export interface TimelineApiResponse {
   cards: TimelineCard[];
+  /** Present when `cardId` was requested: the full hydrated card with cold inspector fields. */
+  card?: TimelineCard | null;
   nextCursor: string | null;
   hasMore: boolean;
   /** Records (not cards) matching the active filters. */
@@ -22,6 +33,18 @@ export interface TimelineApiResponse {
   trackMonthDensity?: Record<string, Record<string, number>>;
   actorsList?: string[];
   actorProfiles?: ActorAccountSummary[];
+  actorCatalog?: ActorAccountSummary[];
+  actorAliases?: Record<string, string>;
+  eras?: EraInfo[];
+  tags?: TagCatalogItem[];
+  tracks?: TrackCatalogItem[];
+  exhibitTypes?: Array<{
+    id: string;
+    label: string;
+    description: string;
+    cardCount?: number;
+    recordCount?: number;
+  }>;
   /** Records / cards / distinct exhibits under all active filters. `totals.records === totalRecords`. */
   totals?: CountSummary;
   /** The same breakdown per track; the per-track records always sum to `totals.records`. */
@@ -52,6 +75,7 @@ export function parseTimelineQueryParams(
   };
 
   const cursor = getParam('cursor')?.trim() || null;
+  const cardId = getParam('cardId')?.trim() || null;
 
   const limitStr = getParam('limit');
   let limit = 30;
@@ -109,7 +133,7 @@ export function parseTimelineQueryParams(
 
   const includeMetadataParam = getParam('includeMetadata');
   const includeMetadata =
-    includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null;
+    includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null && !cardId;
 
   return {
     cursor,
@@ -123,5 +147,6 @@ export function parseTimelineQueryParams(
     selectedActors,
     selectedExhibitTypes,
     includeMetadata,
+    ...(cardId ? { cardId } : {}),
   };
 }

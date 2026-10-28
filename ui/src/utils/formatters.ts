@@ -1,9 +1,12 @@
+import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from "./blob";
+import type { TagCatalogItem } from "../types";
+
 export interface TranscriptTurn {
   speaker: string;
   paragraphs: string[];
 }
 
-const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
+export const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
   "donald tschirhart": "Dr. Donald Tschirhart",
   "kingshuk das": "Dr. Kingshuk Das",
   "adam rosendorff": "Dr. Adam Rosendorff",
@@ -17,12 +20,14 @@ const ACTOR_DISPLAY_OVERRIDES: Record<string, string> = {
   "ran": "Ran Hu",
 };
 
+const runtimeActorOverrides: Record<string, string> = { ...ACTOR_DISPLAY_OVERRIDES };
+
 export function cleanActorName(rawName: string): string {
   if (!rawName) return "Unknown";
   const trimmed = rawName.trim();
   const lower = trimmed.toLowerCase();
-  if (lower in ACTOR_DISPLAY_OVERRIDES) {
-    return ACTOR_DISPLAY_OVERRIDES[lower];
+  if (lower in runtimeActorOverrides) {
+    return runtimeActorOverrides[lower];
   }
   if (/tschirhart/i.test(trimmed)) {
     return "Dr. Donald Tschirhart";
@@ -76,7 +81,7 @@ export function cleanEvidenceQuote(
   return q || null;
 }
 
-const HIDDEN_REDUNDANT_TAGS = new Set([
+export const HIDDEN_REDUNDANT_TAGS = new Set([
   "imessage",
   "email",
   "document",
@@ -86,7 +91,7 @@ const HIDDEN_REDUNDANT_TAGS = new Set([
   "trial_exhibit",
 ]);
 
-const TAG_LABELS: Record<string, string> = {
+export const TAG_LABELS: Record<string, string> = {
   "fda": "FDA",
   "cms": "CMS",
   "clia": "CLIA",
@@ -129,9 +134,38 @@ const TAG_LABELS: Record<string, string> = {
   "skype": "Skype Log",
 };
 
+const runtimeTagLabels: Record<string, string> = { ...TAG_LABELS };
+const runtimeHiddenTags = new Set<string>(HIDDEN_REDUNDANT_TAGS);
+
+export function hydrateFormattersFromDb(options: {
+  aliases?: Record<string, string>;
+  tags?: TagCatalogItem[];
+}): void {
+  if (options.aliases) {
+    for (const [aliasKey, canonicalName] of Object.entries(options.aliases)) {
+      if (aliasKey && canonicalName) {
+        runtimeActorOverrides[aliasKey.toLowerCase()] = canonicalName;
+      }
+    }
+  }
+  if (options.tags && options.tags.length > 0) {
+    for (const t of options.tags) {
+      const key = t.tag.toLowerCase();
+      if (t.label) {
+        runtimeTagLabels[key] = t.label;
+      }
+      if (t.isHidden) {
+        runtimeHiddenTags.add(key);
+      } else {
+        runtimeHiddenTags.delete(key);
+      }
+    }
+  }
+}
+
 export function formatTagLabel(tag: string): string {
   const lower = tag.toLowerCase();
-  if (lower in TAG_LABELS) return TAG_LABELS[lower];
+  if (lower in runtimeTagLabels) return runtimeTagLabels[lower];
   return tag
     .replace(/[_-]+/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -139,7 +173,7 @@ export function formatTagLabel(tag: string): string {
 
 export function filterDisplayTags(tags: string[] | undefined): string[] {
   if (!tags || tags.length === 0) return [];
-  return tags.filter((t) => !HIDDEN_REDUNDANT_TAGS.has(t.toLowerCase()));
+  return tags.filter((t) => !runtimeHiddenTags.has(t.toLowerCase()));
 }
 
 function unwrapTranscriptParagraphs(rawBlock: string): string[] {
@@ -185,8 +219,9 @@ export function parseTranscriptTurns(
 ): TranscriptTurn[] {
   if (!transcript || !transcript.trim()) return [];
 
+  // Match standard courtroom transcript speaker tags e.g. "Elizabeth Holmes:", "Roger Parloff:", "Speaker 1:", "Questioner:"
   const speakerPattern =
-    /(?:^|\n)\s*(Questioner|Larry Gertis|Elizabeth Holmes|Operator\s*\/\s*Elizabeth Holmes|Investor\s*\/\s*Operator|Operator)\s*:\s*/gi;
+    /(?:^|\n)\s*([A-Z][A-Za-z0-9\s./\u2013\u2014'-]{1,40}?)\s*:\s*/g;
 
   const matches = Array.from(transcript.matchAll(speakerPattern));
   if (matches.length === 0) {
@@ -217,6 +252,10 @@ export function parseTranscriptTurns(
       rawSpeaker = "Investor Questioner";
     } else if (/Operator\s*\/\s*Elizabeth Holmes/i.test(rawSpeaker)) {
       rawSpeaker = "Investor / Operator";
+    } else if (/^Speaker 1$/i.test(rawSpeaker)) {
+      rawSpeaker = "Investigative Journalist";
+    } else if (/^Speaker 2$/i.test(rawSpeaker)) {
+      rawSpeaker = "Elizabeth Holmes";
     }
 
     const contentStart = (match.index ?? 0) + match[0].length;
@@ -243,14 +282,15 @@ export function parseTranscriptTurns(
 
 export function resolveBlobUrls(options: {
   exhibit: string;
-  page: number;
-  baseUrl: string;
+  page?: number | null;
+  baseUrl?: string;
   audioFile?: string | null;
   audioUrl?: string | null;
   filename?: string | null;
 }) {
   const { exhibit, page, baseUrl, audioFile, audioUrl, filename } = options;
-  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const rawBase = baseUrl || DEFAULT_BLOB_BASE_URL;
+  const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
   const hasRealPdfFilename =
     Boolean(filename) &&
@@ -266,15 +306,18 @@ export function resolveBlobUrls(options: {
 
   const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 
-  const hasRealAudioUrl =
-    Boolean(audioUrl) && !audioUrl!.includes("blob.yourdomain.com");
+  let resolvedAudioTarget = "";
+  if (audioUrl) {
+    resolvedAudioTarget = audioUrl;
+  } else if (audioFile) {
+    const clean = audioFile.replace(/^\/+/, "");
+    resolvedAudioTarget = clean.startsWith("audio/") ? clean : `audio/${clean}`;
+  } else {
+    const defaultName = exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`;
+    resolvedAudioTarget = `audio/${defaultName}`;
+  }
 
-  const resolvedAudioFile =
-    audioFile ||
-    (exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`);
-  const blobAudioUrl = hasRealAudioUrl
-    ? audioUrl!
-    : `${normalizedBase}audio/${encodeURIComponent(resolvedAudioFile)}`;
+  const blobAudioUrl = resolveBlobUrl(resolvedAudioTarget, normalizedBase);
 
   return {
     normalizedBase,

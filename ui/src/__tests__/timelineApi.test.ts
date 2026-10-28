@@ -7,10 +7,15 @@ import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/tim
 import { toLightweightCard } from '../utils/timelineQueryEngine';
 import {
   createCloudflareHttpD1,
+  createPostgresD1,
+  invalidateCatalogCache,
   queryTimelineDb,
   toSearchTokens,
   type D1Like,
 } from '../server/timelineDb';
+import { getActorProfile } from '../utils/actorProfiles';
+import { cleanActorName, formatTagLabel } from '../utils/formatters';
+import { getEraForYear } from '../utils/eras';
 import {
   buildCardRows,
   buildStaticMeta,
@@ -447,6 +452,69 @@ describe('request parsing and Pages Function', () => {
     }
   });
 
+  it('prioritizes HTTP D1 or falls back when native db fails and apiToken is configured', async () => {
+    const origFetch = globalThis.fetch;
+    let fetchCalled = 0;
+    globalThis.fetch = (async (_url: any, init: any) => {
+      fetchCalled++;
+      const { sql, params } = JSON.parse(init.body);
+      const rows = sqlite.query(sql).all(...(params as any[]));
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: [{ results: rows }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any;
+
+    try {
+      // 1. preferHttp bypasses db
+      fetchCalled = 0;
+      const resPrefer = await queryTimelineDb(db, { limit: 5 }, {
+        accountId: 'acc1',
+        databaseId: 'db1',
+        apiToken: 'tok1',
+        preferHttp: true,
+      });
+      expect(fetchCalled).toBeGreaterThan(0);
+      expect(resPrefer.cards.length).toBe(5);
+
+      // 2. Failing native db falls back to HTTP
+      fetchCalled = 0;
+      const failingDb: D1Like = {
+        prepare: () => {
+          throw new Error('D1_ERROR: query error: exceeded daily read quota');
+        },
+      };
+      const resFallback = await queryTimelineDb(failingDb, { limit: 5 }, {
+        accountId: 'acc1',
+        databaseId: 'db1',
+        apiToken: 'tok1',
+      });
+      expect(fetchCalled).toBeGreaterThan(0);
+      expect(resFallback.cards.length).toBe(5);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('translates queries through createPostgresD1 to parameterized SQL', async () => {
+    const executed: Array<{ sql: string; params: unknown[] }> = [];
+    const mockPg = {
+      query: async (sql: string, params: unknown[] = []) => {
+        executed.push({ sql, params });
+        return { rows: [{ id: 'card-1', card_json: JSON.stringify({ id: 'card-1', message_count: 1 }) }] };
+      },
+    };
+    const pgD1 = createPostgresD1(mockPg);
+    const stmt = pgD1.prepare('SELECT * FROM cards WHERE id = ? AND track = ?');
+    const res = await stmt.bind('card-1', 'regulatory').all();
+    expect(res.results.length).toBe(1);
+    expect(executed[0].sql).toBe('SELECT * FROM cards WHERE id = $1 AND track = $2');
+    expect(executed[0].params).toEqual(['card-1', 'regulatory']);
+  });
+
   it('answers OPTIONS preflight', async () => {
     const res = await onRequestOptions();
     expect(res.status).toBe(204);
@@ -460,5 +528,154 @@ describe('request parsing and Pages Function', () => {
     expect(typeof rootFunc.onRequest).toBe('function');
     const optRes = await rootFunc.onRequestOptions();
     expect(optRes.status).toBe(204);
+  });
+
+  it('splits heavy drawer details into card_details and hydrates on cardId lookup', async () => {
+    const sqliteSplit = new Database(':memory:');
+    sqliteSplit.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+    const adapter = wrapSqlite(sqliteSplit);
+
+    const chatAndAudio: RawEvidenceItem[] = [
+      ...[1, 2, 3, 4].map((n) => ({
+        timestamp_utc: `2015-03-10T14:0${n}:00Z`,
+        display_time: `2015-03-10 • 2:0${n} PM`,
+        channel: 'imessage' as const,
+        track: 'private_reality' as const,
+        actors: { from: 'Sunny Balwani', to: ['Elizabeth Holmes'] },
+        title: 'Normandy Lab Chat',
+        quote: `Chat message bubble #${n}`,
+        provenance: { exhibit: 'Trial Exh. 7700', page: n },
+        tags: ['chat'],
+      })),
+      {
+        timestamp_utc: '2015-04-01T12:00:00Z',
+        display_time: '2015-04-01 • 12:00 PM',
+        channel: 'audio',
+        track: 'public_representation',
+        actors: { from: 'Elizabeth Holmes', to: ['Investors'] },
+        title: 'Investor Call Recording',
+        quote: 'Key audio excerpt',
+        provenance: { exhibit: 'Trial Exh. 1348F', page: 1, bates: 'SEC-001' },
+        tags: ['audio'],
+        audio_file: 'Trial Exh. 1348F.wav',
+        transcript: 'Elizabeth Holmes: Full verbatim transcript body that only belongs in the drawer.',
+      },
+    ];
+
+    syncItemsToCards(adapter, chatAndAudio);
+    const splitD1 = asD1(sqliteSplit);
+
+    // Initial timeline page returns lean summary cards (max 2 preview messages, no cold transcript)
+    const page = await queryTimelineDb(splitD1, { limit: 10 });
+    expect(page.cards.length).toBe(2);
+    const chatCard = page.cards.find((c) => c.channel === 'imessage')!;
+    const audioCard = page.cards.find((c) => c.channel === 'audio')!;
+    expect(chatCard.message_count).toBe(4);
+    expect(chatCard.messages.length).toBe(2);
+    expect(audioCard.transcript).toBeUndefined();
+
+    // Full-text search still matches text inside the cold transcript via card_search
+    const searchRes = await queryTimelineDb(splitD1, { searchQuery: 'verbatim', limit: 10 });
+    expect(searchRes.cards.map((c) => c.id)).toEqual([audioCard.id]);
+
+    // On-demand cardId lookup hydrates full messages and transcript from card_details
+    const hydratedChat = await queryTimelineDb(splitD1, { cardId: chatCard.id });
+    expect(hydratedChat.card?.messages.length).toBe(4);
+    expect(hydratedChat.includeMetadata).toBeUndefined();
+
+    const hydratedAudio = await queryTimelineDb(splitD1, { cardId: audioCard.id });
+    expect(hydratedAudio.card?.transcript).toContain('Full verbatim transcript body');
+
+    // Normalized exhibits table tracks exhibit card and record counts
+    const exhRows = sqliteSplit
+      .query('SELECT exhibit, card_count, record_count FROM exhibits ORDER BY exhibit')
+      .all() as Array<{ exhibit: string; card_count: number; record_count: number }>;
+    expect(exhRows).toEqual([
+      { exhibit: 'Trial Exh. 1348F', card_count: 1, record_count: 1 },
+      { exhibit: 'Trial Exh. 7700', card_count: 1, record_count: 4 },
+    ]);
+  });
+
+  it('uses covering and reverse indexes for deletes and aggregations without full table scans', () => {
+    const delActorsPlan = sqlite
+      .query('EXPLAIN QUERY PLAN DELETE FROM card_actors WHERE card_id = ?')
+      .all() as Array<{ detail: string }>;
+    expect(delActorsPlan.some((p) => p.detail.includes('idx_card_actors_card'))).toBe(true);
+
+    const delTagsPlan = sqlite
+      .query('EXPLAIN QUERY PLAN DELETE FROM card_tags WHERE card_id = ?')
+      .all() as Array<{ detail: string }>;
+    expect(delTagsPlan.some((p) => p.detail.includes('idx_card_tags_card'))).toBe(true);
+
+    const monthPlan = sqlite
+      .query(
+        'EXPLAIN QUERY PLAN SELECT c.year_month AS ym, c.track AS track, SUM(c.message_count) AS n FROM cards c GROUP BY c.year_month, c.track'
+      )
+      .all() as Array<{ detail: string }>;
+    expect(monthPlan.some((p) => p.detail.includes('COVERING INDEX idx_cards_ym_track'))).toBe(true);
+  });
+
+  it('stores actor profiles, aliases, eras, tags, tracks, and exhibit types in normalized DB tables and hydrates from DB', async () => {
+    const actorCount = sqlite.query('SELECT COUNT(*) AS n FROM actors').get() as { n: number };
+    const aliasCount = sqlite.query('SELECT COUNT(*) AS n FROM actor_aliases').get() as { n: number };
+    const eraCount = sqlite.query('SELECT COUNT(*) AS n FROM eras').get() as { n: number };
+    const tagCount = sqlite.query('SELECT COUNT(*) AS n FROM tags').get() as { n: number };
+    const trackCount = sqlite.query('SELECT COUNT(*) AS n FROM tracks').get() as { n: number };
+    const typeCount = sqlite.query('SELECT COUNT(*) AS n FROM exhibit_types').get() as { n: number };
+    const monthCount = sqlite.query('SELECT COUNT(*) AS n FROM month_density').get() as { n: number };
+
+    expect(actorCount.n).toBeGreaterThan(50);
+    expect(aliasCount.n).toBeGreaterThan(10);
+    expect(eraCount.n).toBe(11);
+    expect(tagCount.n).toBeGreaterThan(30);
+    expect(trackCount.n).toBe(3);
+    expect(typeCount.n).toBe(7);
+    expect(monthCount.n).toBe(132);
+
+    // Verify rich columns exist on `actors`
+    const eh = sqlite
+      .query(
+        'SELECT actor_key, name, short_name, initials, role, organization, photo, importance, gradient, is_featured, total_count FROM actors WHERE actor_key = ?'
+      )
+      .get('elizabeth holmes') as Record<string, any>;
+    expect(eh.name).toBe('Elizabeth Holmes');
+    expect(eh.role).toBe('Founder & CEO');
+    expect(eh.organization).toBe('Theranos');
+    expect(eh.photo).toBe('avatars/elizabeth_holmes.jpg');
+    expect(eh.importance).toBe(1);
+    expect(eh.is_featured).toBe(1);
+    expect(eh.total_count).toBe(rawItems.length);
+
+    // Mutate DB rows directly and verify queryTimelineDb + hydrated helpers reflect DB state
+    sqlite.run(
+      "UPDATE actors SET role = 'Former CEO (DB Updated)' WHERE actor_key = 'elizabeth holmes'"
+    );
+    sqlite.run(
+      "INSERT OR REPLACE INTO actor_aliases (alias_key, actor_key, canonical_name) VALUES ('lizzy_db', 'elizabeth holmes', 'Elizabeth Holmes')"
+    );
+    sqlite.run("UPDATE tags SET label = 'CLIA DB Override' WHERE tag = 'clia'");
+    sqlite.run("UPDATE eras SET milestone = '2014 DB Milestone' WHERE year = 2014");
+    invalidateCatalogCache(db);
+
+    try {
+      const res = await queryTimelineDb(db, { limit: 1 });
+      const ehProfile = res.actorProfiles?.find((a) => a.name === 'Elizabeth Holmes');
+      expect(ehProfile?.role).toBe('Former CEO (DB Updated)');
+      expect(getActorProfile('Elizabeth Holmes').role).toBe('Former CEO (DB Updated)');
+      expect(cleanActorName('lizzy_db')).toBe('Elizabeth Holmes');
+      expect(formatTagLabel('clia')).toBe('CLIA DB Override');
+      expect(getEraForYear(2014).milestone).toBe('2014 DB Milestone');
+    } finally {
+      sqlite.run(
+        "UPDATE actors SET role = 'Founder & CEO' WHERE actor_key = 'elizabeth holmes'"
+      );
+      sqlite.run("DELETE FROM actor_aliases WHERE alias_key = 'lizzy_db'");
+      sqlite.run("UPDATE tags SET label = 'CLIA' WHERE tag = 'clia'");
+      sqlite.run(
+        "UPDATE eras SET milestone = 'Tyler Shultz Revolt / Normandy Crisis' WHERE year = 2014"
+      );
+      invalidateCatalogCache(db);
+      await queryTimelineDb(db, { limit: 1 });
+    }
   });
 });
