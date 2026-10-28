@@ -32,6 +32,56 @@ export interface CloudflareHttpD1Config {
   accountId?: string;
   databaseId?: string;
   apiToken?: string;
+  preferHttp?: boolean;
+}
+
+export interface PostgresQueryable {
+  query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>;
+}
+
+export function createPostgresD1(queryable: PostgresQueryable): D1Like {
+  function toPgSql(sql: string): string {
+    const parts = sql.split("?");
+    let out = parts[0];
+    for (let i = 1; i < parts.length; i++) {
+      out += "$" + i + parts[i];
+    }
+    return out;
+  }
+
+  let queue = Promise.resolve();
+
+  async function safeQuery<T = Record<string, unknown>>(
+    sql: string,
+    params: unknown[] = []
+  ): Promise<T[]> {
+    return new Promise((resolve, reject) => {
+      queue = queue.then(async () => {
+        try {
+          const res = await queryable.query(toPgSql(sql), params);
+          resolve(res.rows as T[]);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+  }
+
+  const makeStmt = (sql: string, bound: unknown[] = []): D1StatementLike => ({
+    bind: (...values: unknown[]) => makeStmt(sql, values),
+    all: async <T = Record<string, unknown>>() => {
+      const results = await safeQuery<T>(sql, bound);
+      return { results };
+    },
+    first: async <T = Record<string, unknown>>() => {
+      const results = await safeQuery<T>(sql, bound);
+      return (results[0] as T) ?? null;
+    },
+  });
+
+  return {
+    prepare: (sql: string) => makeStmt(sql),
+  };
 }
 
 const proc = (globalThis as any).process;
@@ -483,14 +533,10 @@ function emptyMonthMaps() {
 
 const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
 
-export async function queryTimelineDb(
-  db: D1Like | null | undefined,
-  params: TimelineQueryParams,
-  httpFallbackConfig?: CloudflareHttpD1Config
+async function executeTimelineQuery(
+  activeDb: D1Like,
+  params: TimelineQueryParams
 ): Promise<TimelineApiResponse> {
-  const activeDb: D1Like =
-    db && typeof db.prepare === 'function' ? db : createCloudflareHttpD1(httpFallbackConfig);
-
   // Fast single-card detail lookup for ForensicInspectorDrawer (1 primary-key lookup)
   if (params.cardId) {
     const row = await activeDb
@@ -641,4 +687,32 @@ export async function queryTimelineDb(
   response.actorsList = actorProfiles.map((p) => p.name);
 
   return response;
+}
+
+
+export async function queryTimelineDb(
+  db: D1Like | null | undefined,
+  params: TimelineQueryParams,
+  httpFallbackConfig?: CloudflareHttpD1Config
+): Promise<TimelineApiResponse> {
+  const hasHttpConfig = Boolean(httpFallbackConfig?.apiToken);
+  const preferHttp = Boolean(httpFallbackConfig?.preferHttp) || (!db && hasHttpConfig);
+
+  if (preferHttp && hasHttpConfig) {
+    return await executeTimelineQuery(createCloudflareHttpD1(httpFallbackConfig), params);
+  }
+
+  const primaryDb: D1Like =
+    db && typeof db.prepare === 'function' ? db : createCloudflareHttpD1(httpFallbackConfig);
+
+  try {
+    return await executeTimelineQuery(primaryDb, params);
+  } catch (err: any) {
+    const isUsingNativeBinding = db && typeof db.prepare === 'function' && primaryDb === db;
+    if (hasHttpConfig && isUsingNativeBinding) {
+      console.warn("Primary D1 query failed, falling back to Cloudflare HTTP D1:", err?.message || err);
+      return await executeTimelineQuery(createCloudflareHttpD1(httpFallbackConfig), params);
+    }
+    throw err;
+  }
 }

@@ -1,14 +1,18 @@
-import { queryTimelineDb, type D1Like } from '../../src/server/timelineDb';
+import { queryTimelineDb, createPostgresD1, type D1Like } from '../../src/server/timelineDb';
 import { parseTimelineQueryParams } from '../../src/utils/timelineApi';
 
 interface Ctx {
   request: Request;
   env?: {
     DB?: D1Like;
+    HYPERDRIVE?: { connectionString: string };
+    POSTGRES_URL?: string;
+    DATABASE_URL?: string;
     CLOUDFLARE_ACCOUNT_ID?: string;
     R2_ACCOUNT_ID?: string;
     D1_DATABASE_ID?: string;
     CLOUDFLARE_API_TOKEN?: string;
+    USE_HTTP_D1?: string;
   };
   waitUntil?(promise: Promise<unknown>): void;
 }
@@ -37,10 +41,38 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
 
   try {
     const params = parseTimelineQueryParams(new URL(request.url).searchParams);
-    const body = await queryTimelineDb(env?.DB, params, {
+    const pgConnStr =
+      env?.HYPERDRIVE?.connectionString || env?.POSTGRES_URL || env?.DATABASE_URL;
+
+    let activeDb: D1Like | undefined = env?.DB;
+
+    if (pgConnStr) {
+      if (pgConnStr.includes('neon.tech')) {
+        const { neon } = await import('@neondatabase/serverless');
+        const sql = neon(pgConnStr);
+        activeDb = createPostgresD1({
+          query: async (queryText: string, params: unknown[] = []) => {
+            const rows = await sql.query(queryText, params as any[]);
+            return { rows: rows as any[] };
+          },
+        });
+      } else {
+        const { Client, types } = await import('pg');
+        types.setTypeParser(20, (val) => parseInt(val, 10));
+        const client = new Client({ connectionString: pgConnStr });
+        await client.connect();
+        if (typeof waitUntil === 'function') {
+          waitUntil(client.end());
+        }
+        activeDb = createPostgresD1(client);
+      }
+    }
+
+    const body = await queryTimelineDb(activeDb, params, {
       accountId: env?.CLOUDFLARE_ACCOUNT_ID || env?.R2_ACCOUNT_ID,
       databaseId: env?.D1_DATABASE_ID,
       apiToken: env?.CLOUDFLARE_API_TOKEN,
+      preferHttp: env?.USE_HTTP_D1 === 'true',
     });
     const response = new Response(JSON.stringify(body), {
       status: 200,

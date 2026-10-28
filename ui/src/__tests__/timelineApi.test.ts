@@ -7,6 +7,7 @@ import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/tim
 import { toLightweightCard } from '../utils/timelineQueryEngine';
 import {
   createCloudflareHttpD1,
+  createPostgresD1,
   invalidateCatalogCache,
   queryTimelineDb,
   toSearchTokens,
@@ -449,6 +450,69 @@ describe('request parsing and Pages Function', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('prioritizes HTTP D1 or falls back when native db fails and apiToken is configured', async () => {
+    const origFetch = globalThis.fetch;
+    let fetchCalled = 0;
+    globalThis.fetch = (async (_url: any, init: any) => {
+      fetchCalled++;
+      const { sql, params } = JSON.parse(init.body);
+      const rows = sqlite.query(sql).all(...(params as any[]));
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: [{ results: rows }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any;
+
+    try {
+      // 1. preferHttp bypasses db
+      fetchCalled = 0;
+      const resPrefer = await queryTimelineDb(db, { limit: 5 }, {
+        accountId: 'acc1',
+        databaseId: 'db1',
+        apiToken: 'tok1',
+        preferHttp: true,
+      });
+      expect(fetchCalled).toBeGreaterThan(0);
+      expect(resPrefer.cards.length).toBe(5);
+
+      // 2. Failing native db falls back to HTTP
+      fetchCalled = 0;
+      const failingDb: D1Like = {
+        prepare: () => {
+          throw new Error('D1_ERROR: query error: exceeded daily read quota');
+        },
+      };
+      const resFallback = await queryTimelineDb(failingDb, { limit: 5 }, {
+        accountId: 'acc1',
+        databaseId: 'db1',
+        apiToken: 'tok1',
+      });
+      expect(fetchCalled).toBeGreaterThan(0);
+      expect(resFallback.cards.length).toBe(5);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('translates queries through createPostgresD1 to parameterized SQL', async () => {
+    const executed: Array<{ sql: string; params: unknown[] }> = [];
+    const mockPg = {
+      query: async (sql: string, params: unknown[] = []) => {
+        executed.push({ sql, params });
+        return { rows: [{ id: 'card-1', card_json: JSON.stringify({ id: 'card-1', message_count: 1 }) }] };
+      },
+    };
+    const pgD1 = createPostgresD1(mockPg);
+    const stmt = pgD1.prepare('SELECT * FROM cards WHERE id = ? AND track = ?');
+    const res = await stmt.bind('card-1', 'regulatory').all();
+    expect(res.results.length).toBe(1);
+    expect(executed[0].sql).toBe('SELECT * FROM cards WHERE id = $1 AND track = $2');
+    expect(executed[0].params).toEqual(['card-1', 'regulatory']);
   });
 
   it('answers OPTIONS preflight', async () => {
