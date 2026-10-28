@@ -45,7 +45,7 @@ const DEFAULT_YEAR_DENSITY: Record<number, number> = {
 
 const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
   const counts: Record<string, number> = {};
-  for (let yr = 2006; yr <= 2016; yr++) {
+  for (let yr = 2000; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       counts[`${yr}-${String(m).padStart(2, '0')}`] = 0;
     }

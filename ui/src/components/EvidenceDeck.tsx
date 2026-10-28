@@ -245,7 +245,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
     const groups: Record<number, TimelineCard[]> = {};
     for (const card of colCards) {
-      const yr = parsedById[card.id]?.year ?? 2006;
+      const yr = parsedById[card.id]?.year ?? 2000;
       if (!groups[yr]) groups[yr] = [];
       groups[yr].push(card);
     }

@@ -514,9 +514,7 @@ export function hydrateActorProfilesFromDb(
     const existing = runtimeActorCatalog.get(key) || runtimeActorCatalog.get(name.toLowerCase());
     const rawPhoto = row.photo ?? existing?.photo;
     const resolvedPhoto = rawPhoto
-      ? rawPhoto.startsWith('http://') || rawPhoto.startsWith('https://')
-        ? rawPhoto
-        : resolveBlobUrl(rawPhoto)
+      ? resolveBlobUrl(rawPhoto)
       : undefined;
     const meta: ActorProfileMeta = {
       name,

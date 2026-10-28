@@ -48,23 +48,28 @@ export function resolveBlobUrl(pathOrUrl: string, customBaseUrl?: string): strin
   const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
-    // Rewrite legacy placeholder or direct R2 bucket URLs if present in JSON data
+    // Rewrite legacy placeholder, direct R2 bucket URLs, or absolute proxy URLs if present in JSON data
     if (
       pathOrUrl.includes('blob.yourdomain.com') ||
       pathOrUrl.includes('.r2.dev') ||
-      pathOrUrl.includes('.r2.cloudflarestorage.com')
+      pathOrUrl.includes('.r2.cloudflarestorage.com') ||
+      pathOrUrl.includes('/api/blob/')
     ) {
       const stripped = pathOrUrl
         .replace(/^https?:\/\/blob\.yourdomain\.com\/?(exhibits\/)?/, '')
         .replace(/^https?:\/\/[^/]+\.r2\.dev\/?/, '')
-        .replace(/^https?:\/\/[^/]+\.r2\.cloudflarestorage\.com\/[^/]+\/?/, '');
+        .replace(/^https?:\/\/[^/]+\.r2\.cloudflarestorage\.com\/[^/]+\/?/, '')
+        .replace(/^https?:\/\/[^/]+\/(?:api\/blob\/)+/, '');
       const mapped = LEGACY_ATTACHMENT_PATHS[stripped] || stripped;
       return `${normalizedBase}${encodeBlobPath(mapped)}`;
     }
     return pathOrUrl;
   }
 
-  const cleanPath = pathOrUrl.replace(/^\/+/, '');
+  // Strip leading slashes and redundant api/blob/ prefixes so resolving is idempotent
+  const cleanPath = pathOrUrl
+    .replace(/^\/+/, '')
+    .replace(/^(?:api\/blob\/)+/i, '');
   const mappedPath = LEGACY_ATTACHMENT_PATHS[cleanPath] || cleanPath;
   return `${normalizedBase}${encodeBlobPath(mappedPath)}`;
 }

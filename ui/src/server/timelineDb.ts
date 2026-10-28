@@ -459,7 +459,7 @@ const TRACKS = ['private_reality', 'public_representation', 'regulatory'] as con
 function emptyMonthMaps() {
   const monthDensity: Record<string, number> = {};
   const trackMonthDensity: Record<string, Record<string, number>> = {};
-  for (let yr = 2006; yr <= 2016; yr++) {
+  for (let yr = 2000; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       const key = `${yr}-${String(m).padStart(2, '0')}`;
       monthDensity[key] = 0;

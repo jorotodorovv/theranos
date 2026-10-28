@@ -17,9 +17,9 @@ interface TimelineScrubberProps {
   setSelectedYear?: (y: number | null) => void;
 }
 
-const START_YEAR = 2006;
+const START_YEAR = 2000;
 const END_YEAR = 2016;
-const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
+const YEARS = [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
 /** Shared easing/duration so the collapse, expand and settle motions all feel like one gesture. */
 const SMOOTH = 'duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
 const SETTLE_MS = 520;
@@ -564,7 +564,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     )}
                   </div>
 
-                  {/* Center: Mini Density Sparkline (108 months) */}
+                  {/* Center: Mini Density Sparkline (204 months) */}
                   <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-0 sm:px-2 opacity-85">
                     {YEARS.map((yr) => (
                       <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
