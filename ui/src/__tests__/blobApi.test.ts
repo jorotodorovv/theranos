@@ -4,6 +4,7 @@ import {
   sanitizeBlobPath,
   getMimeType,
   extractPathFromRequest,
+  getCandidateBlobPaths,
   CORS_HEADERS,
 } from '../server/blob';
 import {
@@ -214,6 +215,65 @@ describe('Blob Wrapper API', () => {
       request: new Request('http://localhost:3000/api/blob', { method: 'OPTIONS' }),
     });
     expect(optRes.status).toBe(204);
+  });
+  it("generates fallback candidate paths for exhibit PDFs and audio", () => {
+    expect(getCandidateBlobPaths("Trial Exh. 7272 Email.pdf")).toEqual([
+      "Trial Exh. 7272 Email.pdf",
+      "Trial Exh. 7272.pdf",
+      "Trial Exh. 7272 Attachment.pdf",
+    ]);
+    expect(getCandidateBlobPaths("Trial Exh. 1349-1.pdf")).toEqual([
+      "Trial Exh. 1349-1.pdf",
+      "Trial Exh. 1349 -1.pdf",
+      "Trial Exh. 1349 -1 Attachment.pdf",
+    ]);
+    expect(getCandidateBlobPaths("audio/Trial Exh. 1349-1.wav")).toEqual([
+      "audio/Trial Exh. 1349-1.wav",
+      "audio/Trial Exh. 1349 -1.wav",
+    ]);
+  });
+
+  it("transparently falls back to canonical exhibit PDF when decorated name returns 404", async () => {
+    const origFetch = globalThis.fetch;
+    const requestedUrls: string[] = [];
+
+    globalThis.fetch = (async (url: any) => {
+      const urlStr = String(url);
+      requestedUrls.push(urlStr);
+      if (urlStr.includes("Trial%20Exh.%207272%20Email.pdf")) {
+        return new Response("Not found", { status: 404 });
+      }
+      if (urlStr.includes("Trial%20Exh.%207272.pdf")) {
+        return new Response(new Uint8Array([37, 80, 68, 70]), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Length": "4",
+            ETag: "\"canonical-7272\"",
+          },
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as any;
+
+    try {
+      const res = await onRequestGet({
+        request: new Request("http://localhost:3000/api/blob/Trial%20Exh.%207272%20Email.pdf"),
+        env: {
+          BLOB_BASE_URL: "https://r2.storage.test/",
+        },
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/pdf");
+      expect(res.headers.get("ETag")).toBe("\"canonical-7272\"");
+      expect(requestedUrls).toEqual([
+        "https://r2.storage.test/Trial%20Exh.%207272%20Email.pdf",
+        "https://r2.storage.test/Trial%20Exh.%207272.pdf",
+      ]);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });
 

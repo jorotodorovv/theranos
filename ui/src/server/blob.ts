@@ -115,6 +115,57 @@ export function extractPathFromRequest(request: Request, params?: { path?: strin
   return decoded.replace(/^\/+|\/+$/g, '').trim();
 }
 
+export function getCandidateBlobPaths(targetPath: string): string[] {
+  const candidates: string[] = [targetPath];
+  const seen = new Set<string>([targetPath]);
+
+  const add = (candidate: string) => {
+    const clean = candidate.replace(/^\/+/, "");
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      candidates.push(clean);
+    }
+  };
+
+  const lower = targetPath.toLowerCase();
+
+  // 1. PDF exhibits: check canonical exhibit naming if non-canonical or decorated filename requested
+  if (lower.endsWith(".pdf")) {
+    const match = targetPath.match(/^(Trial\s+Exh\.?\s*[\dA-Za-z]+(?:[ -]\d+)?)(.*)\.pdf$/i);
+    if (match) {
+      const rawExh = match[1].trim();
+      const normExh = rawExh
+        .replace(/^Tiral\s+Exh\.?/i, "Trial Exh.")
+        .replace(/^Trial\s+Exh([0-9])/i, "Trial Exh. $1")
+        .replace(/\s+/g, " ");
+
+      const r2ExhName = normExh === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1" : normExh;
+      const rest = match[2].toLowerCase();
+      const isCombinedEmail = rest.includes("email and") || rest.includes("email &");
+      const isAttachment = !isCombinedEmail && (rest.includes("attachment") || rest.includes("part 2"));
+
+      if (isAttachment) {
+        add(`${r2ExhName} Attachment.pdf`);
+        add(`${normExh} Attachment.pdf`);
+        add(`${r2ExhName}.pdf`);
+      } else {
+        add(`${r2ExhName}.pdf`);
+        add(`${normExh}.pdf`);
+        add(`${r2ExhName} Attachment.pdf`);
+      }
+    }
+  }
+
+  // 2. Audio exhibits: handle Trial Exh. 1349-1 vs Trial Exh. 1349 -1 spacing
+  if (lower.includes("1349-1")) {
+    add(targetPath.replace("1349-1", "1349 -1"));
+  } else if (lower.includes("1349 -1")) {
+    add(targetPath.replace("1349 -1", "1349-1"));
+  }
+
+  return candidates;
+}
+
 export function sanitizeBlobPath(rawPath: string): string | null {
   if (!rawPath) return null;
   // Disallow directory traversal, Windows backslashes, and null characters
@@ -164,6 +215,8 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
     });
   }
 
+  const candidatePaths = getCandidateBlobPaths(targetPath);
+
   // 1. Direct Cloudflare R2 bucket binding (if bound in Pages / Workers)
   const r2Bucket = env?.R2_BUCKET || env?.BUCKET;
   if (r2Bucket && typeof r2Bucket.get === 'function') {
@@ -175,10 +228,18 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
       }
       getOptions.onlyIf = request.headers;
 
-      let r2Object = await r2Bucket.get(targetPath, getOptions);
-      if (!r2Object && env?.R2_PREFIX) {
-        const prefixed = `${env.R2_PREFIX.replace(/\/+$/, '')}/${targetPath}`;
-        r2Object = await r2Bucket.get(prefixed, getOptions);
+      let r2Object: any = null;
+      let matchedPath = targetPath;
+      for (const candidate of candidatePaths) {
+        r2Object = await r2Bucket.get(candidate, getOptions);
+        if (!r2Object && env?.R2_PREFIX) {
+          const prefixed = `${env.R2_PREFIX.replace(/\/+$/, '')}/${candidate}`;
+          r2Object = await r2Bucket.get(prefixed, getOptions);
+        }
+        if (r2Object) {
+          matchedPath = candidate;
+          break;
+        }
       }
 
       if (!r2Object) {
@@ -193,7 +254,7 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
       headers.set('etag', r2Object.httpEtag);
       headers.set('accept-ranges', 'bytes');
       if (!headers.has('content-type') || headers.get('content-type') === 'application/octet-stream') {
-        headers.set('content-type', getMimeType(targetPath));
+        headers.set('content-type', getMimeType(matchedPath));
       }
       headers.set(
         'cache-control',
@@ -235,11 +296,6 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
 
   try {
     const normalizedBase = upstreamBase.endsWith('/') ? upstreamBase : `${upstreamBase}/`;
-    const encodedSegments = targetPath
-      .split('/')
-      .map((segment) => encodeURIComponent(segment))
-      .join('/');
-    const targetUrl = new URL(encodedSegments, normalizedBase).toString();
 
     const forwardRequestHeaders = new Headers();
     const headersToForward = [
@@ -255,13 +311,35 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
       if (val) forwardRequestHeaders.set(h, val);
     }
 
-    const upstreamRes = await fetch(targetUrl, {
-      method: isHead ? 'HEAD' : 'GET',
-      headers: forwardRequestHeaders,
-    });
+    let upstreamRes: Response | null = null;
+    let matchedPath = targetPath;
 
-    if (!upstreamRes.ok && upstreamRes.status !== 304 && upstreamRes.status !== 206) {
-      if (upstreamRes.status === 404) {
+    for (const candidate of candidatePaths) {
+      const encodedSegments = candidate
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      const targetUrl = new URL(encodedSegments, normalizedBase).toString();
+
+      const res = await fetch(targetUrl, {
+        method: isHead ? 'HEAD' : 'GET',
+        headers: forwardRequestHeaders,
+      });
+
+      if (res.ok || res.status === 304 || res.status === 206) {
+        upstreamRes = res;
+        matchedPath = candidate;
+        break;
+      }
+
+      if (res.status !== 404) {
+        upstreamRes = res;
+        break;
+      }
+    }
+
+    if (!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 304 && upstreamRes.status !== 206)) {
+      if (!upstreamRes || upstreamRes.status === 404) {
         return new Response(JSON.stringify({ error: `Exhibit not found: ${targetPath}` }), {
           status: 404,
           headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
@@ -297,7 +375,7 @@ export async function handleBlobRequest(ctx: BlobFunctionContext): Promise<Respo
       !responseHeaders.has('content-type') ||
       responseHeaders.get('content-type') === 'application/octet-stream'
     ) {
-      responseHeaders.set('content-type', getMimeType(targetPath));
+      responseHeaders.set('content-type', getMimeType(matchedPath));
     }
     responseHeaders.set(
       'cache-control',
