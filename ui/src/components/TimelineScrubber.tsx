@@ -109,16 +109,25 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   useLayoutEffect(() => {
     const el = expandedContentRef.current;
     if (!el) return;
-    const CARD_CHROME = 48 + 2; // p-6 top + bottom, 1px border top + bottom
     const measure = () => {
-      const h = el.offsetHeight + CARD_CHROME;
+      // Card padding is responsive (p-4 / p-6), so read it instead of hard-coding it
+      const card = cardRef.current;
+      const cs = card ? getComputedStyle(card) : null;
+      const chrome = cs
+        ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+        : 50;
+      const h = el.offsetHeight + chrome;
       if (h > 80) setNaturalHeight(h);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, []);
 
   // When the scrubber lands back in the page flow it jumps from its fixed dock position to its slot.
@@ -190,6 +199,17 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isSticky || !isHovered) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
+        setIsHovered(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [isSticky, isHovered]);
 
   const handleCardMouseEnter = () => {
     if (leaveCardTimeoutRef.current) {
@@ -383,12 +403,21 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       setDragRange(null);
     };
 
+    const handlePointerCancel = () => {
+      isPointerDownRef.current = false;
+      hasDraggedRef.current = false;
+      setIsDragging(false);
+      setDragRange(null);
+    };
+
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
 
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, [
     dragRange,
@@ -455,7 +484,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     <div
       ref={containerRef}
       style={{ minHeight: isSticky ? `${naturalHeight}px` : undefined }}
-      className="relative mb-8"
+      className="relative mb-5 sm:mb-8"
     >
       <div
         ref={dockRef}
@@ -467,7 +496,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         style={isSticky ? { top: `${navOffset}px` } : undefined}
       >
         <div
-          className={isSticky ? 'max-w-[1700px] mx-auto px-6 lg:px-10 pointer-events-auto' : ''}
+          className={isSticky ? 'max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-10 pointer-events-auto' : ''}
           onMouseEnter={handleCardMouseEnter}
           onMouseLeave={handleCardMouseLeave}
         >
@@ -482,9 +511,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             className={`w-full transition-all ${SMOOTH} select-none ${
               isSticky
                 ? isExpanded
-                  ? 'glass-panel rounded-2xl p-6 border border-slate-300/90 shadow-2xl backdrop-blur-2xl bg-white/95 relative'
-                  : 'glass-panel rounded-2xl px-5 py-2.5 border border-white/90 shadow-lg backdrop-blur-xl bg-white/90 hover:bg-white hover:shadow-xl cursor-pointer'
-                : 'glass-panel rounded-2xl p-6 border border-white/80 shadow-sm relative'
+                  ? 'glass-panel rounded-2xl p-4 sm:p-6 border border-slate-300/90 shadow-2xl backdrop-blur-2xl bg-white/95 relative'
+                  : 'glass-panel rounded-2xl px-3 sm:px-5 py-2.5 border border-white/90 shadow-lg backdrop-blur-xl bg-white/90 hover:bg-white hover:shadow-xl cursor-pointer'
+                : 'glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 shadow-sm relative'
             }`}
           >
             {/* Shrunk Semi-Revealed View: collapses to zero height instead of unmounting so the card morphs */}
@@ -497,23 +526,23 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               }`}
             >
               <div className="min-h-0 overflow-hidden">
-                <div className="flex items-center justify-between gap-4 min-h-[36px]">
+                <div className="flex items-center justify-between gap-2 sm:gap-4 min-h-[36px]">
                   {/* Left: Title & Active Range Badge */}
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-slate-900 animate-pulse" />
-                      <span className="font-semibold text-slate-800 text-xs mono tracking-tight">
+                      <span className="font-semibold text-slate-800 text-xs mono tracking-tight hidden sm:inline">
                         EVENT DENSITY
                       </span>
                     </div>
 
                     {activeRange ? (
                       <div className="flex items-center gap-1.5 ml-1">
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums">
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums whitespace-nowrap">
                           <span>{displayLabel}</span>
                           <span className="text-slate-400 font-normal">
-                            ({selectedExhibitsCount.toLocaleString()}{' '}
-                            {selectedExhibitsCount === 1 ? 'record' : 'records'})
+                            ({selectedExhibitsCount.toLocaleString()}<span className="hidden sm:inline">{' '}
+                            {selectedExhibitsCount === 1 ? 'record' : 'records'}</span>)
                           </span>
                         </span>
                         <button
@@ -536,7 +565,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                   </div>
 
                   {/* Center: Mini Density Sparkline (108 months) */}
-                  <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-2 opacity-85">
+                  <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-0 sm:px-2 opacity-85">
                     {YEARS.map((yr) => (
                       <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
                         {Array.from({ length: 12 }, (_, monthIdx) => {
@@ -570,7 +599,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                   {/* Right: Expand Prompt */}
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] mono text-slate-600 bg-slate-100/90 hover:bg-slate-200/90 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs">
-                      <span>Hover to filter</span>
+                      <span className="hidden sm:inline">Hover to filter</span>
+                      <span className="sm:hidden">Filter</span>
                       <ChevronDown className="w-3 h-3 text-slate-400" />
                     </span>
                   </div>
@@ -590,10 +620,11 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               <div className="min-h-0 overflow-hidden">
                 <div ref={expandedContentRef}>
                   {/* Top Controls Bar */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-5 gap-3 min-h-[32px]">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 mb-3 sm:mb-5 gap-2 sm:gap-3 min-h-[32px]">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-slate-800 text-sm tracking-tight shrink-0">
-                        CHRONOLOGICAL EVENT DENSITY
+                      <span className="font-semibold text-slate-800 text-xs sm:text-sm tracking-tight shrink-0">
+                        <span className="sm:hidden">EVENT DENSITY</span>
+                        <span className="hidden sm:inline">CHRONOLOGICAL EVENT DENSITY</span>
                       </span>
 
                       {/* Smoothly Transitioning Range Badge */}
@@ -632,8 +663,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       </div>
 
                       {!activeRange && (
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 hidden sm:inline-block transition-opacity duration-200">
-                          Drag across or click two months to select range
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 transition-opacity duration-200">
+                          <span className="hidden sm:inline">Drag across or click two months to select range</span>
+                          <span className="sm:hidden">Drag or tap months · tap a year</span>
                         </span>
                       )}
                     </div>
@@ -680,9 +712,22 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     </div>
 
                     {isSticky && (
-                      <span className="text-[10px] text-slate-400 mono hidden sm:inline-block">
-                        Move mouse out to collapse
-                      </span>
+                      <>
+                        <span className="text-[10px] text-slate-400 mono hidden sm:inline-block">
+                          Move mouse out to collapse
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsHovered(false);
+                          }}
+                          className="sm:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1 cursor-pointer"
+                        >
+                          <ChevronDown className="w-3 h-3 rotate-180" />
+                          <span>Collapse</span>
+                        </button>
+                      </>
                     )}
                   </div>
 
@@ -722,13 +767,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       onPointerDown={handlePointerDown}
                       onPointerMove={handleHistogramPointerMove}
                       onPointerLeave={handleHistogramPointerLeave}
-                      className="relative h-24 flex items-end gap-3 sm:gap-4 md:gap-5 px-1 cursor-crosshair touch-none select-none"
+                      className="relative h-24 flex items-end gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 cursor-crosshair touch-pan-y select-none"
                     >
                       {YEARS.map((yr) => (
                         <div
                           key={`bars-col-${yr}`}
                           data-year-col={yr}
-                          className="flex-1 flex items-end gap-[1.5px] sm:gap-[2.5px] h-full"
+                          className="flex-1 flex items-end gap-[0.5px] sm:gap-[2.5px] h-full"
                         >
                           {Array.from({ length: 12 }, (_, monthIdx) => {
                             const monthNumber = monthIdx + 1;
@@ -777,7 +822,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     </div>
 
                     {/* 2. Year Selection Buttons (Independent Row - Never conflicts with month drag) */}
-                    <div className="flex items-center gap-3 sm:gap-4 md:gap-5 px-1 mt-3">
+                    <div className="flex items-center gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 mt-3">
                       {YEARS.map((yr) => {
                         const isYearFullySelected =
                           activeRange &&
@@ -800,7 +845,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                 e.preventDefault();
                                 handleYearClick(yr);
                               }}
-                              className={`text-xs mono font-semibold transition-all cursor-pointer px-2.5 py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
+                              className={`text-[10px] sm:text-xs mono font-semibold transition-all cursor-pointer px-0 md:px-2.5 py-2 sm:py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
                                 isYearFullySelected
                                   ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
                                   : isYearPartiallySelected
@@ -813,7 +858,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                   : `Click to filter to year ${yr}`
                               }
                             >
-                              <span>{yr}</span>
+                              <span className="sm:hidden">’{String(yr).slice(2)}</span>
+                              <span className="hidden sm:inline">{yr}</span>
                             </button>
                           </div>
                         );

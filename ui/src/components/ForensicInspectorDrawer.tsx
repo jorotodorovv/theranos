@@ -222,7 +222,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
         className="absolute inset-0 bg-slate-900/25 backdrop-blur-sm transition-opacity"
       />
 
-      <aside data-lenis-prevent className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-6 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-200">
+      <aside data-lenis-prevent className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-4 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto overscroll-contain animate-in slide-in-from-right duration-200">
         <div>
           {/* Top Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
@@ -322,7 +322,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     <Volume2 className="w-4 h-4 text-purple-700" />
                     Audio Track Player
                   </span>
-                  <span className="mono text-[10px] text-purple-700 bg-white/80 px-2 py-0.5 rounded border border-purple-200 truncate max-w-[200px]">
+                  <span className="mono text-[10px] text-purple-700 bg-white/80 px-2 py-0.5 rounded border border-purple-200 truncate max-w-[140px] sm:max-w-[200px]">
                     {data.audio_file || 'Recording.wav'}
                   </span>
                 </div>
@@ -452,7 +452,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
               <div className="text-[10px] mono text-slate-400 flex items-center justify-between pt-2 border-t border-slate-200/60">
                 <span>Source: Blob Storage Asset</span>
-                <span className="truncate max-w-[260px]">{imageBlobUrl}</span>
+                <span className="truncate max-w-[180px] sm:max-w-[260px]">{imageBlobUrl}</span>
               </div>
             </div>
           ) : isAttachmentExhibit && data.attachment ? (
@@ -658,7 +658,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
 
               {/* Chat Messages Stream (no horizontal side scroll) */}
-              <div className="space-y-3 pt-1 max-h-[460px] overflow-y-auto overflow-x-hidden px-2 overscroll-x-contain">
+              <div className="space-y-3 pt-1 max-h-[60vh] sm:max-h-[460px] overflow-y-auto overflow-x-hidden px-2 overscroll-x-contain">
                 {chatMessages.map((msg, idx) => {
                   const isMsgSunny =
                     msg.from.includes('Sunny') || msg.from.includes('Balwani');

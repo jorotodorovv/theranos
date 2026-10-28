@@ -72,7 +72,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
   const isMultiActive = selectedActors.length > 0;
 
   return (
-    <div ref={popoverRef} className="relative">
+    <div ref={popoverRef} className="xl:relative">
       {/* Navbar Trigger Button */}
       <button
         type="button"
@@ -137,7 +137,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
 
       {/* Large Solid Modern Popover Dropdown Menu (Opaque & High Contrast) */}
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[390px] max-w-[92vw] rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2.5 w-[390px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="p-3.5 bg-slate-50 border-b border-slate-200">
             <div className="flex items-center justify-between mb-2.5">
@@ -169,7 +169,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name, role, or institution..."
-                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-white border border-slate-300 placeholder-slate-400 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-sm"
+                className="w-full pl-9 pr-8 py-2 text-base lg:text-xs rounded-xl bg-white border border-slate-300 placeholder-slate-400 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-sm"
               />
               {search && (
                 <button
@@ -184,7 +184,7 @@ export const ActorAccountSwitcherTrigger: React.FC<ActorAccountSwitcherTriggerPr
           </div>
 
           {/* Account Options List (Opaque White, Crisp Contrast) */}
-          <div data-lenis-prevent className="max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white">
+          <div data-lenis-prevent className="max-h-[50vh] xl:max-h-[390px] overflow-y-auto p-2 space-y-1 bg-white">
             {/* "All People" Option */}
             {!search && (
               <button
