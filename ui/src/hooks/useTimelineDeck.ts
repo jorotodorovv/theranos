@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useRef } from 'react';
+import { useMemo, useCallback } from 'react';
 import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
 import type {
   RawEvidenceItem,
@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { groupTimelineEvents } from '../utils/timelineQueryEngine';
 import type { TimelineApiResponse } from '../utils/timelineApi';
+import { EMPTY_COUNTS, type CountSummary } from '../utils/counts';
 
 export { groupTimelineEvents };
 
@@ -22,8 +23,10 @@ export interface TimelineDeckResult {
   trackMonthDensity: Record<string, Record<string, number>>;
   actorsList: string[];
   actorProfiles: ActorAccountSummary[];
+  totals: CountSummary;
+  trackTotals: Record<string, CountSummary> | null;
   totalRecords: number;
-  visibleCards: number;
+  actorScopeRecords: number;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => Promise<any>;
@@ -45,6 +48,10 @@ const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
   }
   return counts;
 })();
+
+const EMPTY_TRACK_MONTH_DENSITY: Record<string, Record<string, number>> = {};
+const EMPTY_ACTOR_PROFILES: ActorAccountSummary[] = [];
+const EMPTY_ACTORS_LIST: string[] = [];
 
 async function fetchTimelinePage(
   options: DeckFilterOptions,
@@ -174,64 +181,19 @@ export function useTimelineDeck(
 
   const firstPage = query.data?.pages?.[0];
 
-  // Retain metadata across filter transitions so controls like the actor switcher never blink or empty out
-  const metaRef = useRef<{
-    yearDensity: Record<number, number>;
-    monthDensity: Record<string, number>;
-    totalMonthDensity: Record<string, number>;
-    trackMonthDensity: Record<string, Record<string, number>>;
-    actorProfiles: ActorAccountSummary[];
-    actorsList: string[];
-    totalRecords: number;
-  }>({
-    yearDensity: DEFAULT_YEAR_DENSITY,
-    monthDensity: DEFAULT_MONTH_DENSITY,
-    totalMonthDensity: DEFAULT_MONTH_DENSITY,
-    trackMonthDensity: {},
-    actorProfiles: [],
-    actorsList: [],
-    totalRecords: 0,
-  });
+  // `keepPreviousData` keeps the previous response on screen while a new filter set loads, so every
+  // count below is always the server's live answer for the filters that are active.
+  const yearDensity = firstPage?.yearDensity ?? DEFAULT_YEAR_DENSITY;
+  const monthDensity = firstPage?.monthDensity ?? DEFAULT_MONTH_DENSITY;
+  const totalMonthDensity = firstPage?.totalMonthDensity ?? DEFAULT_MONTH_DENSITY;
+  const trackMonthDensity = firstPage?.trackMonthDensity ?? EMPTY_TRACK_MONTH_DENSITY;
+  const totals = firstPage?.totals ?? EMPTY_COUNTS;
+  const trackTotals = firstPage?.trackTotals ?? null;
+  const actorProfiles = firstPage?.actorProfiles ?? EMPTY_ACTOR_PROFILES;
+  const actorsList = firstPage?.actorsList ?? EMPTY_ACTORS_LIST;
+  const totalRecords = firstPage?.totalRecords ?? 0;
+  const actorScopeRecords = firstPage?.actorScopeRecords ?? totalRecords;
 
-  if (firstPage) {
-    if (firstPage.yearDensity && Object.keys(firstPage.yearDensity).length > 0) {
-      metaRef.current.yearDensity = firstPage.yearDensity;
-    }
-    if (firstPage.monthDensity && Object.keys(firstPage.monthDensity).length > 0) {
-      metaRef.current.monthDensity = firstPage.monthDensity;
-    }
-    if (firstPage.totalMonthDensity && Object.keys(firstPage.totalMonthDensity).length > 0) {
-      metaRef.current.totalMonthDensity = firstPage.totalMonthDensity;
-    }
-    if (firstPage.trackMonthDensity) {
-      metaRef.current.trackMonthDensity = firstPage.trackMonthDensity;
-    }
-    if (firstPage.actorProfiles && firstPage.actorProfiles.length > 0) {
-      metaRef.current.actorProfiles = firstPage.actorProfiles;
-    }
-    if (firstPage.actorsList && firstPage.actorsList.length > 0) {
-      metaRef.current.actorsList = firstPage.actorsList;
-    }
-    if (typeof firstPage.totalRecords === 'number' && firstPage.totalRecords > 0) {
-      metaRef.current.totalRecords = firstPage.totalRecords;
-    }
-  }
-
-  const yearDensity = firstPage?.yearDensity || metaRef.current.yearDensity;
-  const monthDensity = firstPage?.monthDensity || metaRef.current.monthDensity;
-  const totalMonthDensity = firstPage?.totalMonthDensity || metaRef.current.totalMonthDensity;
-  const trackMonthDensity = firstPage?.trackMonthDensity || metaRef.current.trackMonthDensity;
-  const actorProfiles =
-    firstPage?.actorProfiles && firstPage.actorProfiles.length > 0
-      ? firstPage.actorProfiles
-      : metaRef.current.actorProfiles;
-  const actorsList =
-    firstPage?.actorsList && firstPage.actorsList.length > 0
-      ? firstPage.actorsList
-      : metaRef.current.actorsList;
-  const totalRecords =
-    firstPage?.totalRecords ?? (metaRef.current.totalRecords || cards.length);
-  
   const prefetchNextPage = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) {
       query.fetchNextPage();
@@ -249,8 +211,10 @@ export function useTimelineDeck(
     trackMonthDensity,
     actorsList,
     actorProfiles,
+    totals,
+    trackTotals,
     totalRecords,
-    visibleCards: cards.length,
+    actorScopeRecords,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,

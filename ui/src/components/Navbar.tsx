@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
+import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
   searchQuery: string;
@@ -17,8 +18,10 @@ interface NavbarProps {
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
-  totalRecords: number;
-  visibleCards: number;
+  /** Records / cards / exhibits matching every active filter. */
+  totals: CountSummary;
+  /** Records matching every filter except the person selection. */
+  actorScopeRecords: number;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -33,10 +36,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onResetAll,
   setSelectedTrack,
   actorProfiles,
-  totalRecords,
-  visibleCards,
+  totals,
+  actorScopeRecords,
 }) => {
-  const formattedTotal = (totalRecords || 1552).toLocaleString();
+  const formattedTotal = totals.records.toLocaleString();
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
@@ -69,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${formattedTotal} records, quotes, actors, transcripts, Bates...`}
+              placeholder="Search records, quotes, actors, transcripts, Bates..."
               className="w-full pl-10 pr-9 py-2 text-xs md:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm"
             />
             {searchQuery && (
@@ -88,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             selectedActors={selectedActors}
             onToggleActor={onToggleActor}
             onClearActors={onClearActors}
-            totalRecords={totalRecords}
+            totalRecords={actorScopeRecords}
           />
 
           <ExhibitTypeFilter
@@ -102,20 +105,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-3">
           <div
             className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
-            title={`${visibleCards.toLocaleString()} exhibit cards displayed • ${formattedTotal} total trial evidence records in repository`}
+            title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
           >
-            <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              <span className="font-semibold text-slate-900">
-                {visibleCards.toLocaleString()}
-              </span>
-              <span className="text-slate-500">cards visible</span>
-            </div>
-            <span className="text-slate-300">•</span>
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-900">{formattedTotal}</span>
-              <span className="text-slate-500">trial records</span>
-            </div>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span className="font-semibold text-slate-900">{formattedTotal}</span>
+            <span className="text-slate-500">{pluralize(totals.records, 'record')}</span>
           </div>
         </div>
       </div>

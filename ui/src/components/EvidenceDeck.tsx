@@ -11,6 +11,7 @@ import {
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
+import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 import { Loader2 } from 'lucide-react';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
@@ -18,6 +19,9 @@ export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_CO
 
 interface EvidenceDeckProps {
   cards: TimelineCard[];
+  searchQuery?: string;
+  /** Server-side records / cards / exhibits per track under all active filters (not just the loaded pages). */
+  trackTotals?: Record<string, CountSummary> | null;
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedActors?: string[];
@@ -30,6 +34,8 @@ interface EvidenceDeckProps {
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
+  searchQuery = '',
+  trackTotals = null,
   onSelectCard,
   selectedActors = [],
   onToggleActor,
@@ -215,6 +221,18 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
+  // Column badges count records (the same unit as the navbar total, so the three always add up to it);
+  // the tooltip breaks that down into cards and distinct exhibits. Until the server answers, fall back
+  // to what has been loaded so far.
+  const trackBadge = (track: TimelineCard['track'], loaded: TimelineCard[]) => {
+    const t = trackTotals?.[track];
+    const records = t?.records ?? loaded.reduce((n, c) => n + c.message_count, 0);
+    return {
+      label: `${records.toLocaleString()} ${pluralize(records, 'record')}`,
+      title: t ? describeCounts(t) : undefined,
+    };
+  };
+
   // Helper to render segmented vertical timeline tracks for a column
   const renderColumnLineSegments = (
     colCards: TimelineCard[],
@@ -231,7 +249,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
     const trackColorClasses = {
       public_representation: 'via-teal-400/50',
-      regulatory: 'via-amber-400/50',
+      regulatory: 'via-violet-400/50',
       private_reality: 'via-rose-400/50',
     }[track];
 
@@ -294,20 +312,20 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs">
-              {publicCards.length} {publicCards.length === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+              {trackBadge('public_representation', publicCards).label}
             </span>
           </div>
         </div>
 
         {/* Track 2: Regulatory & Audits */}
-        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-amber-300/70 hover:shadow-md">
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500 via-amber-400 to-transparent" />
+        <div className="glass-card relative overflow-hidden rounded-2xl p-3 sm:px-4 sm:py-3.5 border border-white/80 shadow-sm bg-white/70 backdrop-blur-md transition-all hover:border-violet-300/70 hover:shadow-md">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-violet-400 to-transparent" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-30"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-30"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.7)]"></span>
               </span>
               <div className="min-w-0">
                 <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase mono truncate">
@@ -316,8 +334,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs">
-              {regulatoryCards.length} {regulatoryCards.length === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+              {trackBadge('regulatory', regulatoryCards).label}
             </span>
           </div>
         </div>
@@ -338,8 +356,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs">
-              {privateCards.length} {privateCards.length === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+              {trackBadge('private_reality', privateCards).label}
             </span>
           </div>
         </div>
@@ -386,7 +404,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 className="flex items-center justify-center pointer-events-none px-4"
               >
                 <div
-                  className="relative pointer-events-auto mx-4 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
+                  className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
                   title={marker.era.summary}
                 >
                   {/* Steady Glow Dot matching era color */}
@@ -422,7 +440,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {publicCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No public exhibits in current view.
+              No public representation records in current view.
             </div>
           ) : (
             publicCards.map((card) => {
@@ -467,6 +485,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -490,7 +509,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {regulatoryCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No regulatory exhibits in current view.
+              No regulatory records in current view.
             </div>
           ) : (
             regulatoryCards.map((card) => {
@@ -519,13 +538,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   >
                     <div
                       style={{ left: '-27px' }}
-                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-amber-400 group-hover/lineage:ring-4 group-hover/lineage:ring-amber-100/70 group-hover/lineage:scale-110"
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-violet-400 group-hover/lineage:ring-4 group-hover/lineage:ring-violet-100/70 group-hover/lineage:scale-110"
                     >
-                      <div className="w-1.5 h-1.5 rounded-full bg-amber-500 transition-all duration-200 group-hover/lineage:bg-amber-600 group-hover/lineage:shadow-[0_0_6px_rgba(245,158,11,0.8)]" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-violet-500 transition-all duration-200 group-hover/lineage:bg-violet-600 group-hover/lineage:shadow-[0_0_6px_rgba(139,92,246,0.8)]" />
                     </div>
                     <div
                       style={{ left: '-13px', width: '14px' }}
-                      className="absolute h-[1.5px] bg-gradient-to-r from-amber-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-amber-500 group-hover/lineage:to-amber-300"
+                      className="absolute h-[1.5px] bg-gradient-to-r from-violet-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-violet-500 group-hover/lineage:to-violet-300"
                     />
                   </div>
 
@@ -535,6 +554,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -558,7 +578,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {privateCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No private reality exhibits in current view.
+              No private reality records in current view.
             </div>
           ) : (
             privateCards.map((card) => {
@@ -603,6 +623,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -627,7 +648,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
         {sortedCards.length === 0 ? (
           <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
-            No exhibits match the current filter.
+            No records match the current filter.
           </div>
         ) : (
           sortedCards.map((card, idx) => {
@@ -680,7 +701,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                           isPublic
                             ? 'bg-teal-500 shadow-[0_0_4px_rgba(20,184,166,0.6)]'
                             : isRegulatory
-                            ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.6)]'
+                            ? 'bg-violet-500 shadow-[0_0_4px_rgba(139,92,246,0.6)]'
                             : 'bg-rose-500 shadow-[0_0_4px_rgba(244,63,94,0.6)]'
                         }`}
                       />
@@ -694,6 +715,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       onSelect={onSelectCard}
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
+                      searchQuery={searchQuery}
                     />
                   ) : (
                     <div
@@ -716,7 +738,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         <div className="flex items-center justify-center py-10 gap-3 text-slate-500 animate-pulse">
           <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
           <span className="text-xs mono tracking-wide">
-            Buffering incoming chronological exhibits ahead of scroll...
+            Buffering incoming chronological cards ahead of scroll...
           </span>
         </div>
       )}
@@ -726,7 +748,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         <div className="flex items-center justify-center py-12 text-slate-400">
           <div className="h-[1px] w-24 bg-gradient-to-r from-transparent to-slate-300/80" />
           <span className="px-4 text-[11px] mono text-slate-400 tracking-wider uppercase">
-            Timeline Chronicle Complete • {sortedCards.length} exhibits loaded
+            Timeline Chronicle Complete • {sortedCards.length} {pluralize(sortedCards.length, 'card')} loaded
           </span>
           <div className="h-[1px] w-24 bg-gradient-to-l from-transparent to-slate-300/80" />
         </div>
