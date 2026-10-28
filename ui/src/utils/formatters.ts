@@ -1,4 +1,4 @@
-import { resolveBlobUrl } from "./blob";
+import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from "./blob";
 export interface TranscriptTurn {
   speaker: string;
   paragraphs: string[];
@@ -249,14 +249,15 @@ export function parseTranscriptTurns(
 
 export function resolveBlobUrls(options: {
   exhibit: string;
-  page: number;
-  baseUrl: string;
+  page?: number | null;
+  baseUrl?: string;
   audioFile?: string | null;
   audioUrl?: string | null;
   filename?: string | null;
 }) {
   const { exhibit, page, baseUrl, audioFile, audioUrl, filename } = options;
-  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const rawBase = baseUrl || DEFAULT_BLOB_BASE_URL;
+  const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
   const hasRealPdfFilename =
     Boolean(filename) &&
