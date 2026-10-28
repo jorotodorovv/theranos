@@ -1,4 +1,4 @@
--- D1 / SQLite schema for the timeline edge API. Idempotent: safe to re-run.
+-- SQLite schema for the timeline test suite and local migration. Idempotent: safe to re-run.
 -- Multi-table normalized architecture:
 --   - cards: lean hot table with materialized filter columns and lightweight summary preview JSON
 --   - card_details: cold inspector-only payload (full transcripts, email bodies, full message logs)
@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS card_tags (
 
 CREATE INDEX IF NOT EXISTS idx_card_tags_card ON card_tags (card_id, tag);
 
--- Unfiltered aggregates (year/month/track density, actor profiles, record count), written by db-sync
+-- Unfiltered aggregates (year/month/track density, actor profiles, record count), written by database sync
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

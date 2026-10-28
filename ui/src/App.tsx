@@ -73,7 +73,7 @@ function TimelineApp() {
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
 
-  // Debounce search input so typing a phrase fires 1 D1 query instead of 1 per keystroke
+  // Debounce search input so typing a phrase fires 1 database query instead of 1 per keystroke
   useEffect(() => {
     if (!searchQuery.trim()) {
       setDebouncedSearchQuery('');
