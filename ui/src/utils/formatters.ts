@@ -1,3 +1,4 @@
+import { resolveBlobUrl } from "./blob";
 export interface TranscriptTurn {
   speaker: string;
   paragraphs: string[];
@@ -185,8 +186,9 @@ export function parseTranscriptTurns(
 ): TranscriptTurn[] {
   if (!transcript || !transcript.trim()) return [];
 
+  // Match standard courtroom transcript speaker tags e.g. "Elizabeth Holmes:", "Roger Parloff:", "Speaker 1:", "Questioner:"
   const speakerPattern =
-    /(?:^|\n)\s*(Questioner|Larry Gertis|Elizabeth Holmes|Operator\s*\/\s*Elizabeth Holmes|Investor\s*\/\s*Operator|Operator)\s*:\s*/gi;
+    /(?:^|\n)\s*([A-Z][A-Za-z0-9\s./\u2013\u2014'-]{1,40}?)\s*:\s*/g;
 
   const matches = Array.from(transcript.matchAll(speakerPattern));
   if (matches.length === 0) {
@@ -217,6 +219,10 @@ export function parseTranscriptTurns(
       rawSpeaker = "Investor Questioner";
     } else if (/Operator\s*\/\s*Elizabeth Holmes/i.test(rawSpeaker)) {
       rawSpeaker = "Investor / Operator";
+    } else if (/^Speaker 1$/i.test(rawSpeaker)) {
+      rawSpeaker = "Investigative Journalist";
+    } else if (/^Speaker 2$/i.test(rawSpeaker)) {
+      rawSpeaker = "Elizabeth Holmes";
     }
 
     const contentStart = (match.index ?? 0) + match[0].length;
@@ -266,15 +272,18 @@ export function resolveBlobUrls(options: {
 
   const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 
-  const hasRealAudioUrl =
-    Boolean(audioUrl) && !audioUrl!.includes("blob.yourdomain.com");
+  let resolvedAudioTarget = "";
+  if (audioUrl) {
+    resolvedAudioTarget = audioUrl;
+  } else if (audioFile) {
+    const clean = audioFile.replace(/^\/+/, "");
+    resolvedAudioTarget = clean.startsWith("audio/") ? clean : `audio/${clean}`;
+  } else {
+    const defaultName = exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`;
+    resolvedAudioTarget = `audio/${defaultName}`;
+  }
 
-  const resolvedAudioFile =
-    audioFile ||
-    (exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`);
-  const blobAudioUrl = hasRealAudioUrl
-    ? audioUrl!
-    : `${normalizedBase}audio/${encodeURIComponent(resolvedAudioFile)}`;
+  const blobAudioUrl = resolveBlobUrl(resolvedAudioTarget, normalizedBase);
 
   return {
     normalizedBase,
