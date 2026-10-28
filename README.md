@@ -4,9 +4,9 @@
 
 Created in [T3 Code](https://t3.codes).
 
-## Timeline Database & Multi-Provider AI Pipeline (Cloudflare D1 + R2 Exhibits)
+## Timeline Database & Multi-Provider AI Pipeline (PostgreSQL + R2 Exhibits)
 
-The project extracts trial exhibits via a multi-provider AI pipeline (`theranos_parser/ai_extractor.py`) and stores all timeline records canonically in a single-tier **Cloudflare D1** schema (`theranos-timeline`, schema in `ui/db/schema.sql`), while using **Cloudflare R2** (`theranos-exhibits`) for exhibit asset files (`.pdf`, `.xlsx`, `.wav`, `.png`):
+The project extracts trial exhibits via a multi-provider AI pipeline (`theranos_parser/ai_extractor.py`) and stores all timeline records canonically in a normalized **PostgreSQL** schema (schema in `ui/db/schema.postgres.sql`), while using **Cloudflare R2** (`theranos-exhibits`) for exhibit asset files (`.pdf`, `.xlsx`, `.wav`, `.png`):
 
 1. **Multi-Provider AI Extraction (`theranos_parser/ai_extractor.py`)**:
    - Native PDF multimodal extraction via the Google Gemini model family (`gemini-3.5-flash-lite` -> `gemini-3.5-flash` -> `gemini-3.1-flash-lite` -> `gemini-3.8-flash` -> `gemini-3.7-flash` -> `gemini-3.6-flash` -> `gemini-3-flash-preview`) with automatic rotation on rate limits (`429`/`503`) and resumable Files API uploads for large PDFs.
@@ -15,7 +15,7 @@ The project extracts trial exhibits via a multi-provider AI pipeline (`theranos_
 2. **Single-Tier `cards` Schema (`cards`, `card_actors`, `card_tags`, `meta`)**:
    - Lightweight timeline cards stored directly in `cards` with indexed `exhibit` and lowercase `search_text` columns (eliminating duplicate `raw_evidence` and `cards_fts` shadow tables).
 
-The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by Cloudflare D1 and short-lived edge caching (`s-maxage=300`). Counts and densities are computed live from `cards` on every first-page request, so they always match the active filters.
+The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by PostgreSQL (Hyperdrive / Neon) and short-lived edge caching (`s-maxage=300`). Counts and densities are computed live from `cards` on every first-page request, so they always match the active filters.
 
 ### Glossary: record vs. card vs. exhibit
 
@@ -37,14 +37,9 @@ The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.
   ```bash
   uv run python ./scripts/cand_sync.py ingest --batch 1
   ```
-- **Re-compile / Sync Cards in Cloudflare D1**:
+- **Sync Cards to PostgreSQL**:
   ```bash
-  cd ui && bun run db:sync
-  ```
-- **Import / Export JSON**:
-  ```bash
-  cd ui && bun run db:export out.json
-  cd ui && bun run db:import in.json
+  cd ui && POSTGRES_URL="postgresql://..." bun run db:sync
   ```
 - **Local Dev**:
   ```bash

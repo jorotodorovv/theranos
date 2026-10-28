@@ -18,28 +18,24 @@ import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
 import type { CountSummary } from '../utils/counts';
 
-/** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or HTTP D1. */
-export interface D1Like {
-  prepare(sql: string): D1StatementLike;
+/** Database interface for executing prepared SQL queries against PostgreSQL. */
+export interface DbLike {
+  prepare(sql: string): DbStatementLike;
 }
-export interface D1StatementLike {
-  bind(...values: unknown[]): D1StatementLike;
+export interface DbStatementLike {
+  bind(...values: unknown[]): DbStatementLike;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
 }
 
-export interface CloudflareHttpD1Config {
-  accountId?: string;
-  databaseId?: string;
-  apiToken?: string;
-  preferHttp?: boolean;
-}
+export type D1Like = DbLike;
+export type D1StatementLike = DbStatementLike;
 
 export interface PostgresQueryable {
   query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>;
 }
 
-export function createPostgresD1(queryable: PostgresQueryable): D1Like {
+export function createPostgresDb(queryable: PostgresQueryable): DbLike {
   function toPgSql(sql: string): string {
     const parts = sql.split("?");
     let out = parts[0];
@@ -67,7 +63,7 @@ export function createPostgresD1(queryable: PostgresQueryable): D1Like {
     });
   }
 
-  const makeStmt = (sql: string, bound: unknown[] = []): D1StatementLike => ({
+  const makeStmt = (sql: string, bound: unknown[] = []): DbStatementLike => ({
     bind: (...values: unknown[]) => makeStmt(sql, values),
     all: async <T = Record<string, unknown>>() => {
       const results = await safeQuery<T>(sql, bound);
@@ -84,65 +80,7 @@ export function createPostgresD1(queryable: PostgresQueryable): D1Like {
   };
 }
 
-const proc = (globalThis as any).process;
-export const DEFAULT_CLOUDFLARE_ACCOUNT_ID: string = proc?.env?.CLOUDFLARE_ACCOUNT_ID || '';
-export const DEFAULT_D1_DATABASE_ID: string = proc?.env?.D1_DATABASE_ID || '';
-
-/**
- * Creates a D1Like client backed by the Cloudflare D1 HTTP REST API.
- * Used in local development (`vite dev`) or environments where `CLOUDFLARE_API_TOKEN` is supplied
- * instead of a Worker `env.DB` binding.
- */
-export function createCloudflareHttpD1(config: CloudflareHttpD1Config = {}): D1Like {
-  const accountId = config.accountId || DEFAULT_CLOUDFLARE_ACCOUNT_ID;
-  const databaseId = config.databaseId || DEFAULT_D1_DATABASE_ID;
-  const apiToken = config.apiToken || '';
-  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
-
-  async function runQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
-    if (!apiToken) {
-      throw new Error('Cloudflare D1 binding (env.DB) or CLOUDFLARE_API_TOKEN is required');
-    }
-    if (!accountId || !databaseId) {
-      throw new Error('CLOUDFLARE_ACCOUNT_ID and D1_DATABASE_ID are required when using CLOUDFLARE_API_TOKEN');
-    }
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ sql, params }),
-    });
-    if (!res.ok) {
-      throw new Error(`Cloudflare D1 HTTP error (${res.status}): ${await res.text()}`);
-    }
-    const payload = (await res.json()) as {
-      success: boolean;
-      errors?: Array<{ message: string }>;
-      result?: Array<{ results?: T[] }>;
-    };
-    if (!payload.success) {
-      throw new Error(payload.errors?.[0]?.message || 'Cloudflare D1 query failed');
-    }
-    return payload.result?.[0]?.results ?? [];
-  }
-
-  const makeStmt = (sql: string, bound: unknown[] = []): D1StatementLike => ({
-    bind: (...values: unknown[]) => makeStmt(sql, values),
-    all: async <T = Record<string, unknown>>() => ({
-      results: await runQuery<T>(sql, bound),
-    }),
-    first: async <T = Record<string, unknown>>() => {
-      const rows = await runQuery<T>(sql, bound);
-      return rows[0] ?? null;
-    },
-  });
-
-  return {
-    prepare: (sql: string) => makeStmt(sql),
-  };
-}
+export const createPostgresD1 = createPostgresDb;
 
 interface StaticMeta {
   totalRecords: number;
@@ -269,9 +207,9 @@ function buildFilters(params: TimelineQueryParams, scope: FilterScope) {
   return { where, binds };
 }
 
-const catalogCache = new WeakMap<D1Like, Promise<StaticMeta | null>>();
+const catalogCache = new WeakMap<DbLike, Promise<StaticMeta | null>>();
 
-export function invalidateCatalogCache(db: D1Like): void {
+export function invalidateCatalogCache(db: DbLike): void {
   catalogCache.delete(db);
 }
 
@@ -322,7 +260,7 @@ function mapDbActorRow(r: DbActorRow): ActorAccountSummary {
   };
 }
 
-async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
+async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
   const cached = catalogCache.get(db);
   if (cached) return cached;
 
@@ -534,7 +472,7 @@ function emptyMonthMaps() {
 const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
 
 async function executeTimelineQuery(
-  activeDb: D1Like,
+  activeDb: DbLike,
   params: TimelineQueryParams
 ): Promise<TimelineApiResponse> {
   // Fast single-card detail lookup for ForensicInspectorDrawer (1 primary-key lookup)
@@ -691,28 +629,11 @@ async function executeTimelineQuery(
 
 
 export async function queryTimelineDb(
-  db: D1Like | null | undefined,
-  params: TimelineQueryParams,
-  httpFallbackConfig?: CloudflareHttpD1Config
+  db: DbLike | null | undefined,
+  params: TimelineQueryParams
 ): Promise<TimelineApiResponse> {
-  const hasHttpConfig = Boolean(httpFallbackConfig?.apiToken);
-  const preferHttp = Boolean(httpFallbackConfig?.preferHttp) || (!db && hasHttpConfig);
-
-  if (preferHttp && hasHttpConfig) {
-    return await executeTimelineQuery(createCloudflareHttpD1(httpFallbackConfig), params);
+  if (!db || typeof db.prepare !== 'function') {
+    throw new Error('Database client is required');
   }
-
-  const primaryDb: D1Like =
-    db && typeof db.prepare === 'function' ? db : createCloudflareHttpD1(httpFallbackConfig);
-
-  try {
-    return await executeTimelineQuery(primaryDb, params);
-  } catch (err: any) {
-    const isUsingNativeBinding = db && typeof db.prepare === 'function' && primaryDb === db;
-    if (hasHttpConfig && isUsingNativeBinding) {
-      console.warn("Primary D1 query failed, falling back to Cloudflare HTTP D1:", err?.message || err);
-      return await executeTimelineQuery(createCloudflareHttpD1(httpFallbackConfig), params);
-    }
-    throw err;
-  }
+  return await executeTimelineQuery(db, params);
 }

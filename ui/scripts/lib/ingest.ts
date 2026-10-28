@@ -209,7 +209,7 @@ export function mergeCardDetail(
 
 /**
  * Expands stored TimelineCards back into their constituent RawEvidenceItems so cards
- * remain the single source of truth in D1 without needing a separate raw_evidence table.
+ * remain the single source of truth in the database without needing a separate raw_evidence table.
  */
 export function cardsToRawItems(cards: TimelineCard[]): RawEvidenceItem[] {
   const items: RawEvidenceItem[] = [];
