@@ -11,6 +11,7 @@ import {
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
+import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 import { Loader2 } from 'lucide-react';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
@@ -19,8 +20,8 @@ export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_CO
 interface EvidenceDeckProps {
   cards: TimelineCard[];
   searchQuery?: string;
-  /** Server-side exhibit counts per track under all active filters (not just the loaded pages). */
-  trackCounts?: Record<string, number> | null;
+  /** Server-side records / cards / exhibits per track under all active filters (not just the loaded pages). */
+  trackTotals?: Record<string, CountSummary> | null;
   onSelectCard: (card: TimelineCard) => void;
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   selectedActors?: string[];
@@ -34,7 +35,7 @@ interface EvidenceDeckProps {
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   cards,
   searchQuery = '',
-  trackCounts = null,
+  trackTotals = null,
   onSelectCard,
   selectedActors = [],
   onToggleActor,
@@ -220,9 +221,17 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [sortedCards]
   );
 
-  // Prefer the server's full count over the number of cards loaded so far
-  const trackTotal = (track: TimelineCard['track'], loaded: number) =>
-    Math.max(trackCounts?.[track] ?? 0, loaded).toLocaleString();
+  // Column badges count records (the same unit as the navbar total, so the three always add up to it);
+  // the tooltip breaks that down into cards and distinct exhibits. Until the server answers, fall back
+  // to what has been loaded so far.
+  const trackBadge = (track: TimelineCard['track'], loaded: TimelineCard[]) => {
+    const t = trackTotals?.[track];
+    const records = t?.records ?? loaded.reduce((n, c) => n + c.message_count, 0);
+    return {
+      label: `${records.toLocaleString()} ${pluralize(records, 'record')}`,
+      title: t ? describeCounts(t) : undefined,
+    };
+  };
 
   // Helper to render segmented vertical timeline tracks for a column
   const renderColumnLineSegments = (
@@ -303,8 +312,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs">
-              {trackTotal('public_representation', publicCards.length)} {(trackCounts?.public_representation ?? publicCards.length) === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+              {trackBadge('public_representation', publicCards).label}
             </span>
           </div>
         </div>
@@ -325,8 +334,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs">
-              {trackTotal('regulatory', regulatoryCards.length)} {(trackCounts?.regulatory ?? regulatoryCards.length) === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+              {trackBadge('regulatory', regulatoryCards).label}
             </span>
           </div>
         </div>
@@ -347,8 +356,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs">
-              {trackTotal('private_reality', privateCards.length)} {(trackCounts?.private_reality ?? privateCards.length) === 1 ? 'exhibit' : 'exhibits'}
+            <span className="shrink-0 text-[11px] mono font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+              {trackBadge('private_reality', privateCards).label}
             </span>
           </div>
         </div>
@@ -431,7 +440,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {publicCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No public exhibits in current view.
+              No public representation records in current view.
             </div>
           ) : (
             publicCards.map((card) => {
@@ -500,7 +509,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {regulatoryCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No regulatory exhibits in current view.
+              No regulatory records in current view.
             </div>
           ) : (
             regulatoryCards.map((card) => {
@@ -569,7 +578,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
           {privateCards.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
-              No private reality exhibits in current view.
+              No private reality records in current view.
             </div>
           ) : (
             privateCards.map((card) => {
@@ -639,7 +648,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
         {sortedCards.length === 0 ? (
           <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
-            No exhibits match the current filter.
+            No records match the current filter.
           </div>
         ) : (
           sortedCards.map((card, idx) => {
@@ -729,7 +738,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         <div className="flex items-center justify-center py-10 gap-3 text-slate-500 animate-pulse">
           <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
           <span className="text-xs mono tracking-wide">
-            Buffering incoming chronological exhibits ahead of scroll...
+            Buffering incoming chronological cards ahead of scroll...
           </span>
         </div>
       )}
@@ -739,7 +748,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         <div className="flex items-center justify-center py-12 text-slate-400">
           <div className="h-[1px] w-24 bg-gradient-to-r from-transparent to-slate-300/80" />
           <span className="px-4 text-[11px] mono text-slate-400 tracking-wider uppercase">
-            Timeline Chronicle Complete • {sortedCards.length} exhibits loaded
+            Timeline Chronicle Complete • {sortedCards.length} {pluralize(sortedCards.length, 'card')} loaded
           </span>
           <div className="h-[1px] w-24 bg-gradient-to-l from-transparent to-slate-300/80" />
         </div>

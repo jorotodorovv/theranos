@@ -104,14 +104,17 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   // Track the expanded card's natural height (content + card padding/border) so the sticky placeholder
   // reserves exactly the space the card grows back into. Observing the unclipped inner content keeps
   // this correct even while the card is mid-transition.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = expandedContentRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
     const CARD_CHROME = 48 + 2; // p-6 top + bottom, 1px border top + bottom
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const h = el.offsetHeight + CARD_CHROME;
       if (h > 80) setNaturalHeight(h);
-    });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

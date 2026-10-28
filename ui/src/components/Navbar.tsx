@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
+import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
   searchQuery: string;
@@ -17,8 +18,8 @@ interface NavbarProps {
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
   setSelectedTrack?: (t: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   actorProfiles: ActorAccountSummary[];
-  /** Records matching every active filter. */
-  totalRecords: number;
+  /** Records / cards / exhibits matching every active filter. */
+  totals: CountSummary;
   /** Records matching every filter except the person selection. */
   actorScopeRecords: number;
 }
@@ -35,10 +36,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onResetAll,
   setSelectedTrack,
   actorProfiles,
-  totalRecords,
+  totals,
   actorScopeRecords,
 }) => {
-  const formattedTotal = totalRecords.toLocaleString();
+  const formattedTotal = totals.records.toLocaleString();
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/70 px-6 lg:px-10 py-3.5 mb-6">
@@ -104,11 +105,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-3">
           <div
             className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
-            title={`${formattedTotal} trial evidence records match the current filters`}
+            title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span className="font-semibold text-slate-900">{formattedTotal}</span>
-            <span className="text-slate-500">{totalRecords === 1 ? 'trial record' : 'trial records'}</span>
+            <span className="text-slate-500">{pluralize(totals.records, 'record')}</span>
           </div>
         </div>
       </div>

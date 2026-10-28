@@ -51,7 +51,8 @@ function TimelineApp() {
     monthDensity,
     actorProfiles,
     trackMonthDensity,
-    trackCounts,
+    totals,
+    trackTotals,
     totalRecords,
     actorScopeRecords,
     hasNextPage,
@@ -176,7 +177,7 @@ function TimelineApp() {
           scrollToTop();
         }}
         actorProfiles={actorProfiles}
-        totalRecords={totalRecords}
+        totals={totals}
         actorScopeRecords={actorScopeRecords}
       />
 
@@ -246,7 +247,7 @@ function TimelineApp() {
             <EvidenceDeck
               cards={cards}
               searchQuery={searchQuery}
-              trackCounts={trackCounts}
+              trackTotals={trackTotals}
               onSelectCard={handleSelectCard}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}

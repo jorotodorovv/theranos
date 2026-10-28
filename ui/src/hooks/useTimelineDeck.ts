@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { groupTimelineEvents } from '../utils/timelineQueryEngine';
 import type { TimelineApiResponse } from '../utils/timelineApi';
+import { EMPTY_COUNTS, type CountSummary } from '../utils/counts';
 
 export { groupTimelineEvents };
 
@@ -22,7 +23,8 @@ export interface TimelineDeckResult {
   trackMonthDensity: Record<string, Record<string, number>>;
   actorsList: string[];
   actorProfiles: ActorAccountSummary[];
-  trackCounts: Record<string, number> | null;
+  totals: CountSummary;
+  trackTotals: Record<string, CountSummary> | null;
   totalRecords: number;
   actorScopeRecords: number;
   hasNextPage: boolean;
@@ -185,7 +187,8 @@ export function useTimelineDeck(
   const monthDensity = firstPage?.monthDensity ?? DEFAULT_MONTH_DENSITY;
   const totalMonthDensity = firstPage?.totalMonthDensity ?? DEFAULT_MONTH_DENSITY;
   const trackMonthDensity = firstPage?.trackMonthDensity ?? EMPTY_TRACK_MONTH_DENSITY;
-  const trackCounts = firstPage?.trackCounts ?? null;
+  const totals = firstPage?.totals ?? EMPTY_COUNTS;
+  const trackTotals = firstPage?.trackTotals ?? null;
   const actorProfiles = firstPage?.actorProfiles ?? EMPTY_ACTOR_PROFILES;
   const actorsList = firstPage?.actorsList ?? EMPTY_ACTORS_LIST;
   const totalRecords = firstPage?.totalRecords ?? 0;
@@ -208,7 +211,8 @@ export function useTimelineDeck(
     trackMonthDensity,
     actorsList,
     actorProfiles,
-    trackCounts,
+    totals,
+    trackTotals,
     totalRecords,
     actorScopeRecords,
     hasNextPage: Boolean(query.hasNextPage),

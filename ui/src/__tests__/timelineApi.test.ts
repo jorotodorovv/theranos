@@ -252,7 +252,13 @@ describe('timeline D1 edge API', () => {
     const all = await queryTimelineDb(db, { limit: 1 });
     expect(all.totalRecords).toBe(rawItems.length);
     expect(sum(all.monthDensity!)).toBe(rawItems.length);
-    expect(sum(all.trackCounts!)).toBe(rows.length);
+    // Unit consistency: the three column badges (records per track) always add up to the navbar total
+    expect(sum(Object.fromEntries(Object.entries(all.trackTotals!).map(([k, v]) => [k, v.records])))).toBe(
+      all.totalRecords
+    );
+    expect(all.totals!.records).toBe(all.totalRecords);
+    expect(all.totals!.cards).toBe(rows.length);
+    expect(all.totals!.exhibits).toBe(new Set(rows.map((r) => r.exhibit)).size);
     expect(all.actorScopeRecords).toBe(rawItems.length);
 
     // Date range narrows total, actors and track counts; the density graph keeps the full range
@@ -282,6 +288,35 @@ describe('timeline D1 edge API', () => {
     const one = await queryTimelineDb(db, { limit: 1, selectedActors: [all.actorProfiles![0].name] });
     expect(one.actorProfiles!.length).toBe(all.actorProfiles!.length);
     expect(one.actorScopeRecords).toBe(all.totalRecords);
+  });
+
+  it('counts chat sessions as many records but one card, and an exhibit once however many cards it has', async () => {
+    const mk = (i: number, exhibit: string, channel: 'imessage' | 'email'): RawEvidenceItem => ({
+      // same day, minutes apart: chat messages inside the 4h inactivity window collapse into one session
+      timestamp_utc: `2013-05-01T10:0${i}:00Z`,
+      display_time: `2013-05-01 • 10:0${i} AM`,
+      channel,
+      track: 'private_reality',
+      actors: { from: 'Sunny Balwani', to: ['Elizabeth Holmes'] },
+      title: `Item ${i}`,
+      quote: `unique multi-card exhibit body ${i}`,
+      provenance: { exhibit, page: i },
+      tags: [],
+    });
+    const sqliteB = new Database(':memory:');
+    sqliteB.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+    // 3 chat messages minutes apart -> 1 session card with 3 records; 2 emails from one exhibit -> 2 cards
+    syncItemsToCards(wrapSqlite(sqliteB), [
+      mk(1, 'Trial Exh. 9000', 'imessage'),
+      mk(2, 'Trial Exh. 9000', 'imessage'),
+      mk(3, 'Trial Exh. 9000', 'imessage'),
+      mk(4, 'Trial Exh. 9100', 'email'),
+      mk(5, 'Trial Exh. 9100', 'email'),
+    ]);
+    const res = await queryTimelineDb(asD1(sqliteB), { limit: 10 });
+    expect(res.totals).toEqual({ records: 5, cards: 3, exhibits: 2 });
+    expect(res.trackTotals!.private_reality).toEqual({ records: 5, cards: 3, exhibits: 2 });
+    expect(res.trackTotals!.regulatory).toEqual({ records: 0, cards: 0, exhibits: 0 });
   });
 
   it('does not depend on a stale precomputed meta snapshot', async () => {

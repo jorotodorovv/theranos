@@ -3,6 +3,7 @@ import type { TimelineApiResponse, TimelineQueryParams } from '../utils/timeline
 import { EXHIBIT_TYPES } from '../utils/exhibitTypes';
 import { cleanActorName } from '../utils/formatters';
 import { toSearchTokens } from '../utils/search';
+import type { CountSummary } from '../utils/counts';
 
 /** Subset of the Cloudflare D1 binding API used here, so tests can back it with bun:sqlite or HTTP D1. */
 export interface D1Like {
@@ -172,6 +173,9 @@ async function loadStaticMeta(db: D1Like): Promise<StaticMeta | null> {
   return row ? (JSON.parse(row.value) as StaticMeta) : null;
 }
 
+/** Distinct source documents; cards without an exhibit don't count as one. */
+const EXHIBITS_SQL = "COUNT(DISTINCT NULLIF(c.exhibit, ''))";
+
 const TRACKS = ['private_reality', 'public_representation', 'regulatory'] as const;
 
 function emptyMonthMaps() {
@@ -237,7 +241,7 @@ export async function queryTimelineDb(
   const noDate = buildFilters(params, { date: false, actors: true });
   const noActor = buildFilters(params, { date: true, actors: false });
 
-  const [meta, monthRows, trackRows, actorRows, scopeRow] = await Promise.all([
+  const [meta, monthRows, trackRows, totalRow, actorRows, scopeRow] = await Promise.all([
     loadStaticMeta(activeDb),
     activeDb
       .prepare(
@@ -249,12 +253,17 @@ export async function queryTimelineDb(
       .all<{ ym: string; track: string; n: number }>(),
     activeDb
       .prepare(
-        'SELECT c.track AS track, COUNT(*) AS cards, SUM(c.message_count) AS n FROM cards c' +
+        `SELECT c.track AS track, COUNT(*) AS cards, SUM(c.message_count) AS records, ${EXHIBITS_SQL} AS exhibits FROM cards c` +
           whereSql(full.where) +
           ' GROUP BY c.track'
       )
       .bind(...full.binds)
-      .all<{ track: string; cards: number; n: number }>(),
+      .all<{ track: string; cards: number; records: number; exhibits: number }>(),
+    // Distinct exhibits can't be summed across tracks (one exhibit may span several), so count them overall too
+    activeDb
+      .prepare(`SELECT ${EXHIBITS_SQL} AS exhibits FROM cards c` + whereSql(full.where))
+      .bind(...full.binds)
+      .first<{ exhibits: number }>(),
     activeDb
       .prepare(
         'SELECT ca.actor AS actor, SUM(c.message_count) AS n FROM cards c JOIN card_actors ca ON ca.card_id = c.id' +
@@ -286,15 +295,17 @@ export async function queryTimelineDb(
   response.monthDensity = monthDensity;
   response.trackMonthDensity = trackMonthDensity;
 
-  const trackCounts: Record<string, number> = {};
-  for (const t of TRACKS) trackCounts[t] = 0;
-  let totalRecords = 0;
+  const trackTotals: Record<string, CountSummary> = {};
+  for (const t of TRACKS) trackTotals[t] = { records: 0, cards: 0, exhibits: 0 };
+  const totals: CountSummary = { records: 0, cards: 0, exhibits: Number(totalRow?.exhibits ?? 0) };
   for (const r of trackRows.results) {
-    trackCounts[r.track] = Number(r.cards);
-    totalRecords += Number(r.n);
+    trackTotals[r.track] = { records: Number(r.records), cards: Number(r.cards), exhibits: Number(r.exhibits) };
+    totals.records += Number(r.records);
+    totals.cards += Number(r.cards);
   }
-  response.trackCounts = trackCounts;
-  response.totalRecords = totalRecords;
+  response.totals = totals;
+  response.trackTotals = trackTotals;
+  response.totalRecords = totals.records;
   response.actorScopeRecords = Number(scopeRow?.n ?? 0);
 
   const actorCounts = new Map(actorRows.results.map((r) => [r.actor, Number(r.n)]));
