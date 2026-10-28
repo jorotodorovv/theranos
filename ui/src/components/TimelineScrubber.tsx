@@ -458,6 +458,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   const displayLabel = useMemo(() => {
     if (!activeRange) return null;
     const [start, end] = activeRange;
+    if (start <= "2005-12" && end <= "2005-12") {
+      return "< 2006";
+    }
     if (start === end) {
       return formatMonth(start);
     }
@@ -940,6 +943,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       {/* Pre-2006 Column (<2006 Bar) */}
                       <div
                         key="bars-col-pre2006"
+                        data-col="pre2006"
                         onClick={(e) => {
                           e.stopPropagation();
                           handlePre2006Click();
@@ -1090,7 +1094,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     {/* 2. Year Selection Buttons (Independent Row - Never conflicts with month drag) */}
                     <div className="flex items-center gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 mt-3">
                       {/* Pre-2006 Button */}
-                      <div key="year-btn-col-pre2006" className="flex-1 flex justify-center">
+                      <div key="year-btn-col-pre2006" data-year-btn="pre2006" className="flex-1 flex justify-center">
                         <button
                           type="button"
                           onClick={(e) => {

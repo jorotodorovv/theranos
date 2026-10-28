@@ -116,7 +116,7 @@ describe('TimelineYearFilter', () => {
     );
 
     expect(html).toContain('data-year="pre2006"');
-    expect(html).toContain("&lt;'06");
+    expect(html).toContain("&lt;&#x27;06");
     for (let yr = 2006; yr <= 2016; yr++) {
       expect(html).toContain(`data-year="${yr}"`);
       expect(html).toContain(`’${String(yr).slice(2)}`);
@@ -232,7 +232,7 @@ describe('TimelineScrubber with <2006 filter', () => {
       />
     );
 
-    expect(html).toContain('bars-col-pre2006');
+    expect(html).toContain('data-col="pre2006"');
     expect(html).toContain('&lt;2006');
     for (let yr = 2006; yr <= 2016; yr++) {
       expect(html).toContain(`data-year-col="${yr}"`);
