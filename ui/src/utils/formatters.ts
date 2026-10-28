@@ -292,17 +292,26 @@ export function resolveBlobUrls(options: {
   const rawBase = baseUrl || DEFAULT_BLOB_BASE_URL;
   const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
-  const hasRealPdfFilename =
-    Boolean(filename) &&
-    filename!.toLowerCase().endsWith(".pdf") &&
-    !filename!.toLowerCase().startsWith("trial-exh-");
-
   const pdfExhibitName =
     exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1" : exhibit;
 
-  const pdfPath = hasRealPdfFilename
-    ? encodeURIComponent(filename!)
-    : `${encodeURIComponent(pdfExhibitName)}.pdf`;
+  const isAttachment =
+    Boolean(filename) &&
+    /attachment|part\s*2/i.test(filename!) &&
+    !/email\s+(?:and|&)/i.test(filename!);
+
+  let pdfFilename: string;
+  if (isAttachment && pdfExhibitName) {
+    pdfFilename = `${pdfExhibitName} Attachment.pdf`;
+  } else if (pdfExhibitName) {
+    pdfFilename = `${pdfExhibitName}.pdf`;
+  } else if (filename && filename.toLowerCase().endsWith(".pdf")) {
+    pdfFilename = filename;
+  } else {
+    pdfFilename = `${pdfExhibitName}.pdf`;
+  }
+
+  const pdfPath = encodeURIComponent(pdfFilename);
 
   const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 

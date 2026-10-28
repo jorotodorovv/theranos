@@ -90,11 +90,25 @@ describe("resolveBlobUrls", () => {
   });
 
   test("falls back cleanly to DEFAULT_BLOB_BASE_URL", () => {
-    expect(DEFAULT_BLOB_BASE_URL).toBeTruthy();
-    expect(DEFAULT_BLOB_BASE_URL.startsWith("https://")).toBe(true);
+    expect(DEFAULT_BLOB_BASE_URL).toBe("/api/blob/");
     const res = resolveBlobUrls({
       exhibit: "Trial Exh. 0112",
     });
-    expect(res.normalizedBase).toBe(DEFAULT_BLOB_BASE_URL.endsWith("/") ? DEFAULT_BLOB_BASE_URL : `${DEFAULT_BLOB_BASE_URL}/`);
+    expect(res.normalizedBase).toBe("/api/blob/");
+  });
+  test("resolves canonical exhibit PDF when filename has descriptive email or text suffix", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 7272",
+      filename: "Trial Exh. 7272 Email.pdf",
+    });
+    expect(res.blobPdfUrl).toBe("/api/blob/Trial%20Exh.%207272.pdf#page=1");
+  });
+
+  test("resolves attachment exhibit PDF when filename is an attachment", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 0143",
+      filename: "Trial Exh. 0143 Attachment.pdf",
+    });
+    expect(res.blobPdfUrl).toBe("/api/blob/Trial%20Exh.%200143%20Attachment.pdf#page=1");
   });
 });

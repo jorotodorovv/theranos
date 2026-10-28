@@ -777,7 +777,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   rel="noopener noreferrer"
                   className="w-full py-3 px-4 rounded-xl bg-purple-700 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-purple-800 transition-colors shadow-sm"
                 >
-                  <span>OPEN RAW AUDIO IN BLOB STORAGE</span>
+                  <span>OPEN RAW AUDIO</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 {hasTranscriptPdf && (
@@ -792,7 +792,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   </a>
                 )}
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {blobAudioUrl}
+                  Exhibit URL: {blobAudioUrl}
                 </p>
               </>
             ) : isAttachmentExhibit && data.attachment ? (
@@ -808,7 +808,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {attachmentBlobUrl}
+                  Exhibit URL: {attachmentBlobUrl}
                 </p>
               </>
             ) : (
@@ -835,7 +835,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {blobPdfUrl}
+                  Exhibit URL: {blobPdfUrl}
                 </p>
               </>
             )}
