@@ -41,7 +41,7 @@ function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
 
     if (req.url?.startsWith('/api/blob')) {
       try {
-        const { handleBlobRequest } = await import('./functions/api/blob/[[path]]');
+        const { handleBlobRequest } = await import('./src/server/blob');
         const url = new URL(req.url, 'http://localhost:3000');
         const headers = new Headers();
         for (const [k, v] of Object.entries(req.headers)) {

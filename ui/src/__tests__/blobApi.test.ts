@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import {
   handleBlobRequest,
-  onRequestGet,
-  onRequestHead,
-  onRequestOptions,
   sanitizeBlobPath,
   getMimeType,
   extractPathFromRequest,
   CORS_HEADERS,
+} from '../server/blob';
+import {
+  onRequestGet,
+  onRequestHead,
+  onRequestOptions,
 } from '../../functions/api/blob/[[path]]';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
 import { resolveBlobUrls } from '../utils/formatters';
@@ -207,7 +209,6 @@ describe('Blob Wrapper API', () => {
     expect(typeof rootBlobFunc.onRequestHead).toBe('function');
     expect(typeof rootBlobFunc.onRequestOptions).toBe('function');
     expect(typeof rootBlobFunc.onRequest).toBe('function');
-    expect(typeof rootBlobFunc.handleBlobRequest).toBe('function');
 
     const optRes = await rootBlobFunc.onRequestOptions({
       request: new Request('http://localhost:3000/api/blob', { method: 'OPTIONS' }),
