@@ -1,0 +1,100 @@
+import { describe, expect, test } from "bun:test";
+import {
+  cleanActorName,
+  parseTranscriptTurns,
+  resolveBlobUrls,
+} from "../utils/formatters";
+import { DEFAULT_BLOB_BASE_URL } from "../utils/blob";
+
+describe("cleanActorName", () => {
+  test("normalizes known actor display overrides", () => {
+    expect(cleanActorName("ramesh sunny balwani")).toBe("Sunny Balwani");
+    expect(cleanActorName("adam rosendorff")).toBe("Dr. Adam Rosendorff");
+    expect(cleanActorName("kingshuk das")).toBe("Dr. Kingshuk Das");
+    expect(cleanActorName("donald tschirhart")).toBe("Dr. Donald Tschirhart");
+    expect(cleanActorName("erika")).toBe("Erika Cheung");
+  });
+
+  test("handles unknown names and empty inputs", () => {
+    expect(cleanActorName("")).toBe("Unknown");
+    expect(cleanActorName("Elizabeth Holmes")).toBe("Elizabeth Holmes");
+  });
+});
+
+describe("parseTranscriptTurns", () => {
+  test("returns empty array for empty or whitespace transcript", () => {
+    expect(parseTranscriptTurns("")).toEqual([]);
+    expect(parseTranscriptTurns("   \n\n  ")).toEqual([]);
+  });
+
+  test("parses courtroom transcripts with dynamic speaker tags", () => {
+    const raw = `
+Roger Parloff: Good morning Ms. Holmes. Can you explain the Edison device?
+Elizabeth Holmes: The Edison device is capable of running hundreds of tests.
+Craig Hall: That matches what we discussed earlier.
+`;
+    const turns = parseTranscriptTurns(raw);
+    expect(turns.length).toBe(3);
+    expect(turns[0].speaker).toBe("Roger Parloff");
+    expect(turns[0].paragraphs[0]).toContain("Good morning Ms. Holmes");
+    expect(turns[1].speaker).toBe("Elizabeth Holmes");
+    expect(turns[1].paragraphs[0]).toContain("The Edison device is capable");
+    expect(turns[2].speaker).toBe("Craig Hall");
+    expect(turns[2].paragraphs[0]).toContain("matches what we discussed");
+  });
+
+  test("maps numbered speakers (Speaker 1 / Speaker 2) to interviewer and Elizabeth", () => {
+    const raw = `
+Speaker 1: When did you start Theranos?
+Speaker 2: I dropped out of Stanford when I was nineteen.
+`;
+    const turns = parseTranscriptTurns(raw);
+    expect(turns.length).toBe(2);
+    expect(turns[0].speaker).toBe("Investigative Journalist");
+    expect(turns[1].speaker).toBe("Elizabeth Holmes");
+  });
+
+  test("falls back to Elizabeth Holmes if no colon speaker tags are present", () => {
+    const text = "This is a recording without structured speaker colons.";
+    const turns = parseTranscriptTurns(text);
+    expect(turns.length).toBe(1);
+    expect(turns[0].speaker).toBe("Elizabeth Holmes");
+    expect(turns[0].paragraphs[0]).toBe(text);
+  });
+});
+
+describe("resolveBlobUrls", () => {
+  test("resolves audio target against R2 blob storage", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 1348-1",
+      audioFile: "audio/Trial Exh. 1348-1.wav",
+    });
+    expect(res.blobAudioUrl).toContain("audio/Trial%20Exh.%201348-1.wav");
+    expect(res.blobPdfUrl).toContain("Trial%20Exh.%201348-1.pdf");
+  });
+
+  test("handles Trial Exh. 1349-1 special audio and pdf naming", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 1349-1",
+    });
+    expect(res.blobAudioUrl).toContain("audio/Trial%20Exh.%201349%20-1.wav");
+    expect(res.blobPdfUrl).toContain("Trial%20Exh.%201349%20-1.pdf");
+  });
+
+  test("prepends audio/ prefix if missing on audioFile", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 0112",
+      audioFile: "exhibit_112.wav",
+    });
+    expect(res.blobAudioUrl).toContain("audio/exhibit_112.wav");
+  });
+
+  test("falls back cleanly to DEFAULT_BLOB_BASE_URL", () => {
+    expect(DEFAULT_BLOB_BASE_URL).toBeTruthy();
+    expect(DEFAULT_BLOB_BASE_URL.startsWith("https://")).toBe(true);
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 0112",
+    });
+    expect(res.normalizedBase).toBe(DEFAULT_BLOB_BASE_URL.endsWith("/") ? DEFAULT_BLOB_BASE_URL : `${DEFAULT_BLOB_BASE_URL}/`);
+  });
+});
