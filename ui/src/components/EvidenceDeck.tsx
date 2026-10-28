@@ -321,7 +321,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   return (
     <div ref={deckContainerRef} id="timeline-start">
       {/* 3-Column Track Headers (Always shown) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6 items-stretch lg:items-start mb-4 lg:mb-6">
+      <div className="hidden lg:grid grid-cols-3 gap-6 items-start mb-6">
         {/* Track 1: Public Representation */}
         <div
           onClick={() => onSelectTrack?.(selectedTrack === 'public_representation' ? 'all' : 'public_representation')}
@@ -356,8 +356,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
-              <span className="hidden sm:inline">{trackBadge('public_representation', publicCards).label}</span>
-              <span className="sm:hidden">{trackBadge('public_representation', publicCards).shortLabel}</span>
+              <span>{trackBadge('public_representation', publicCards).label}</span>
             </span>
           </div>
         </div>
@@ -396,8 +395,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
-              <span className="hidden sm:inline">{trackBadge('regulatory', regulatoryCards).label}</span>
-              <span className="sm:hidden">{trackBadge('regulatory', regulatoryCards).shortLabel}</span>
+              <span>{trackBadge('regulatory', regulatoryCards).label}</span>
             </span>
           </div>
         </div>
@@ -436,8 +434,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
-              <span className="hidden sm:inline">{trackBadge('private_reality', privateCards).label}</span>
-              <span className="sm:hidden">{trackBadge('private_reality', privateCards).shortLabel}</span>
+              <span>{trackBadge('private_reality', privateCards).label}</span>
             </span>
           </div>
         </div>

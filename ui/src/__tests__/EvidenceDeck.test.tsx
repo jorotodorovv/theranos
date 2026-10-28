@@ -80,7 +80,7 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
   });
 });
 
-  it("renders both responsive mobile short label and desktop label for track badges", () => {
+  it("hides 3-column track headers on mobile with hidden lg:grid and shows desktop record counts", () => {
     const html = renderToString(
       <EvidenceDeck
         cards={[]}
@@ -92,8 +92,9 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
 
     // Desktop view shows full pluralized record text
     expect(html).toContain("234 records");
-    // Mobile view shows compact recs label
-    expect(html).toContain("234 recs");
+    // Track headers are hidden on mobile using hidden lg:grid
+    expect(html).toContain("hidden lg:grid grid-cols-3");
+    expect(html).not.toContain("234 recs");
   });
 
   it("shows loading indicator in mobile feed when chronicle has records not yet loaded", () => {
