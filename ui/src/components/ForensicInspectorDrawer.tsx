@@ -336,7 +336,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <div className="flex items-start gap-2 text-[11px] text-purple-900 bg-white/90 p-2.5 rounded-xl border border-purple-200/80 leading-snug">
                     <Info className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
                     <span>
-                      Raw WAV audio file (<span className="mono font-medium">{data.audio_file}</span>) is not mounted in the public R2 bucket. Full official court verbatim transcript is rendered below.
+                      Raw WAV audio file (<span className="mono font-medium">{data.audio_file}</span>) is not currently available in exhibit storage. Full official court verbatim transcript is rendered below.
                     </span>
                   </div>
                 )}
@@ -773,7 +773,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   rel="noopener noreferrer"
                   className="w-full py-3 px-4 rounded-xl bg-purple-700 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-purple-800 transition-colors shadow-sm"
                 >
-                  <span>OPEN RAW AUDIO IN BLOB STORAGE</span>
+                  <span>OPEN RAW AUDIO</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 <a
@@ -786,7 +786,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <ExternalLink className="w-3 h-3" />
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {blobAudioUrl}
+                  Exhibit URL: {blobAudioUrl}
                 </p>
               </>
             ) : isAttachmentExhibit && data.attachment ? (
@@ -802,7 +802,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {attachmentBlobUrl}
+                  Exhibit URL: {attachmentBlobUrl}
                 </p>
               </>
             ) : (
@@ -829,7 +829,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
-                  Target blob URL: {blobPdfUrl}
+                  Exhibit URL: {blobPdfUrl}
                 </p>
               </>
             )}

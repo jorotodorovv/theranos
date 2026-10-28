@@ -1,3 +1,4 @@
+import { resolveBlobUrl } from './blob';
 export interface TranscriptTurn {
   speaker: string;
   paragraphs: string[];
@@ -267,13 +268,18 @@ export function resolveBlobUrls(options: {
   const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 
   const hasRealAudioUrl =
-    Boolean(audioUrl) && !audioUrl!.includes("blob.yourdomain.com");
+    Boolean(audioUrl) &&
+    !audioUrl!.includes("blob.yourdomain.com") &&
+    !audioUrl!.includes(".r2.dev") &&
+    !audioUrl!.includes(".r2.cloudflarestorage.com");
 
   const resolvedAudioFile =
     audioFile ||
     (exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`);
   const blobAudioUrl = hasRealAudioUrl
     ? audioUrl!
+    : audioUrl
+    ? resolveBlobUrl(audioUrl, normalizedBase)
     : `${normalizedBase}audio/${encodeURIComponent(resolvedAudioFile)}`;
 
   return {

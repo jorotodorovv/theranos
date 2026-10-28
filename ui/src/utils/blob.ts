@@ -1,6 +1,5 @@
 export const DEFAULT_BLOB_BASE_URL =
-  (import.meta.env.VITE_BLOB_BASE_URL as string) ||
-  'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/';
+  (import.meta.env.VITE_BLOB_BASE_URL as string) || '/api/blob/';
 
 const LEGACY_ATTACHMENT_PATHS: Record<string, string> = {
   'attachments/trial_exh_0143_attachment.xls': 'attachments/Trial Exh. 0143 Attachment.xls',
@@ -34,9 +33,16 @@ export function resolveBlobUrl(pathOrUrl: string, customBaseUrl?: string): strin
   const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
-    // Rewrite legacy placeholder URLs if present in JSON data
-    if (pathOrUrl.includes('blob.yourdomain.com')) {
-      const stripped = pathOrUrl.replace(/^https?:\/\/blob\.yourdomain\.com\/?(exhibits\/)?/, '');
+    // Rewrite legacy placeholder or direct R2 bucket URLs if present in JSON data
+    if (
+      pathOrUrl.includes('blob.yourdomain.com') ||
+      pathOrUrl.includes('.r2.dev') ||
+      pathOrUrl.includes('.r2.cloudflarestorage.com')
+    ) {
+      const stripped = pathOrUrl
+        .replace(/^https?:\/\/blob\.yourdomain\.com\/?(exhibits\/)?/, '')
+        .replace(/^https?:\/\/[^/]+\.r2\.dev\/?/, '')
+        .replace(/^https?:\/\/[^/]+\.r2\.cloudflarestorage\.com\/[^/]+\/?/, '');
       const mapped = LEGACY_ATTACHMENT_PATHS[stripped] || stripped;
       return `${normalizedBase}${encodeBlobPath(mapped)}`;
     }

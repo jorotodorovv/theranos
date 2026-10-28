@@ -42,8 +42,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 DEFAULT_CAND_ROOT_URL = "https://files.cand.uscourts.gov/files/18-CR-258%20USA%20v.%20Holmes/"
 DEFAULT_MANIFEST_PATH = Path("data/cand_manifest.json")
 DEFAULT_STAGED_DIR = Path("staged_exhibits")
-DEFAULT_D1_DATABASE_ID = "1e653892-caa7-4709-894d-4450058cdef2"
-DEFAULT_D1_DATABASE_NAME = "theranos-timeline"
+DEFAULT_D1_DATABASE_ID = os.getenv("D1_DATABASE_ID", "")
+DEFAULT_D1_DATABASE_NAME = os.getenv("D1_DATABASE_NAME", "theranos-timeline")
 
 
 def load_env_file(env_path: Path | str = ".env") -> None:
@@ -501,7 +501,7 @@ class CloudflareD1Storage:
     def query(self, sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
         if not self.is_configured():
             raise ValueError(
-                "Missing Cloudflare D1 credentials. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)."
+                "Missing Cloudflare D1 credentials. Set CLOUDFLARE_API_TOKEN, D1_DATABASE_ID, and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)."
             )
         url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/d1/database/{self.database_id}/query"
         body = json.dumps({"sql": sql, "params": params or []}).encode("utf-8")

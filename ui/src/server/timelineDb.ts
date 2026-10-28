@@ -21,8 +21,10 @@ export interface CloudflareHttpD1Config {
   apiToken?: string;
 }
 
-export const DEFAULT_CLOUDFLARE_ACCOUNT_ID = 'e96cc6d9d91f994a72f496941b6bfbbd';
-export const DEFAULT_D1_DATABASE_ID = '1e653892-caa7-4709-894d-4450058cdef2';
+export const DEFAULT_CLOUDFLARE_ACCOUNT_ID =
+  (typeof process !== 'undefined' && process.env?.CLOUDFLARE_ACCOUNT_ID) || '';
+export const DEFAULT_D1_DATABASE_ID =
+  (typeof process !== 'undefined' && process.env?.D1_DATABASE_ID) || '';
 
 /**
  * Creates a D1Like client backed by the Cloudflare D1 HTTP REST API.
@@ -38,6 +40,9 @@ export function createCloudflareHttpD1(config: CloudflareHttpD1Config = {}): D1L
   async function runQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
     if (!apiToken) {
       throw new Error('Cloudflare D1 binding (env.DB) or CLOUDFLARE_API_TOKEN is required');
+    }
+    if (!accountId || !databaseId) {
+      throw new Error('CLOUDFLARE_ACCOUNT_ID and D1_DATABASE_ID are required when using CLOUDFLARE_API_TOKEN');
     }
     const res = await fetch(endpoint, {
       method: 'POST',
