@@ -1,21 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { TRACK_DEFINITIONS } from '../utils/exhibitTypes';
 
 export const TRACK_META: Record<
   string,
   { label: string; className: string }
 > = {
   public_representation: {
-    label: 'Public Representation',
-    className: 'bg-teal-50 border-teal-200 text-teal-800',
+    get label() {
+      return TRACK_DEFINITIONS.public_representation.label;
+    },
+    get className() {
+      return TRACK_DEFINITIONS.public_representation.badgeClass;
+    },
   },
   regulatory: {
-    label: 'Regulatory & Audits',
-    className: 'bg-amber-50 border-amber-200 text-amber-800',
+    get label() {
+      return TRACK_DEFINITIONS.regulatory.label;
+    },
+    get className() {
+      return TRACK_DEFINITIONS.regulatory.badgeClass;
+    },
   },
   private_reality: {
-    label: 'Private Reality',
-    className: 'bg-rose-50 border-rose-200 text-rose-800',
+    get label() {
+      return TRACK_DEFINITIONS.private_reality.label;
+    },
+    get className() {
+      return TRACK_DEFINITIONS.private_reality.badgeClass;
+    },
   },
 };
 

@@ -1,13 +1,14 @@
 /**
- * Syncs and compiles timeline `cards` (+ `card_actors`, `card_tags`, `meta`) directly in
- * Cloudflare D1 (`theranos-timeline`) without any intermediate `raw_evidence` or `cards_fts` tables.
+ * Compiles timeline cards directly into Cloudflare D1 (local or remote), or a local SQLite file.
  *
- *   bun scripts/db-sync.ts                           # re-verify/sync cards & meta in remote D1
- *   bun scripts/db-sync.ts --remote                  # target remote D1
- *   bun scripts/db-sync.ts --local                   # target local D1
- *   bun scripts/db-sync.ts --import-json <file.json> # merge JSON items into D1 cards & meta
- *   bun scripts/db-sync.ts --export-json <file.json> # export items from D1 cards to a JSON file
- *   bun scripts/db-sync.ts --dry-run                 # print the D1 sync plan only
+ * Single-source-of-truth workflow:
+ *   1. Reads existing compiled cards from D1 `cards` (+ `card_details`) and expands them to raw items
+ *   2. Optionally merges incoming raw items from `--import-json <path>` (and/or replaces exhibits via `--replace-exhibits`)
+ *   3. Deduplicates, groups chat sessions, and incrementally writes changed `cards`, `card_details`,
+ *      `card_search`, `exhibits`, `card_actors`, `card_tags`, and `meta`.
+ *
+ * Usage:
+ *   bun scripts/db-sync.ts [--remote | --local] [--sqlite <path>] [--import-json <path>] [--export-json <path>] [--replace-exhibits <ex1,ex2>] [--dry-run]
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,15 +20,17 @@ import {
   buildCardRows,
   buildStaticMeta,
   cardsToRawItems,
-  deduplicateRawItems,
+  mergeCardDetail,
   normalizeExhibitName,
   planSync,
+  syncItemsToCards,
+  type SqliteAdapter,
 } from './lib/ingest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(root, '..');
 
-function loadDotEnv(envFile: string): void {
+function loadDotEnv(envFile: string) {
   if (!fs.existsSync(envFile)) return;
   for (const rawLine of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -52,12 +55,73 @@ const opt = (name: string, fallback: string) => {
 };
 
 const target = flag('--local') ? '--local' : '--remote';
+const sqlitePathArg = opt('--sqlite', '');
 const d1Name = opt('--d1', opt('--db-name', 'theranos-timeline'));
 const schemaPath = path.join(root, 'db/schema.sql');
 const importJsonArg = opt('--import-json', '');
 const exportJsonArg = opt('--export-json', '');
 const replaceExhibitsArg = opt('--replace-exhibits', '');
 const BATCH_BYTES = 700_000;
+
+if (sqlitePathArg) {
+  const { Database } = await import('bun:sqlite');
+  const resolvedSqlite = path.resolve(process.cwd(), sqlitePathArg);
+  fs.mkdirSync(path.dirname(resolvedSqlite), { recursive: true });
+  const sqlite = new Database(resolvedSqlite);
+  const adapter: SqliteAdapter = {
+    exec: (sql: string) => sqlite.exec(sql),
+    queryAll: <T>(sql: string, params: unknown[] = []) =>
+      sqlite.query(sql).all(...(params as any[])) as T[],
+    run: (sql: string, params: unknown[] = []) => {
+      const res = sqlite.query(sql).run(...(params as any[]));
+      return { changes: res.changes };
+    },
+  };
+
+  const existingCols = new Set(
+    adapter.queryAll<{ name: string }>('PRAGMA table_info(cards)').map((c) => c.name)
+  );
+  const exhibitCols = new Set(
+    adapter.queryAll<{ name: string }>('PRAGMA table_info(exhibits)').map((c) => c.name)
+  );
+  if (exhibitCols.size > 0 && !exhibitCols.has('pdf_filename')) {
+    sqlite.exec('DROP TABLE IF EXISTS exhibits;');
+  }
+  if (
+    existingCols.size > 0 &&
+    (!existingCols.has('exhibit_type') || !existingCols.has('year_month') || existingCols.has('search_text'))
+  ) {
+    const existingCards = adapter
+      .queryAll<{ card_json: string }>('SELECT card_json FROM cards ORDER BY start_time_utc, id')
+      .map((r) => JSON.parse(r.card_json) as TimelineCard);
+    sqlite.exec(`
+      DROP TABLE IF EXISTS card_actors;
+      DROP TABLE IF EXISTS card_tags;
+      DROP TABLE IF EXISTS card_details;
+      DROP TABLE IF EXISTS card_search;
+      DROP TABLE IF EXISTS exhibits;
+      DROP TABLE IF EXISTS cards;
+    `);
+    sqlite.exec(fs.readFileSync(schemaPath, 'utf8'));
+    syncItemsToCards(adapter, cardsToRawItems(existingCards));
+  } else {
+    sqlite.exec(fs.readFileSync(schemaPath, 'utf8'));
+  }
+
+  const incomingItems: RawEvidenceItem[] = importJsonArg
+    ? JSON.parse(fs.readFileSync(path.resolve(process.cwd(), importJsonArg), 'utf8'))
+    : [];
+  const replaceExhibits = replaceExhibitsArg
+    ? replaceExhibitsArg.split(',').map((s) => s.trim()).filter(Boolean)
+    : undefined;
+  const res = syncItemsToCards(adapter, incomingItems, { replaceExhibits });
+  console.log(
+    `sqlite (${resolvedSqlite}): ${res.raw.length} items -> ${res.rows.length} cards | ` +
+      `added ${res.plan.added}, updated ${res.plan.updated}, removed ${res.plan.removed}, unchanged ${res.plan.unchanged}`
+  );
+  sqlite.close();
+  process.exit(0);
+}
 
 function wrangler(extra: string[]): string {
   const res = spawnSync(
@@ -106,22 +170,44 @@ function execBatchedStatements(statements: string[]): number {
   return n;
 }
 
-// Check if existing cards table lacks the `exhibit` or `search_text` columns and migrate cleanly if needed
 const existingCols = new Set(
   execQuery<{ name: string }>('PRAGMA table_info(cards)').map((c) => c.name)
 );
+const existingExhibitCols = new Set(
+  execQuery<{ name: string }>('PRAGMA table_info(exhibits)').map((c) => c.name)
+);
+if (existingExhibitCols.size > 0 && !existingExhibitCols.has('pdf_filename')) {
+  execBatchedStatements(['DROP TABLE IF EXISTS exhibits;']);
+}
+const hasDetailsTable =
+  execQuery<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='card_details'"
+  ).length > 0;
 
 const preMigrationCards: TimelineCard[] =
   existingCols.size > 0
-    ? execQuery<{ card_json: string }>('SELECT card_json FROM cards ORDER BY start_time_utc, id').map(
-        (r) => JSON.parse(r.card_json) as TimelineCard
-      )
+    ? hasDetailsTable
+      ? execQuery<{ card_json: string; detail_json: string | null }>(
+          'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id ORDER BY c.start_time_utc, c.id'
+        ).map((r) => mergeCardDetail(JSON.parse(r.card_json) as TimelineCard, r.detail_json))
+      : execQuery<{ card_json: string }>('SELECT card_json FROM cards ORDER BY start_time_utc, id').map(
+          (r) => JSON.parse(r.card_json) as TimelineCard
+        )
     : [];
 
-if (existingCols.size > 0 && (!existingCols.has('exhibit') || !existingCols.has('search_text'))) {
+if (
+  existingCols.size > 0 &&
+  (!existingCols.has('exhibit_type') ||
+    !existingCols.has('year_month') ||
+    existingCols.has('search_text') ||
+    !hasDetailsTable)
+) {
   execBatchedStatements([
     'DROP TABLE IF EXISTS card_actors;',
     'DROP TABLE IF EXISTS card_tags;',
+    'DROP TABLE IF EXISTS card_details;',
+    'DROP TABLE IF EXISTS card_search;',
+    'DROP TABLE IF EXISTS exhibits;',
     'DROP TABLE IF EXISTS cards;',
   ]);
 }
@@ -170,15 +256,17 @@ const meta = buildStaticMeta(currentItems);
 const existing = new Map(
   execQuery<{ id: string; hash: string }>('SELECT id, hash FROM cards').map((r) => [r.id, r.hash])
 );
+const actorRowsCount = execQuery<{ n: number }>('SELECT COUNT(*) AS n FROM actors')[0]?.n ?? 0;
+const forceCatalogSync = Number(actorRowsCount) === 0;
 
-const d1Plan = planSync(rows, existing, meta);
+const d1Plan = planSync(rows, existing, meta, { forceCatalogSync });
 console.log(
   `d1 (${target === '--remote' ? 'remote' : 'local'} "${d1Name}"): ${currentItems.length} items -> ${rows.length} cards | ` +
     `added ${d1Plan.added}, updated ${d1Plan.updated}, removed ${d1Plan.removed}, unchanged ${d1Plan.unchanged}`
 );
 
 if (flag('--dry-run')) process.exit(0);
-if (d1Plan.added + d1Plan.updated + d1Plan.removed === 0) {
+if (d1Plan.added + d1Plan.updated + d1Plan.removed === 0 && !forceCatalogSync) {
   execBatchedStatements([d1Plan.sql[d1Plan.sql.length - 1]]);
   console.log('d1: nothing to change');
   process.exit(0);

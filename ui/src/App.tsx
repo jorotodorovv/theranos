@@ -12,6 +12,7 @@ import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import { BackToTop } from './components/BackToTop';
 import type { TimelineCard, SelectedInspectorData } from './types';
+import type { TimelineApiResponse } from './utils/timelineApi';
 import { scrollToTop } from './utils/scroll';
 import { Loader2, X } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
@@ -27,14 +28,62 @@ const defaultFallbackQueryClient = new QueryClient({
   },
 });
 
+function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
+  const distinctRecipients =
+    card.to_actors && card.to_actors.length > 0
+      ? card.to_actors
+      : card.participants.filter((p) => p !== card.anchor_actor);
+
+  return {
+    exhibit: card.provenance.exhibit,
+    page: card.provenance.page,
+    title: card.title,
+    text: card.anchor_quote || card.title,
+    from: card.anchor_actor,
+    to: distinctRecipients.join(', ') || card.anchor_actor,
+    toList: distinctRecipients,
+    participants: card.participants,
+    messages: card.messages,
+    timestamp: card.display_time,
+    channel: card.channel,
+    track: card.track,
+    tags: card.tags,
+    bates: card.bates || card.provenance.bates,
+    filename: card.filename || card.provenance.filename,
+    is_session: card.is_session,
+    message_count: card.message_count,
+    audio_file: card.audio_file,
+    audio_url: card.audio_url,
+    audio_duration: card.audio_duration,
+    transcript: card.transcript,
+    topics: card.topics,
+    image: card.image,
+    attachment: card.attachment,
+    body: card.body,
+  };
+}
+
 function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
   const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
+
+  // Debounce search input so typing a phrase fires 1 D1 query instead of 1 per keystroke
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Initialize luxurious smooth scrolling with an amplified, elongated slide glide and viscous drag
   const lenisRef = useSmoothScroll({
@@ -59,7 +108,7 @@ function TimelineApp() {
     isFetchingNextPage,
     fetchNextPage,
   } = useTimelineDeck({
-    searchQuery,
+    searchQuery: debouncedSearchQuery,
     selectedDateRange,
     selectedActors,
     selectedExhibitTypes,
@@ -86,14 +135,13 @@ function TimelineApp() {
       const totalDocHeight = document.documentElement.scrollHeight;
       const distanceToBottom = totalDocHeight - (scrollY + viewportHeight);
 
-      // Preload threshold: within 2400px (approx 3 viewports) triggers next page ahead of scroll
-      if (distanceToBottom <= 2400) {
+      // Preload threshold: within 1400px of bottom triggers next page ahead of scroll
+      if (distanceToBottom <= 1400) {
         fetchNextPage();
       }
     };
 
     window.addEventListener('scroll', handlePreloadAhead, { passive: true });
-    handlePreloadAhead();
 
     return () => {
       window.removeEventListener('scroll', handlePreloadAhead);
@@ -120,39 +168,26 @@ function TimelineApp() {
     setSelectedExhibitTypes([]);
   };
 
-  const handleSelectCard = (card: TimelineCard) => {
-    const distinctRecipients =
-      card.to_actors && card.to_actors.length > 0
-        ? card.to_actors
-        : card.participants.filter((p) => p !== card.anchor_actor);
+  const handleSelectCard = async (card: TimelineCard) => {
+    setInspectorData(cardToInspectorData(card));
 
-    setInspectorData({
-      exhibit: card.provenance.exhibit,
-      page: card.provenance.page,
-      title: card.title,
-      text: card.anchor_quote || card.title,
-      from: card.anchor_actor,
-      to: distinctRecipients.join(', ') || card.anchor_actor,
-      toList: distinctRecipients,
-      participants: card.participants,
-      messages: card.messages,
-      timestamp: card.display_time,
-      channel: card.channel,
-      track: card.track,
-      tags: card.tags,
-      bates: card.bates || card.provenance.bates,
-      filename: card.filename || card.provenance.filename,
-      is_session: card.is_session,
-      message_count: card.message_count,
-      audio_file: card.audio_file,
-      audio_url: card.audio_url,
-      audio_duration: card.audio_duration,
-      transcript: card.transcript,
-      topics: card.topics,
-      image: card.image,
-      attachment: card.attachment,
-      body: card.body,
-    });
+    const needsColdDetail =
+      (card.is_session && card.message_count > (card.messages?.length ?? 0)) ||
+      (card.channel === 'audio' && !card.transcript) ||
+      (card.channel === 'email' && !card.body);
+
+    if (!needsColdDetail) return;
+
+    try {
+      const res = await fetch(`/api/timeline?cardId=${encodeURIComponent(card.id)}`);
+      if (!res.ok) return;
+      const payload = (await res.json()) as TimelineApiResponse;
+      if (payload.card && payload.card.id === card.id) {
+        setInspectorData(cardToInspectorData(payload.card));
+      }
+    } catch {
+      // Keep the immediate summary card view if offline
+    }
   };
 
   return (

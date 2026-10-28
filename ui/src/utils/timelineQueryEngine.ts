@@ -429,7 +429,16 @@ export function computeDensities(
     if (!entry) {
       const meta = getActorProfile(name);
       entry = {
+        actorKey: name.toLowerCase(),
         name,
+        shortName: meta.shortName,
+        initials: meta.initials,
+        role: meta.role,
+        organization: meta.organization,
+        photo: meta.photo,
+        gradient: meta.gradient,
+        ringColor: meta.ringColor,
+        accentColor: meta.accentColor,
         totalCount: 0,
         sentCount: 0,
         receivedCount: 0,

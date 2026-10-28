@@ -1,5 +1,6 @@
 import { cleanActorName } from './formatters';
 import { resolveBlobUrl } from './blob';
+import type { ActorAccountSummary } from '../types';
 
 export interface ActorProfileMeta {
   name: string;
@@ -451,7 +452,7 @@ export const KNOWN_ACTORS: Record<
   },
 };
 
-const DEFAULT_GRADIENTS = [
+export const DEFAULT_GRADIENTS = [
   'from-slate-700 to-slate-900',
   'from-teal-700 to-slate-900',
   'from-indigo-700 to-slate-900',
@@ -459,7 +460,7 @@ const DEFAULT_GRADIENTS = [
   'from-amber-700 to-slate-900',
 ];
 
-function getInitials(name: string): string {
+export function getInitials(name: string): string {
   const clean = name
     .replace(/^(?:Dr\.|Adm\.|Gen\.|General|Prof\.)\s+/i, '')
     .replace(/\s*\/.*$/, '')
@@ -470,18 +471,21 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function getActorProfile(rawName: string): ActorProfileMeta {
-  const name = cleanActorName(rawName);
-  const known =
-    KNOWN_ACTORS[name] ||
-    Object.entries(KNOWN_ACTORS).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
-  const initials = getInitials(name);
+export function getDefaultActorGradient(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return DEFAULT_GRADIENTS[Math.abs(hash) % DEFAULT_GRADIENTS.length];
+}
 
-  if (known) {
-    return {
+const runtimeActorCatalog = new Map<string, ActorProfileMeta>();
+
+function seedRuntimeCatalog(): void {
+  for (const [rawKey, known] of Object.entries(KNOWN_ACTORS)) {
+    const name = rawKey.trim();
+    const meta: ActorProfileMeta = {
       name,
       shortName: known.short,
-      initials,
+      initials: getInitials(name),
       role: known.role,
       organization: known.org,
       photo: known.photo ? resolveBlobUrl(known.photo) : undefined,
@@ -490,11 +494,59 @@ export function getActorProfile(rawName: string): ActorProfileMeta {
       ringColor: 'ring-slate-900',
       accentColor: '#0f172a',
     };
+    runtimeActorCatalog.set(name.toLowerCase(), meta);
+  }
+}
+
+seedRuntimeCatalog();
+
+/**
+ * Hydrates the in-memory actor profile lookup table from rows returned by the `actors` DB table.
+ */
+export function hydrateActorProfilesFromDb(
+  rows: Array<Partial<ActorProfileMeta> & Partial<ActorAccountSummary> & { name: string }> | undefined
+): void {
+  if (!rows || rows.length === 0) return;
+  for (const row of rows) {
+    if (!row.name) continue;
+    const name = cleanActorName(row.name);
+    const key = (row.actorKey || name).toLowerCase();
+    const existing = runtimeActorCatalog.get(key) || runtimeActorCatalog.get(name.toLowerCase());
+    const rawPhoto = row.photo ?? existing?.photo;
+    const resolvedPhoto = rawPhoto
+      ? rawPhoto.startsWith('http://') || rawPhoto.startsWith('https://')
+        ? rawPhoto
+        : resolveBlobUrl(rawPhoto)
+      : undefined;
+    const meta: ActorProfileMeta = {
+      name,
+      shortName: row.shortName || existing?.shortName || name,
+      initials: row.initials || existing?.initials || getInitials(name),
+      role: row.role || existing?.role || 'Trial Custodian / Witness',
+      organization: row.organization || existing?.organization || 'Theranos Admitted Exhibit',
+      photo: resolvedPhoto,
+      importance: row.importance ?? existing?.importance ?? 99,
+      gradient: row.gradient || existing?.gradient || getDefaultActorGradient(name),
+      ringColor: row.ringColor || existing?.ringColor || 'ring-slate-900',
+      accentColor: row.accentColor || existing?.accentColor || '#0f172a',
+    };
+    runtimeActorCatalog.set(key, meta);
+    runtimeActorCatalog.set(name.toLowerCase(), meta);
+  }
+}
+
+export function getActorProfile(rawName: string): ActorProfileMeta {
+  const name = cleanActorName(rawName);
+  const fromCatalog = runtimeActorCatalog.get(name.toLowerCase());
+  if (fromCatalog) {
+    return {
+      ...fromCatalog,
+      name,
+    };
   }
 
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  const grad = DEFAULT_GRADIENTS[Math.abs(hash) % DEFAULT_GRADIENTS.length];
+  const initials = getInitials(name);
+  const grad = getDefaultActorGradient(name);
 
   return {
     name,
