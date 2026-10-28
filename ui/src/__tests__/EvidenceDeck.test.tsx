@@ -27,10 +27,10 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     // Must NOT claim that there are no regulatory records in current view
     expect(html).not.toContain("No regulatory records in current view.");
 
-    // Instead shows chronicle continuation with scroll action
-    expect(html).toContain("in chronicle");
-    expect(html).toContain("Records appear further down the chronological timeline");
-    expect(html).toContain("Scroll down to explore");
+    // Does not show anything in unpopulated path on desktop when records exist further down
+    expect(html).not.toContain("in chronicle");
+    expect(html).not.toContain("Records appear further down the chronological timeline");
+    expect(html).not.toContain("Scroll down to explore");
   });
 
   it("shows empty state only when the track genuinely has 0 records", () => {

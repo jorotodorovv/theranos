@@ -12,8 +12,7 @@ import {
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
-import { Loader2, ArrowDown } from 'lucide-react';
-import { scrollToTimeline } from '../utils/scroll';
+import { Loader2 } from 'lucide-react';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
@@ -535,24 +534,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No public representation records in current view.
             </div>
-          ) : publicCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('public_representation', publicCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : publicCards.length === 0 ? null : (
             publicCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
@@ -633,24 +615,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No regulatory records in current view.
             </div>
-          ) : regulatoryCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('regulatory', regulatoryCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : regulatoryCards.length === 0 ? null : (
             regulatoryCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
@@ -731,24 +696,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No private reality records in current view.
             </div>
-          ) : privateCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('private_reality', privateCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : privateCards.length === 0 ? null : (
             privateCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
