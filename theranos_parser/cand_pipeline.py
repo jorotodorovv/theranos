@@ -26,6 +26,7 @@ import hashlib
 import html
 import json
 import os
+import shutil
 import re
 import sqlite3
 import subprocess
@@ -562,21 +563,52 @@ class BatchDownloader:
 
         if not downloaded:
             clean_url = url.replace("&amp;", "%26")
-            req = urllib.request.Request(clean_url, headers={"User-Agent": USER_AGENT})
             temp_file = target_file.with_suffix(f"{target_file.suffix}.tmp")
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp, open(temp_file, "wb") as out:
-                    chunk_size = 64 * 1024
-                    while True:
-                        chunk = resp.read(chunk_size)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                temp_file.replace(target_file)
-            except Exception as e:
-                if temp_file.exists():
-                    temp_file.unlink()
-                raise RuntimeError(f"Failed to download {url}: {e}") from e
+            used_fast_dl = False
+            if shutil.which("aria2c") and expected_size > 5 * 1024 * 1024:
+                try:
+                    # Clean up any leftover aria2 control file before starting
+                    ctrl_file = target_dir / f"{temp_file.name}.aria2"
+                    if ctrl_file.exists():
+                        ctrl_file.unlink()
+                    aria_cmd = [
+                        "aria2c",
+                        "-s", "4",
+                        "-x", "4",
+                        "-k", "1M",
+                        "--connect-timeout=15",
+                        "--timeout=30",
+                        "--max-tries=3",
+                        "--header", f"User-Agent: {USER_AGENT}",
+                        "-d", str(target_dir),
+                        "-o", temp_file.name,
+                        "--allow-overwrite=true",
+                        "--auto-file-renaming=false",
+                        "--quiet=true",
+                        clean_url,
+                    ]
+                    res = subprocess.run(aria_cmd, timeout=max(self.timeout * 3, 180))
+                    if res.returncode == 0 and temp_file.exists() and temp_file.stat().st_size > 0:
+                        temp_file.replace(target_file)
+                        used_fast_dl = True
+                except Exception:
+                    used_fast_dl = False
+
+            if not used_fast_dl and not target_file.exists():
+                req = urllib.request.Request(clean_url, headers={"User-Agent": USER_AGENT})
+                try:
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp, open(temp_file, "wb") as out:
+                        chunk_size = 64 * 1024
+                        while True:
+                            chunk = resp.read(chunk_size)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                    temp_file.replace(target_file)
+                except Exception as e:
+                    if temp_file.exists():
+                        temp_file.unlink()
+                    raise RuntimeError(f"Failed to download {url}: {e}") from e
 
         if upload_to_blob and self.blob_storage and self.blob_storage.is_configured():
             try:
