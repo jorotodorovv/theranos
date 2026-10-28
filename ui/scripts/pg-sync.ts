@@ -7,7 +7,9 @@ import { Client, types } from 'pg';
 types.setTypeParser(20, (val) => parseInt(val, 10));
 
 const root = path.resolve(import.meta.dir, '..');
-const defaultSqlitePath = path.join(root, 'db/local-d1.db');
+const defaultSqlitePath = fs.existsSync(path.join(root, 'db/local.db'))
+  ? path.join(root, 'db/local.db')
+  : path.join(root, 'db/local-d1.db');
 
 const args = process.argv.slice(2);
 function opt(name: string, fallback = ''): string {

@@ -6,12 +6,12 @@ import type { RawEvidenceItem, TimelineCard } from '../types';
 import { parseTimelineQueryParams, type TimelineApiResponse } from '../utils/timelineApi';
 import { toLightweightCard } from '../utils/timelineQueryEngine';
 import {
-  createCloudflareHttpD1,
+  createPostgresDb,
   createPostgresD1,
   invalidateCatalogCache,
   queryTimelineDb,
   toSearchTokens,
-  type D1Like,
+  type DbLike,
 } from '../server/timelineDb';
 import { getActorProfile } from '../utils/actorProfiles';
 import { cleanActorName, formatTagLabel } from '../utils/formatters';
@@ -74,8 +74,8 @@ function buildFixtureRawItems(): RawEvidenceItem[] {
 
 const rawItems: RawEvidenceItem[] = buildFixtureRawItems();
 
-/** Wraps bun:sqlite in the subset of the D1 API the edge code uses. */
-function asD1(sqlite: Database): D1Like {
+/** Wraps bun:sqlite in the subset of the database API the edge code uses. */
+function asDb(sqlite: Database): DbLike {
   const stmt = (sql: string, values: unknown[] = []): any => ({
     bind: (...v: unknown[]) => stmt(sql, v),
     all: async () => ({ results: sqlite.query(sql).all(...(values as any[])) }),
@@ -94,7 +94,8 @@ function syncInto(sqlite: Database, raw: RawEvidenceItem[]) {
 }
 
 let sqlite: Database;
-let db: D1Like;
+let db: DbLike;
+const asD1 = asDb;
 let rows: ReturnType<typeof buildCardRows>;
 
 async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
@@ -113,14 +114,14 @@ async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
 beforeAll(async () => {
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
-  db = asD1(sqlite);
+  db = asDb(sqlite);
   const adapter = wrapSqlite(sqlite);
   const synced = syncItemsToCards(adapter, rawItems);
   rows = synced.rows;
 });
 
-describe('timeline D1 edge API', () => {
-  it('compiles every grouped card directly into D1 cards with exhibit & search_text', () => {
+describe('timeline database edge API', () => {
+  it('compiles every grouped card directly into database cards with exhibit & search_text', () => {
     const count = sqlite.query('SELECT COUNT(*) AS n FROM cards').get() as { n: number };
     expect(count.n).toBe(rows.length);
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
@@ -406,8 +407,8 @@ describe('request parsing and Pages Function', () => {
     expect(body.yearDensity![2014]).toBeGreaterThan(0);
   });
 
-  it('returns 500 JSON when D1 fails or is unconfigured', async () => {
-    const broken: D1Like = { prepare: () => { throw new Error('boom'); } };
+  it('returns 500 JSON when database fails or is unconfigured', async () => {
+    const broken: DbLike = { prepare: () => { throw new Error('boom'); } };
     const res = await onRequestGet({
       request: new Request('http://localhost:3000/api/timeline'),
       env: { DB: broken },
@@ -424,82 +425,9 @@ describe('request parsing and Pages Function', () => {
     expect(unconfRes.status).toBe(500);
   });
 
-  it('queries Cloudflare D1 HTTP API via createCloudflareHttpD1 when token is provided', async () => {
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = (async (_url: any, init: any) => {
-      const { sql, params } = JSON.parse(init.body);
-      const rows = sqlite.query(sql).all(...(params as any[]));
-      return new Response(
-        JSON.stringify({
-          success: true,
-          result: [{ results: rows }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }) as any;
 
-    try {
-      const httpD1 = createCloudflareHttpD1({
-        accountId: 'acc123',
-        databaseId: 'db123',
-        apiToken: 'tok123',
-      });
-      const res = await queryTimelineDb(httpD1, { limit: 10, selectedYear: 2014 });
-      const expected = await queryTimelineDb(db, { limit: 10, selectedYear: 2014 });
-      expect(res).toEqual(expected);
-    } finally {
-      globalThis.fetch = origFetch;
-    }
-  });
 
-  it('prioritizes HTTP D1 or falls back when native db fails and apiToken is configured', async () => {
-    const origFetch = globalThis.fetch;
-    let fetchCalled = 0;
-    globalThis.fetch = (async (_url: any, init: any) => {
-      fetchCalled++;
-      const { sql, params } = JSON.parse(init.body);
-      const rows = sqlite.query(sql).all(...(params as any[]));
-      return new Response(
-        JSON.stringify({
-          success: true,
-          result: [{ results: rows }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }) as any;
-
-    try {
-      // 1. preferHttp bypasses db
-      fetchCalled = 0;
-      const resPrefer = await queryTimelineDb(db, { limit: 5 }, {
-        accountId: 'acc1',
-        databaseId: 'db1',
-        apiToken: 'tok1',
-        preferHttp: true,
-      });
-      expect(fetchCalled).toBeGreaterThan(0);
-      expect(resPrefer.cards.length).toBe(5);
-
-      // 2. Failing native db falls back to HTTP
-      fetchCalled = 0;
-      const failingDb: D1Like = {
-        prepare: () => {
-          throw new Error('D1_ERROR: query error: exceeded daily read quota');
-        },
-      };
-      const resFallback = await queryTimelineDb(failingDb, { limit: 5 }, {
-        accountId: 'acc1',
-        databaseId: 'db1',
-        apiToken: 'tok1',
-      });
-      expect(fetchCalled).toBeGreaterThan(0);
-      expect(resFallback.cards.length).toBe(5);
-    } finally {
-      globalThis.fetch = origFetch;
-    }
-  });
-
-  it('translates queries through createPostgresD1 to parameterized SQL', async () => {
+  it('translates queries through createPostgresDb to parameterized SQL', async () => {
     const executed: Array<{ sql: string; params: unknown[] }> = [];
     const mockPg = {
       query: async (sql: string, params: unknown[] = []) => {
@@ -507,8 +435,8 @@ describe('request parsing and Pages Function', () => {
         return { rows: [{ id: 'card-1', card_json: JSON.stringify({ id: 'card-1', message_count: 1 }) }] };
       },
     };
-    const pgD1 = createPostgresD1(mockPg);
-    const stmt = pgD1.prepare('SELECT * FROM cards WHERE id = ? AND track = ?');
+    const pgDb = createPostgresDb(mockPg);
+    const stmt = pgDb.prepare('SELECT * FROM cards WHERE id = ? AND track = ?');
     const res = await stmt.bind('card-1', 'regulatory').all();
     expect(res.results.length).toBe(1);
     expect(executed[0].sql).toBe('SELECT * FROM cards WHERE id = $1 AND track = $2');
@@ -563,10 +491,10 @@ describe('request parsing and Pages Function', () => {
     ];
 
     syncItemsToCards(adapter, chatAndAudio);
-    const splitD1 = asD1(sqliteSplit);
+    const splitDb = asD1(sqliteSplit);
 
     // Initial timeline page returns lean summary cards (max 2 preview messages, no cold transcript)
-    const page = await queryTimelineDb(splitD1, { limit: 10 });
+    const page = await queryTimelineDb(splitDb, { limit: 10 });
     expect(page.cards.length).toBe(2);
     const chatCard = page.cards.find((c) => c.channel === 'imessage')!;
     const audioCard = page.cards.find((c) => c.channel === 'audio')!;
@@ -575,15 +503,15 @@ describe('request parsing and Pages Function', () => {
     expect(audioCard.transcript).toBeUndefined();
 
     // Full-text search still matches text inside the cold transcript via card_search
-    const searchRes = await queryTimelineDb(splitD1, { searchQuery: 'verbatim', limit: 10 });
+    const searchRes = await queryTimelineDb(splitDb, { searchQuery: 'verbatim', limit: 10 });
     expect(searchRes.cards.map((c) => c.id)).toEqual([audioCard.id]);
 
     // On-demand cardId lookup hydrates full messages and transcript from card_details
-    const hydratedChat = await queryTimelineDb(splitD1, { cardId: chatCard.id });
+    const hydratedChat = await queryTimelineDb(splitDb, { cardId: chatCard.id });
     expect(hydratedChat.card?.messages.length).toBe(4);
     expect(hydratedChat.includeMetadata).toBeUndefined();
 
-    const hydratedAudio = await queryTimelineDb(splitD1, { cardId: audioCard.id });
+    const hydratedAudio = await queryTimelineDb(splitDb, { cardId: audioCard.id });
     expect(hydratedAudio.card?.transcript).toContain('Full verbatim transcript body');
 
     // Normalized exhibits table tracks exhibit card and record counts

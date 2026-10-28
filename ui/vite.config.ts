@@ -3,11 +3,11 @@ import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { D1Like } from './src/server/timelineDb';
+import type { DbLike } from './src/server/timelineDb';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-async function openLocalSqliteD1(sqlitePath: string): Promise<D1Like | undefined> {
+async function openLocalSqlite(sqlitePath: string): Promise<DbLike | undefined> {
   if (!fs.existsSync(sqlitePath)) return undefined;
   try {
     if ('Bun' in globalThis) {
@@ -35,16 +35,17 @@ async function openLocalSqliteD1(sqlitePath: string): Promise<D1Like | undefined
 
 /**
  * Serves /api/timeline in `vite` and `vite preview` by running the Cloudflare Pages Function
- * backed by local SQLite (`ui/db/local-d1.db`) or Cloudflare D1 (with automatic local fallback
- * if remote D1 hits its daily free-tier read limit).
+ * backed by PostgreSQL (POSTGRES_URL / DATABASE_URL) or a local SQLite file for offline dev.
  */
 function edgeApiTimelinePlugin(envVars: Record<string, string | undefined>): Plugin {
-  const defaultLocalSqlite = path.resolve(__dirname, 'db/local-d1.db');
-  let cachedLocalDb: D1Like | undefined;
+  const defaultLocalSqlite = fs.existsSync(path.resolve(__dirname, 'db/local.db'))
+    ? path.resolve(__dirname, 'db/local.db')
+    : path.resolve(__dirname, 'db/local-d1.db');
+  let cachedLocalDb: DbLike | undefined;
 
   const getLocalDb = async () => {
     if (!cachedLocalDb) {
-      cachedLocalDb = await openLocalSqliteD1(envVars.LOCAL_D1_SQLITE || defaultLocalSqlite);
+      cachedLocalDb = await openLocalSqlite(envVars.LOCAL_SQLITE || defaultLocalSqlite);
     }
     return cachedLocalDb;
   };
@@ -62,31 +63,17 @@ function edgeApiTimelinePlugin(envVars: Record<string, string | undefined>): Plu
         return;
       }
 
-      const preferLocal =
-        envVars.USE_LOCAL_D1 === '1' ||
-        envVars.USE_LOCAL_D1 === 'true' ||
-        !envVars.CLOUDFLARE_API_TOKEN;
-      const localDb = await getLocalDb();
+      const pgUrl = envVars.POSTGRES_URL || envVars.DATABASE_URL;
+      const localDb = !pgUrl ? await getLocalDb() : undefined;
 
-      let response = await onRequestGet({
+      const response = await onRequestGet({
         request,
         env: {
-          DB: preferLocal && localDb ? localDb : undefined,
-          CLOUDFLARE_ACCOUNT_ID: envVars.CLOUDFLARE_ACCOUNT_ID || envVars.R2_ACCOUNT_ID,
-          D1_DATABASE_ID: envVars.D1_DATABASE_ID,
-          CLOUDFLARE_API_TOKEN: envVars.CLOUDFLARE_API_TOKEN,
+          db: localDb,
+          POSTGRES_URL: pgUrl,
         },
         waitUntil: () => {},
       });
-
-      // Automatic fallback to local SQLite if remote D1 returns an error (e.g. 5M daily read cap)
-      if (!response.ok && localDb && !preferLocal) {
-        response = await onRequestGet({
-          request: new Request(new URL(req.url, 'http://localhost:3000'), { method: 'GET' }),
-          env: { DB: localDb },
-          waitUntil: () => {},
-        });
-      }
 
       res.statusCode = response.status;
       response.headers.forEach((v, k) => res.setHeader(k, v));

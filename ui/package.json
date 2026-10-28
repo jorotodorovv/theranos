@@ -8,10 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "bun test",
-    "db:sync": "bun scripts/db-sync.ts --remote",
-    "db:sync:local": "bun scripts/db-sync.ts --local",
-    "db:import": "bun scripts/db-sync.ts --remote --import-json",
-    "db:export": "bun scripts/db-sync.ts --remote --export-json"
+    "db:sync": "bun scripts/pg-sync.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
