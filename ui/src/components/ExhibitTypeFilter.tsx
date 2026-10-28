@@ -47,7 +47,7 @@ export const ExhibitTypeFilter: React.FC<ExhibitTypeFilterProps> = ({
   const firstInfo = EXHIBIT_TYPES.find((t) => t.id === selectedTypes[0]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="xl:relative">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -84,7 +84,7 @@ export const ExhibitTypeFilter: React.FC<ExhibitTypeFilterProps> = ({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[280px] max-w-[92vw] rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2.5 w-[280px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
           <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900 tracking-tight">Exhibit Types</h4>

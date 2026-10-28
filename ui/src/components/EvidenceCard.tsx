@@ -114,14 +114,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
+      className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
     >
       {/* Top Header Row */}
-      <div className="flex items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
-        <span className="truncate">
+      <div className="flex items-start sm:items-center justify-between text-xs mono text-slate-400 mb-2 gap-2">
+        <span className="truncate shrink-0 max-w-[40%] sm:max-w-none pt-0.5 sm:pt-0">
           {card.display_time}
         </span>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center flex-wrap justify-end gap-1.5 min-w-0">
           {isAudio && (
             <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
               <Headphones className="w-2.5 h-2.5" />

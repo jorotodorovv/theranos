@@ -239,7 +239,7 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
         {audioFile ? (
           <div className="flex justify-between items-center text-slate-500">
             <span>AUDIO FILE:</span>
-            <span className="font-semibold text-purple-700 truncate max-w-[280px]">
+            <span className="font-semibold text-purple-700 truncate max-w-[160px] sm:max-w-[280px]">
               {audioFile}
               {audioDuration ? ` (${audioDuration})` : ''}
             </span>
