@@ -71,6 +71,22 @@ describe('TimelineYearFilter', () => {
     expect(html).not.toContain('Clear year filter');
   });
 
+  it('renders trigger button with <2006 filter when pre-2006 is selected', () => {
+    const html = renderToString(
+      <TimelineYearFilter
+        selectedDateRange={['2000-01', '2005-12']}
+        onSelectDateRange={() => {}}
+        yearDensity={mockYearDensity}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+      />
+    );
+
+    expect(html).toContain('&lt;2006');
+    expect(html).toContain('Clear year filter');
+    expect(html).toContain('bg-slate-900');
+  });
+
   it('renders trigger button with selected single year (e.g. 2014) and clear button', () => {
     const html = renderToString(
       <TimelineYearFilter
@@ -87,22 +103,7 @@ describe('TimelineYearFilter', () => {
     expect(html).toContain('bg-slate-900');
   });
 
-  it('renders trigger button with multi-year date range (e.g. 2010–2012)', () => {
-    const html = renderToString(
-      <TimelineYearFilter
-        selectedDateRange={['2010-01', '2012-12']}
-        onSelectDateRange={() => {}}
-        yearDensity={mockYearDensity}
-        monthDensity={mockMonthDensity}
-        trackMonthDensity={mockTrackMonthDensity}
-      />
-    );
-
-    expect(html).toContain('2010–2012');
-    expect(html).toContain('Clear year filter');
-  });
-
-  it('renders all 17 year-separated bars from 2000 to 2016 when popover is open', () => {
+  it('renders 12 bars (<2006 plus 2006..2016) when popover is open', () => {
     const html = renderToString(
       <TimelineYearFilter
         defaultOpen={true}
@@ -114,7 +115,9 @@ describe('TimelineYearFilter', () => {
       />
     );
 
-    for (let yr = 2000; yr <= 2016; yr++) {
+    expect(html).toContain('data-year="pre2006"');
+    expect(html).toContain("&lt;'06");
+    for (let yr = 2006; yr <= 2016; yr++) {
       expect(html).toContain(`data-year="${yr}"`);
       expect(html).toContain(`’${String(yr).slice(2)}`);
     }
@@ -123,7 +126,24 @@ describe('TimelineYearFilter', () => {
     expect(html).toContain('bg-violet-500'); // Regulatory
   });
 
-  it('highlights selected year bar and dims others when a year is active', () => {
+  it('highlights <2006 bar and dims others when <2006 is active', () => {
+    const html = renderToString(
+      <TimelineYearFilter
+        defaultOpen={true}
+        selectedDateRange={['2000-01', '2005-12']}
+        onSelectDateRange={() => {}}
+        yearDensity={mockYearDensity}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+      />
+    );
+
+    expect(html).toContain('Early Historical &amp; Pre-Trial Records (&lt;2006)');
+    expect(html).toContain('opacity-30');
+    expect(html).toContain('ring-2 ring-slate-900');
+  });
+
+  it('highlights selected 2014 year bar and dims others when 2014 is active', () => {
     const html = renderToString(
       <TimelineYearFilter
         defaultOpen={true}
@@ -170,7 +190,7 @@ describe('Navbar integration with mobile timeline year filter', () => {
     expect(html).toContain('Years');
   });
 
-  it('increments activeFilterCount when selectedDateRange is active', () => {
+  it('increments activeFilterCount when <2006 selectedDateRange is active', () => {
     const html = renderToString(
       <Navbar
         searchQuery=""
@@ -186,7 +206,7 @@ describe('Navbar integration with mobile timeline year filter', () => {
         actorProfiles={mockActors}
         totals={{ records: 680, cards: 200, exhibits: 50 }}
         actorScopeRecords={680}
-        selectedDateRange={['2014-01', '2014-12']}
+        selectedDateRange={['2000-01', '2005-12']}
         onSelectDateRange={() => {}}
         yearDensity={mockYearDensity}
         monthDensity={mockMonthDensity}
@@ -194,14 +214,13 @@ describe('Navbar integration with mobile timeline year filter', () => {
       />
     );
 
-    expect(html).toContain('2014');
-    // Active filter badge count: 1
+    expect(html).toContain('&lt;2006');
     expect(html).toContain('min-w-[18px]');
   });
 });
 
-describe('TimelineScrubber responsive mobile bars', () => {
-  it('renders mobile year bars (sm:hidden) and desktop month bars (hidden sm:flex)', () => {
+describe('TimelineScrubber with <2006 filter', () => {
+  it('renders <2006 bar and button alongside 2006..2016 columns', () => {
     const html = renderToString(
       <TimelineScrubber
         selectedDateRange={null}
@@ -213,10 +232,28 @@ describe('TimelineScrubber responsive mobile bars', () => {
       />
     );
 
-    for (let yr = 2000; yr <= 2016; yr++) {
+    expect(html).toContain('bars-col-pre2006');
+    expect(html).toContain('&lt;2006');
+    for (let yr = 2006; yr <= 2016; yr++) {
       expect(html).toContain(`data-year-col="${yr}"`);
     }
     expect(html).toContain('sm:hidden');
     expect(html).toContain('hidden sm:flex');
+  });
+
+  it('highlights <2006 button and bar when <2006 is selected', () => {
+    const html = renderToString(
+      <TimelineScrubber
+        selectedDateRange={['2000-01', '2005-12']}
+        setSelectedDateRange={() => {}}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+        yearDensity={mockYearDensity}
+        totalRecords={1552}
+      />
+    );
+
+    expect(html).toContain('&lt; 2006');
+    expect(html).toContain('ring-slate-800');
   });
 });

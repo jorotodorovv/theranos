@@ -2,17 +2,20 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Calendar, ChevronDown, X } from 'lucide-react';
 import { ERA_MILESTONES } from '../utils/eras';
 
-const YEARS = [
-  2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007,
-  2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016,
-];
+const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
+const PRE_2006_RANGE: [string, string] = ['2000-01', '2005-12'];
 
 export interface YearStats {
-  year: number;
+  id: string;
+  year?: number;
+  label: string;
+  shortLabel: string;
+  isPre: boolean;
   total: number;
   privateCount: number;
   publicCount: number;
   regulatoryCount: number;
+  milestone: string;
   segments: Array<{
     key: 'private_reality' | 'public_representation' | 'regulatory';
     label: string;
@@ -33,8 +36,8 @@ export interface TimelineYearFilterProps {
 }
 
 /**
- * Mobile-friendly year filter pill and popover displaying 17 vertical bars (2000–2016).
- * Stacked track segments represent Private Reality, Public Representation, and Regulatory.
+ * Mobile-friendly year filter pill and popover displaying 12 bars (<2006, then 2006–2016).
+ * Pre-2006 replaces individual 2000–2005 columns to keep graph bars sufficiently wide.
  */
 export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
   selectedDateRange,
@@ -66,9 +69,81 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
     };
   }, [open]);
 
-  // Aggregate monthly data into 17 yearly summaries with track distribution
-  const yearStatsList: YearStats[] = useMemo(() => {
-    return YEARS.map((yr) => {
+  // Pre-2006 aggregated bucket (2000–2005)
+  const pre2006Stats = useMemo(() => {
+    let privateCount = 0;
+    let publicCount = 0;
+    let regulatoryCount = 0;
+    let total = 0;
+
+    for (let yr = 2000; yr <= 2005; yr++) {
+      if (yearDensity?.[yr] !== undefined) {
+        total += yearDensity[yr];
+      }
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yr}-${String(m).padStart(2, '0')}`;
+        if (yearDensity?.[yr] === undefined) {
+          total += monthDensity[ym] || 0;
+        }
+        if (trackMonthDensity[ym]) {
+          privateCount += trackMonthDensity[ym].private_reality || 0;
+          publicCount += trackMonthDensity[ym].public_representation || 0;
+          regulatoryCount += trackMonthDensity[ym].regulatory || 0;
+        }
+      }
+    }
+
+    const trackSum = privateCount + publicCount + regulatoryCount;
+    const segments: YearStats['segments'] = [];
+    if (trackSum > 0) {
+      if (privateCount > 0) {
+        segments.push({
+          key: 'private_reality',
+          label: 'Private',
+          count: privateCount,
+          pct: (privateCount / trackSum) * 100,
+          bar: 'bg-rose-500',
+        });
+      }
+      if (publicCount > 0) {
+        segments.push({
+          key: 'public_representation',
+          label: 'Public',
+          count: publicCount,
+          pct: (publicCount / trackSum) * 100,
+          bar: 'bg-teal-500',
+        });
+      }
+      if (regulatoryCount > 0) {
+        segments.push({
+          key: 'regulatory',
+          label: 'Regulatory',
+          count: regulatoryCount,
+          pct: (regulatoryCount / trackSum) * 100,
+          bar: 'bg-violet-500',
+        });
+      }
+    }
+
+    return {
+      id: 'pre2006',
+      label: '<2006',
+      shortLabel: "<'06",
+      isPre: true,
+      total,
+      privateCount,
+      publicCount,
+      regulatoryCount,
+      milestone: 'Early Historical & Pre-Trial Records (<2006)',
+      segments,
+    };
+  }, [yearDensity, monthDensity, trackMonthDensity]);
+
+  // 2006–2016 yearly summaries with track distribution
+  const eraStatsList: YearStats[] = useMemo(() => {
+    const list: YearStats[] = [pre2006Stats];
+
+    for (const yr of YEARS) {
       let privateCount = 0;
       let publicCount = 0;
       let regulatoryCount = 0;
@@ -119,30 +194,55 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
         }
       }
 
-      return {
+      list.push({
+        id: String(yr),
         year: yr,
+        label: String(yr),
+        shortLabel: `’${String(yr).slice(2)}`,
+        isPre: false,
         total,
         privateCount,
         publicCount,
         regulatoryCount,
+        milestone: ERA_MILESTONES[yr] || `${yr} Era`,
         segments,
-      };
-    });
-  }, [yearDensity, monthDensity, trackMonthDensity]);
+      });
+    }
 
-  const maxYearTotal = useMemo(() => {
-    return Math.max(...yearStatsList.map((d) => d.total), 1);
-  }, [yearStatsList]);
+    return list;
+  }, [pre2006Stats, yearDensity, monthDensity, trackMonthDensity]);
 
-  const isYearActive = (yr: number): boolean => {
+  const maxTotal = useMemo(() => {
+    return Math.max(...eraStatsList.map((d) => d.total), 1);
+  }, [eraStatsList]);
+
+  const isPre2006Active = useMemo(() => {
     if (!selectedDateRange) return false;
     const [start, end] = selectedDateRange;
-    return start <= `${yr}-12` && end >= `${yr}-01`;
+    return start <= '2005-12' && end <= '2005-12';
+  }, [selectedDateRange]);
+
+  const isItemActive = (item: YearStats): boolean => {
+    if (!selectedDateRange) return false;
+    if (item.isPre) {
+      return isPre2006Active;
+    }
+    const [start, end] = selectedDateRange;
+    return start <= `${item.year}-12` && end >= `${item.year}-01`;
   };
 
-  const handleToggleYear = (yr: number) => {
-    const startKey = `${yr}-01`;
-    const endKey = `${yr}-12`;
+  const handleToggleItem = (item: YearStats) => {
+    if (item.isPre) {
+      if (isPre2006Active) {
+        onSelectDateRange(null);
+      } else {
+        onSelectDateRange(PRE_2006_RANGE);
+      }
+      return;
+    }
+
+    const startKey = `${item.year}-01`;
+    const endKey = `${item.year}-12`;
     if (
       selectedDateRange &&
       selectedDateRange[0] === startKey &&
@@ -159,6 +259,9 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
   const triggerLabel = useMemo(() => {
     if (!selectedDateRange) return 'Years';
     const [start, end] = selectedDateRange;
+    if (start <= '2005-12' && end <= '2005-12') {
+      return '<2006';
+    }
     const startYr = parseInt(start.slice(0, 4), 10);
     const endYr = parseInt(end.slice(0, 4), 10);
     if (startYr === endYr && start.endsWith('-01') && end.endsWith('-12')) {
@@ -170,20 +273,21 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
     return `${startYr}–${endYr}`;
   }, [selectedDateRange]);
 
-  // Focused year for detail preview in modal (defaults to selected year or latest active)
-  const activeSingleYear = useMemo(() => {
+  // Focused item for detail preview in modal
+  const activeItemId = useMemo(() => {
     if (!selectedDateRange) return null;
+    if (isPre2006Active) return 'pre2006';
     const [start, end] = selectedDateRange;
     const startYr = parseInt(start.slice(0, 4), 10);
     const endYr = parseInt(end.slice(0, 4), 10);
-    if (startYr === endYr) return startYr;
+    if (startYr === endYr) return String(startYr);
     return null;
-  }, [selectedDateRange]);
+  }, [selectedDateRange, isPre2006Active]);
 
-  const [previewYear, setPreviewYear] = useState<number | null>(null);
-  const displayedYear = previewYear ?? activeSingleYear;
-  const displayedStats = displayedYear
-    ? yearStatsList.find((y) => y.year === displayedYear)
+  const [previewItemId, setPreviewItemId] = useState<string | null>(null);
+  const displayedId = previewItemId ?? activeItemId;
+  const displayedStats = displayedId
+    ? eraStatsList.find((y) => y.id === displayedId)
     : null;
 
   return (
@@ -238,14 +342,14 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
           <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900 tracking-tight">Timeline Filter</h4>
-              <p className="text-[10px] mono text-slate-500 font-medium">17 years (2000–2016)</p>
+              <p className="text-[10px] mono text-slate-500 font-medium">&lt;2006 to 2016 (12 bars)</p>
             </div>
             {isActive && (
               <button
                 type="button"
                 onClick={() => {
                   onSelectDateRange(null);
-                  setPreviewYear(null);
+                  setPreviewItemId(null);
                 }}
                 className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer"
               >
@@ -255,25 +359,25 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
           </div>
 
           <div className="p-4 space-y-3.5">
-            {/* 17 Year Bars (Proportional Density & Track Distribution) */}
+            {/* 12 Bars (<2006 + 2006..2016) */}
             <div className="relative h-28 flex items-end gap-1 px-0.5 select-none">
-              {yearStatsList.map((d) => {
-                const isSelected = isYearActive(d.year);
+              {eraStatsList.map((d) => {
+                const isSelected = isItemActive(d);
                 const heightPercent =
                   d.total > 0
-                    ? Math.max((d.total / maxYearTotal) * 100, 6)
+                    ? Math.max((d.total / maxTotal) * 100, 6)
                     : 0;
                 const dimmed = isActive && !isSelected;
 
                 return (
                   <div
-                    key={`year-bar-${d.year}`}
-                    data-year={d.year}
-                    onClick={() => handleToggleYear(d.year)}
-                    onMouseEnter={() => setPreviewYear(d.year)}
-                    onMouseLeave={() => setPreviewYear(null)}
+                    key={`year-bar-${d.id}`}
+                    data-year={d.id}
+                    onClick={() => handleToggleItem(d)}
+                    onMouseEnter={() => setPreviewItemId(d.id)}
+                    onMouseLeave={() => setPreviewItemId(null)}
                     className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/yearbar"
-                    title={`${d.year}: ${d.total.toLocaleString()} records`}
+                    title={`${d.label}: ${d.total.toLocaleString()} records`}
                   >
                     <div
                       style={{
@@ -309,17 +413,17 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
               })}
             </div>
 
-            {/* Year Labels Row ('00 ... '16) */}
+            {/* Labels Row (<'06, '06 ... '16) */}
             <div className="flex items-center gap-1 px-0.5">
-              {yearStatsList.map((d) => {
-                const isSelected = isYearActive(d.year);
+              {eraStatsList.map((d) => {
+                const isSelected = isItemActive(d);
                 return (
                   <button
-                    key={`year-btn-${d.year}`}
+                    key={`year-btn-${d.id}`}
                     type="button"
-                    onClick={() => handleToggleYear(d.year)}
-                    onMouseEnter={() => setPreviewYear(d.year)}
-                    onMouseLeave={() => setPreviewYear(null)}
+                    onClick={() => handleToggleItem(d)}
+                    onMouseEnter={() => setPreviewItemId(d.id)}
+                    onMouseLeave={() => setPreviewItemId(null)}
                     className={`flex-1 py-1 rounded text-[9px] sm:text-[10px] mono font-bold text-center transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
@@ -328,34 +432,34 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    {`’${String(d.year).slice(2)}`}
+                    {d.shortLabel}
                   </button>
                 );
               })}
             </div>
 
-            {/* Active / Preview Year Detail Box */}
+            {/* Active / Preview Detail Box */}
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
               {displayedStats ? (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5">
                       <span className="mono font-bold text-slate-900 text-sm">
-                        {displayedStats.year}
+                        {displayedStats.label}
                       </span>
                       <span className="text-[10px] mono px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">
                         {displayedStats.total.toLocaleString()}{' '}
                         {displayedStats.total === 1 ? 'record' : 'records'}
                       </span>
                     </div>
-                    {isYearActive(displayedStats.year) && (
+                    {isItemActive(displayedStats) && (
                       <span className="text-[10px] font-semibold text-emerald-600 mono">
                         Active Filter
                       </span>
                     )}
                   </div>
                   <p className="text-[11px] text-slate-600 font-medium mb-2 line-clamp-1">
-                    {ERA_MILESTONES[displayedStats.year] || 'Historical Records'}
+                    {displayedStats.milestone}
                   </p>
                   <div className="flex items-center gap-3 text-[10px] mono text-slate-600">
                     <span className="flex items-center gap-1">
@@ -375,7 +479,7 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
               ) : (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-[11px]">
-                    Tap any year bar to filter (2000–2016)
+                    Tap any year or &lt;2006 to filter
                   </span>
                   <div className="flex items-center gap-2 text-[10px] mono text-slate-400">
                     <span className="flex items-center gap-1">

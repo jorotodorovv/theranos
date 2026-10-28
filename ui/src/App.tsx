@@ -255,9 +255,11 @@ function TimelineApp() {
                   <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
                     <Calendar className="w-3 h-3 text-emerald-400" />
                     <span>
-                      {selectedDateRange[0].endsWith('-01') &&
-                      selectedDateRange[1].endsWith('-12') &&
-                      selectedDateRange[0].slice(0, 4) === selectedDateRange[1].slice(0, 4)
+                      {selectedDateRange[0] <= '2005-12' && selectedDateRange[1] <= '2005-12'
+                        ? '< 2006'
+                        : selectedDateRange[0].endsWith('-01') &&
+                          selectedDateRange[1].endsWith('-12') &&
+                          selectedDateRange[0].slice(0, 4) === selectedDateRange[1].slice(0, 4)
                         ? `Year ${selectedDateRange[0].slice(0, 4)}`
                         : `${selectedDateRange[0]} – ${selectedDateRange[1]}`}
                     </span>
