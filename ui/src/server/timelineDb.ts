@@ -354,6 +354,9 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
         }
 
         const yearDensity: Record<number, number> = {};
+        for (let yr = 2000; yr <= 2016; yr++) {
+          yearDensity[yr] = 0;
+        }
         const eras: EraInfo[] = eraRes.results.map((e) => {
           const yr = Number(e.year);
           const rc = Number(e.record_count);

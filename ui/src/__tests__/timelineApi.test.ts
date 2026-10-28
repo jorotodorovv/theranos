@@ -242,7 +242,8 @@ describe('timeline database edge API', () => {
     expect(all.yearDensity![2014]).toBeGreaterThan(0);
     expect(all.actorProfiles!.length).toBeGreaterThan(0);
     expect(all.actorsList!.length).toBe(all.actorProfiles!.length);
-    expect(Object.keys(all.monthDensity!).length).toBe(11 * 12);
+    expect(all.yearDensity![2000]).toBeDefined();
+    expect(Object.keys(all.monthDensity!).length).toBe(17 * 12);
 
     const reg = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory' });
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -251,6 +252,10 @@ describe('timeline database edge API', () => {
     // Date filter must not narrow the density (the scrubber needs the full range)
     const yr = await queryTimelineDb(db, { limit: 1, selectedTrack: 'regulatory', selectedYear: 2014 });
     expect(yr.monthDensity).toEqual(reg.monthDensity);
+
+    // Filters by year starting from 2000
+    const y2000 = await drain({ selectedYear: 2000, limit: 100 });
+    expect(Array.isArray(y2000)).toBe(true);
   });
 
   it('computes totals, track counts and per-actor counts live from cards under every filter', async () => {
@@ -558,7 +563,7 @@ describe('request parsing and Pages Function', () => {
     expect(tagCount.n).toBeGreaterThan(30);
     expect(trackCount.n).toBe(3);
     expect(typeCount.n).toBe(7);
-    expect(monthCount.n).toBe(132);
+    expect(monthCount.n).toBe(204); // 17 years * 12 months (2000-2016)
 
     // Verify rich columns exist on `actors`
     const eh = sqlite

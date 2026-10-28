@@ -15,7 +15,7 @@ import type { TimelineCard, SelectedInspectorData } from './types';
 import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop } from './utils/scroll';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, X, Calendar } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
 const defaultFallbackQueryClient = new QueryClient({
@@ -221,6 +221,11 @@ function TimelineApp() {
         actorProfiles={actorProfiles}
         totals={totals}
         actorScopeRecords={actorScopeRecords}
+        selectedDateRange={selectedDateRange}
+        onSelectDateRange={setSelectedDateRange}
+        yearDensity={yearDensity}
+        monthDensity={monthDensity}
+        trackMonthDensity={trackMonthDensity}
       />
 
       <main className="max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-10 pb-20">
@@ -240,12 +245,32 @@ function TimelineApp() {
           </div>
         ) : (
           <>
-            {/* Active Filter Pills (Actors & Timeline Track) */}
-            {(selectedActors.length > 0 || selectedTrack !== 'all') && (
+            {/* Active Filter Pills (Actors, Timeline Track & Date Range) */}
+            {(selectedActors.length > 0 || selectedTrack !== 'all' || selectedDateRange) && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 font-semibold mr-1">
                   Filtering by:
                 </span>
+                {selectedDateRange && (
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
+                    <Calendar className="w-3 h-3 text-emerald-400" />
+                    <span>
+                      {selectedDateRange[0].endsWith('-01') &&
+                      selectedDateRange[1].endsWith('-12') &&
+                      selectedDateRange[0].slice(0, 4) === selectedDateRange[1].slice(0, 4)
+                        ? `Year ${selectedDateRange[0].slice(0, 4)}`
+                        : `${selectedDateRange[0]} – ${selectedDateRange[1]}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDateRange(null)}
+                      className="hover:text-rose-300 transition-colors cursor-pointer ml-0.5"
+                      title="Clear timeline date filter"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
                 {selectedTrack !== 'all' && (
                   <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
                     <span
@@ -298,6 +323,7 @@ function TimelineApp() {
                   onClick={() => {
                     handleClearActors();
                     setSelectedTrack('all');
+                    setSelectedDateRange(null);
                   }}
                   className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
                 >
@@ -306,17 +332,19 @@ function TimelineApp() {
               </div>
             )}
 
-            {/* Timeline Scrubber */}
-            <TimelineScrubber
-              selectedDateRange={selectedDateRange}
-              setSelectedDateRange={setSelectedDateRange}
-              monthDensity={monthDensity}
-              trackMonthDensity={trackMonthDensity}
-              yearDensity={yearDensity}
-              totalRecords={totalRecords}
-              selectedTrack={selectedTrack}
-              setSelectedTrack={setSelectedTrack}
-            />
+            {/* Timeline Scrubber (desktop view; on mobile timeline filter is inside mobile filter menu) */}
+            <div className="hidden xl:block">
+              <TimelineScrubber
+                selectedDateRange={selectedDateRange}
+                setSelectedDateRange={setSelectedDateRange}
+                monthDensity={monthDensity}
+                trackMonthDensity={trackMonthDensity}
+                yearDensity={yearDensity}
+                totalRecords={totalRecords}
+                selectedTrack={selectedTrack}
+                setSelectedTrack={setSelectedTrack}
+              />
+            </div>
 
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck

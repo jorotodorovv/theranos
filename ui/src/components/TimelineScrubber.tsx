@@ -58,6 +58,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   setSelectedDateRange,
   monthDensity,
   trackMonthDensity,
+  yearDensity,
   totalRecords,
   selectedTrack = 'all',
   setSelectedTrack,
@@ -474,6 +475,57 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     );
   };
 
+  const getComputedYearTotal = useCallback(
+    (yr: number): number => {
+      let count = 0;
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yr}-${String(m).padStart(2, "0")}`;
+        count += monthDensity[ym] || 0;
+      }
+      return count;
+    },
+    [monthDensity]
+  );
+
+  const getYearSegments = useCallback(
+    (yr: number) => {
+      let privateCount = 0;
+      let publicCount = 0;
+      let regulatoryCount = 0;
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yr}-${String(m).padStart(2, "0")}`;
+        if (trackMonthDensity?.[ym]) {
+          privateCount += trackMonthDensity[ym].private_reality || 0;
+          publicCount += trackMonthDensity[ym].public_representation || 0;
+          regulatoryCount += trackMonthDensity[ym].regulatory || 0;
+        }
+      }
+      const sum = privateCount + publicCount + regulatoryCount;
+      if (sum <= 0) return [];
+      const segments = [];
+      if (privateCount > 0) {
+        segments.push({ key: "private_reality", count: privateCount, pct: (privateCount / sum) * 100, bar: "bg-rose-500" });
+      }
+      if (publicCount > 0) {
+        segments.push({ key: "public_representation", count: publicCount, pct: (publicCount / sum) * 100, bar: "bg-teal-500" });
+      }
+      if (regulatoryCount > 0) {
+        segments.push({ key: "regulatory", count: regulatoryCount, pct: (regulatoryCount / sum) * 100, bar: "bg-violet-500" });
+      }
+      return segments;
+    },
+    [trackMonthDensity]
+  );
+
+  const maxYearDensity = useMemo(() => {
+    let max = 1;
+    for (const yr of YEARS) {
+      const count = yearDensity?.[yr] !== undefined ? yearDensity[yr] : getComputedYearTotal(yr);
+      if (count > max) max = count;
+    }
+    return max;
+  }, [yearDensity, getComputedYearTotal]);
+
   // Check if a month is within the active selection
   const isMonthSelected = (key: string): boolean => {
     if (!activeRange) return false;
@@ -564,36 +616,64 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     )}
                   </div>
 
-                  {/* Center: Mini Density Sparkline (204 months) */}
+                  {/* Center: Mini Density Sparkline (mobile: 17 year bars, desktop: 204 month bars) */}
                   <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-0 sm:px-2 opacity-85">
-                    {YEARS.map((yr) => (
-                      <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
-                        {Array.from({ length: 12 }, (_, monthIdx) => {
-                          const monthNumber = monthIdx + 1;
-                          const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
-                          const count = monthDensity[monthKey] || 0;
-                          const inSelection = isMonthSelected(monthKey);
-                          const heightPercent = (count / maxDensity) * 100;
+                    {YEARS.map((yr) => {
+                      const yearCount =
+                        yearDensity?.[yr] !== undefined ? yearDensity[yr] : getComputedYearTotal(yr);
+                      const isYearSelected =
+                        activeRange &&
+                        activeRange[0] <= `${yr}-12` &&
+                        activeRange[1] >= `${yr}-01`;
+                      const yearHeightPercent = (yearCount / maxYearDensity) * 100;
+                      const yearSegments = getYearSegments(yr);
+                      const yearDimmed = Boolean(activeRange) && !isYearSelected;
 
-                          const segments = getSegments(monthKey);
-                          const dimmed = Boolean(activeRange) && !inSelection;
+                      return (
+                        <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
+                          {/* Mobile mini: 1 year bar */}
+                          <div
+                            key={`mini-year-${yr}`}
+                            style={{ height: `${yearHeightPercent}%`, minHeight: '2px' }}
+                            className={`sm:hidden flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
+                              yearCount > 0 ? '' : yearDimmed ? 'bg-slate-200/30' : 'bg-slate-300/60'
+                            } ${yearDimmed ? 'opacity-30' : ''}`}
+                          >
+                            {yearSegments.map((seg) => (
+                              <div key={`mini-yseg-${seg.key}`} style={{ height: `${seg.pct}%` }} className={seg.bar} />
+                            ))}
+                          </div>
 
-                          return (
-                            <div
-                              key={`mini-bar-${monthKey}`}
-                              style={{ height: `${heightPercent}%`, minHeight: '2px' }}
-                              className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                                count > 0 ? '' : dimmed ? 'bg-slate-200/30' : 'bg-slate-300/60'
-                              } ${dimmed ? 'opacity-30' : ''}`}
-                            >
-                              {segments.map((seg) => (
-                                <div key={seg.key} style={{ height: `${seg.pct}%` }} className={seg.bar} />
-                              ))}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
+                          {/* Desktop mini: 12 month bars */}
+                          <div className="hidden sm:flex flex-1 items-end gap-[1px] h-full">
+                            {Array.from({ length: 12 }, (_, monthIdx) => {
+                              const monthNumber = monthIdx + 1;
+                              const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
+                              const count = monthDensity[monthKey] || 0;
+                              const inSelection = isMonthSelected(monthKey);
+                              const heightPercent = (count / maxDensity) * 100;
+
+                              const segments = getSegments(monthKey);
+                              const dimmed = Boolean(activeRange) && !inSelection;
+
+                              return (
+                                <div
+                                  key={`mini-bar-${monthKey}`}
+                                  style={{ height: `${heightPercent}%`, minHeight: '2px' }}
+                                  className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
+                                    count > 0 ? '' : dimmed ? 'bg-slate-200/30' : 'bg-slate-300/60'
+                                  } ${dimmed ? 'opacity-30' : ''}`}
+                                >
+                                  {segments.map((seg) => (
+                                    <div key={seg.key} style={{ height: `${seg.pct}%` }} className={seg.bar} />
+                                  ))}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Right: Expand Prompt */}
@@ -769,56 +849,106 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       onPointerLeave={handleHistogramPointerLeave}
                       className="relative h-24 flex items-end gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 cursor-crosshair touch-pan-y select-none"
                     >
-                      {YEARS.map((yr) => (
-                        <div
-                          key={`bars-col-${yr}`}
-                          data-year-col={yr}
-                          className="flex-1 flex items-end gap-[0.5px] sm:gap-[2.5px] h-full"
-                        >
-                          {Array.from({ length: 12 }, (_, monthIdx) => {
-                            const monthNumber = monthIdx + 1;
-                            const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
-                            const count = monthDensity[monthKey] || 0;
-                            const inSelection = isMonthSelected(monthKey);
-                            const isAnySelected = !!activeRange;
+                      {YEARS.map((yr) => {
+                        const yearCount =
+                          yearDensity?.[yr] !== undefined ? yearDensity[yr] : getComputedYearTotal(yr);
+                        const isYearSelected =
+                          activeRange &&
+                          activeRange[0] <= `${yr}-12` &&
+                          activeRange[1] >= `${yr}-01`;
+                        const isAnySelected = !!activeRange;
+                        const yearHeightPercent =
+                          yearCount > 0 ? (yearCount / maxYearDensity) * 100 : 0;
+                        const yearSegments = getYearSegments(yr);
+                        const yearDimmed = isAnySelected && !isYearSelected;
 
-                            // Strictly proportional to the tallest month in the current view
-                            const heightPercent = (count / maxDensity) * 100;
-
-                            const segments = getSegments(monthKey);
-                            const dimmed = isAnySelected && !inSelection;
-
-                            return (
+                        return (
+                          <div
+                            key={`bars-col-${yr}`}
+                            data-year-col={yr}
+                            className="flex-1 flex items-end gap-[0.5px] sm:gap-[2.5px] h-full"
+                          >
+                            {/* Mobile: 1 single year bar (17 bars separated by year instead of 204 months) */}
+                            <div
+                              key={`year-bar-${yr}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleYearClick(yr);
+                              }}
+                              className="sm:hidden flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
+                            >
                               <div
-                                key={monthKey}
-                                data-month={monthKey}
-                                className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
+                                style={{
+                                  height: `${yearHeightPercent}%`,
+                                  minHeight: yearCount > 0 ? '4px' : '2px',
+                                }}
+                                className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
+                                  yearCount > 0
+                                    ? `${yearDimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
+                                        isYearSelected ? 'shadow-md ring-2 ring-slate-400/40' : ''
+                                      }`
+                                    : yearDimmed
+                                    ? 'bg-slate-200/30 opacity-20'
+                                    : 'bg-slate-300/60 group-hover/bar:bg-slate-400'
+                                }`}
                               >
-                                <div
-                                  style={{ height: `${heightPercent}%`, minHeight: '2px' }}
-                                  className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
-                                    count > 0
-                                      ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
-                                          inSelection ? 'shadow-md ring-2 ring-slate-400/40' : ''
-                                        }`
-                                      : dimmed
-                                      ? 'bg-slate-200/30 opacity-20'
-                                      : 'bg-slate-300/60 group-hover/bar:bg-slate-400'
-                                  }`}
-                                >
-                                  {segments.map((seg) => (
-                                    <div
-                                      key={seg.key}
-                                      style={{ height: `${seg.pct}%` }}
-                                      className={seg.bar}
-                                    />
-                                  ))}
-                                </div>
+                                {yearSegments.map((seg) => (
+                                  <div
+                                    key={seg.key}
+                                    style={{ height: `${seg.pct}%` }}
+                                    className={seg.bar}
+                                  />
+                                ))}
                               </div>
-                            );
-                          })}
-                        </div>
-                      ))}
+                            </div>
+
+                            {/* Desktop / Tablet: 12 month sub-bars */}
+                            <div className="hidden sm:flex flex-1 items-end gap-[0.5px] sm:gap-[2.5px] h-full">
+                              {Array.from({ length: 12 }, (_, monthIdx) => {
+                                const monthNumber = monthIdx + 1;
+                                const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
+                                const count = monthDensity[monthKey] || 0;
+                                const inSelection = isMonthSelected(monthKey);
+
+                                // Strictly proportional to the tallest month in the current view
+                                const heightPercent = (count / maxDensity) * 100;
+
+                                const segments = getSegments(monthKey);
+                                const dimmed = isAnySelected && !inSelection;
+
+                                return (
+                                  <div
+                                    key={monthKey}
+                                    data-month={monthKey}
+                                    className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
+                                  >
+                                    <div
+                                      style={{ height: `${heightPercent}%`, minHeight: '2px' }}
+                                      className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
+                                        count > 0
+                                          ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
+                                              inSelection ? 'shadow-md ring-2 ring-slate-400/40' : ''
+                                            }`
+                                          : dimmed
+                                          ? 'bg-slate-200/30 opacity-20'
+                                          : 'bg-slate-300/60 group-hover/bar:bg-slate-400'
+                                      }`}
+                                    >
+                                      {segments.map((seg) => (
+                                        <div
+                                          key={seg.key}
+                                          style={{ height: `${seg.pct}%` }}
+                                          className={seg.bar}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     {/* 2. Year Selection Buttons (Independent Row - Never conflicts with month drag) */}
@@ -858,7 +988,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                   : `Click to filter to year ${yr}`
                               }
                             >
-                              <span className="sm:hidden">’{String(yr).slice(2)}</span>
+                              <span className="sm:hidden">{`’${String(yr).slice(2)}`}</span>
                               <span className="hidden sm:inline">{yr}</span>
                             </button>
                           </div>
