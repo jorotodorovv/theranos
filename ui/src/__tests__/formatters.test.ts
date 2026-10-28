@@ -4,6 +4,7 @@ import {
   parseTranscriptTurns,
   resolveBlobUrls,
 } from "../utils/formatters";
+import { DEFAULT_BLOB_BASE_URL } from "../utils/blob";
 
 describe("cleanActorName", () => {
   test("normalizes known actor display overrides", () => {
@@ -86,5 +87,14 @@ describe("resolveBlobUrls", () => {
       audioFile: "exhibit_112.wav",
     });
     expect(res.blobAudioUrl).toContain("audio/exhibit_112.wav");
+  });
+
+  test("falls back cleanly to DEFAULT_BLOB_BASE_URL", () => {
+    expect(DEFAULT_BLOB_BASE_URL).toBeTruthy();
+    expect(DEFAULT_BLOB_BASE_URL.startsWith("https://")).toBe(true);
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 0112",
+    });
+    expect(res.normalizedBase).toBe(DEFAULT_BLOB_BASE_URL.endsWith("/") ? DEFAULT_BLOB_BASE_URL : `${DEFAULT_BLOB_BASE_URL}/`);
   });
 });
