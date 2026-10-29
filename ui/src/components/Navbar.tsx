@@ -11,6 +11,7 @@ import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 interface NavbarProps {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  onSearchSubmit?: (q: string) => void;
   selectedActors: string[];
   onToggleActor: (actor: string) => void;
   onClearActors: () => void;
@@ -36,6 +37,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
+  onSearchSubmit,
   selectedActors,
   onToggleActor,
   onClearActors,
@@ -130,6 +132,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               enterKeyHint="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  onSearchSubmit?.(searchQuery);
+                }
+              }}
               placeholder="Search records, quotes, actors, transcripts, Bates..."
               className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 dark:placeholder-zinc-500 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-slate-400/40 dark:focus:ring-zinc-500/40 border border-white/80 dark:border-white/10 shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
             />

@@ -37,13 +37,13 @@ const TRACK_SEGMENTS = [
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function monthKeyToIndex(key: string): number {
+export function monthKeyToIndex(key: string): number {
   const [y, m] = key.split('-').map(Number);
   const idx = (y - START_YEAR) * 12 + (m - 1);
   return Math.max(0, Math.min(TOTAL_MONTHS - 1, idx));
 }
 
-function indexToMonthKey(index: number): string {
+export function indexToMonthKey(index: number): string {
   const clamped = Math.max(0, Math.min(TOTAL_MONTHS - 1, index));
   const year = START_YEAR + Math.floor(clamped / 12);
   const month = (clamped % 12) + 1;
@@ -231,10 +231,15 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }, 240);
   };
 
-  // Convert clientX to month index 0..107 based strictly on histogram columns
+  // Convert clientX to month index 0..TOTAL_MONTHS-1 based strictly on histogram year columns
   const getMonthIndexFromClientX = useCallback((clientX: number): number => {
     if (!histogramRef.current) return 0;
-    const yearCols = histogramRef.current.querySelectorAll<HTMLElement>('[data-year-col]');
+    const yearCols = Array.from(
+      histogramRef.current.querySelectorAll<HTMLElement>('[data-year-col]')
+    ).filter((el) => {
+      const yr = parseInt(el.getAttribute('data-year-col') || '', 10);
+      return !isNaN(yr) && yr >= START_YEAR && yr <= END_YEAR;
+    });
     if (!yearCols.length) return 0;
 
     const firstRect = yearCols[0].getBoundingClientRect();
@@ -244,19 +249,23 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     if (clientX >= lastRect.right) return TOTAL_MONTHS - 1;
 
     for (let k = 0; k < yearCols.length; k++) {
+      const yr = parseInt(yearCols[k].getAttribute('data-year-col') || '', 10);
+      const yearOffset = yr - START_YEAR;
       const rect = yearCols[k].getBoundingClientRect();
       if (clientX >= rect.left && clientX <= rect.right) {
         const monthFrac = Math.max(
           0,
           Math.min(11, Math.floor(((clientX - rect.left) / rect.width) * 12))
         );
-        return k * 12 + monthFrac;
+        return yearOffset * 12 + monthFrac;
       }
       if (k < yearCols.length - 1) {
+        const nextYr = parseInt(yearCols[k + 1].getAttribute('data-year-col') || '', 10);
+        const nextYearOffset = nextYr - START_YEAR;
         const nextRect = yearCols[k + 1].getBoundingClientRect();
         if (clientX > rect.right && clientX < nextRect.left) {
           const mid = (rect.right + nextRect.left) / 2;
-          return clientX < mid ? k * 12 + 11 : (k + 1) * 12;
+          return clientX < mid ? yearOffset * 12 + 11 : nextYearOffset * 12;
         }
       }
     }
@@ -337,6 +346,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     if (hoverLeaveTimeoutRef.current) {
       clearTimeout(hoverLeaveTimeoutRef.current);
       hoverLeaveTimeoutRef.current = null;
+    }
+
+    if ((e.target as HTMLElement).closest('[data-col="pre2006"]')) {
+      return;
     }
 
     setCustomHoverInfo(null);
@@ -1019,7 +1032,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       <div
                         key="bars-col-pre2006"
                         data-col="pre2006"
-                        data-year-col="pre2006"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                        }}
                         onClick={(e) => {
                           e.stopPropagation();
                           handlePre2006Click();
