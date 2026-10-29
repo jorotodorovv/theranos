@@ -35,7 +35,14 @@ export interface PostgresQueryable {
   query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>;
 }
 
-export function createPostgresDb(queryable: PostgresQueryable): DbLike {
+export interface CreatePostgresDbOptions {
+  concurrent?: boolean;
+}
+
+export function createPostgresDb(
+  queryable: PostgresQueryable,
+  options?: CreatePostgresDbOptions
+): DbLike {
   function toPgSql(sql: string): string {
     const parts = sql.split("?");
     let out = parts[0];
@@ -45,12 +52,17 @@ export function createPostgresDb(queryable: PostgresQueryable): DbLike {
     return out;
   }
 
+  const concurrent = Boolean(options?.concurrent);
   let queue = Promise.resolve();
 
   async function safeQuery<T = Record<string, unknown>>(
     sql: string,
     params: unknown[] = []
   ): Promise<T[]> {
+    if (concurrent) {
+      const res = await queryable.query(toPgSql(sql), params);
+      return res.rows as T[];
+    }
     return new Promise((resolve, reject) => {
       queue = queue.then(async () => {
         try {
@@ -207,10 +219,21 @@ function buildFilters(params: TimelineQueryParams, scope: FilterScope) {
   return { where, binds };
 }
 
+interface SharedStaticMetaCache {
+  data: StaticMeta;
+  expiresAt: number;
+}
+
+let sharedStaticMeta: SharedStaticMetaCache | null = null;
+const STATIC_META_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes cache across requests
+
 const catalogCache = new WeakMap<DbLike, Promise<StaticMeta | null>>();
 
-export function invalidateCatalogCache(db: DbLike): void {
-  catalogCache.delete(db);
+export function invalidateCatalogCache(db?: DbLike): void {
+  if (db) {
+    catalogCache.delete(db);
+  }
+  sharedStaticMeta = null;
 }
 
 interface DbActorRow {
@@ -261,6 +284,11 @@ function mapDbActorRow(r: DbActorRow): ActorAccountSummary {
 }
 
 async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
+  const now = Date.now();
+  if (sharedStaticMeta && sharedStaticMeta.expiresAt > now) {
+    return sharedStaticMeta.data;
+  }
+
   const cached = catalogCache.get(db);
   if (cached) return cached;
 
@@ -429,7 +457,7 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
         hydrateTracksFromDb(tracks);
         hydrateExhibitTypesFromDb(exhibitTypes);
 
-        return {
+        const result: StaticMeta = {
           totalRecords,
           yearDensity,
           totalMonthDensity,
@@ -443,6 +471,11 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
           exhibitTypes,
           actorsList: actorProfiles.map((p) => p.name),
         };
+        sharedStaticMeta = {
+          data: result,
+          expiresAt: Date.now() + STATIC_META_CACHE_TTL_MS,
+        };
+        return result;
       }
     } catch {
       // Fall back to `meta` table if normalized catalog tables are not yet initialized
@@ -451,7 +484,14 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
   const row = await db
     .prepare("SELECT value FROM meta WHERE key = 'static'")
     .first<{ value: string }>();
-  return row ? (JSON.parse(row.value) as StaticMeta) : null;
+  const fallback = row ? (JSON.parse(row.value) as StaticMeta) : null;
+  if (fallback) {
+    sharedStaticMeta = {
+      data: fallback,
+      expiresAt: Date.now() + STATIC_META_CACHE_TTL_MS,
+    };
+  }
+  return fallback;
   })();
 
   catalogCache.set(db, promise);
@@ -562,7 +602,7 @@ async function executeTimelineQuery(
         .first<{ n: number }>()
     : Promise.resolve(null);
 
-  const [meta, monthRows, trackRows, totalRow, actorRows, scopeRow] = await Promise.all([
+  const [meta, monthRows, trackRows, actorRows, scopeRow] = await Promise.all([
     loadStaticMeta(activeDb),
     activeDb
       .prepare(
@@ -576,14 +616,12 @@ async function executeTimelineQuery(
       .prepare(
         `SELECT c.track AS track, COUNT(*) AS cards, SUM(c.message_count) AS records, ${EXHIBITS_SQL} AS exhibits FROM cards c` +
           whereSql(full.where) +
-          ' GROUP BY c.track'
+          ' GROUP BY c.track UNION ALL ' +
+          `SELECT '__total__' AS track, COUNT(*) AS cards, SUM(c.message_count) AS records, ${EXHIBITS_SQL} AS exhibits FROM cards c` +
+          whereSql(full.where)
       )
-      .bind(...full.binds)
+      .bind(...full.binds, ...full.binds)
       .all<{ track: string; cards: number; records: number; exhibits: number }>(),
-    activeDb
-      .prepare(`SELECT ${EXHIBITS_SQL} AS exhibits FROM cards c` + whereSql(full.where))
-      .bind(...full.binds)
-      .first<{ exhibits: number }>(),
     actorQueryPromise,
     scopeRowPromise,
   ]);
@@ -622,12 +660,18 @@ async function executeTimelineQuery(
 
   const trackTotals: Record<string, CountSummary> = {};
   for (const t of TRACKS) trackTotals[t] = { records: 0, cards: 0, exhibits: 0 };
-  const totals: CountSummary = { records: 0, cards: 0, exhibits: Number(totalRow?.exhibits ?? 0) };
+  let overallExhibits = 0;
+  const totals: CountSummary = { records: 0, cards: 0, exhibits: 0 };
   for (const r of trackRows.results) {
+    if (r.track === '__total__') {
+      overallExhibits = Number(r.exhibits ?? 0);
+      continue;
+    }
     trackTotals[r.track] = { records: Number(r.records), cards: Number(r.cards), exhibits: Number(r.exhibits) };
     totals.records += Number(r.records);
     totals.cards += Number(r.cards);
   }
+  totals.exhibits = overallExhibits;
   response.totals = totals;
   response.trackTotals = trackTotals;
   response.totalRecords = totals.records;

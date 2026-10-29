@@ -448,6 +448,16 @@ describe('request parsing and Pages Function', () => {
     expect(executed[0].params).toEqual(['card-1', 'regulatory']);
   });
 
+  it('canonicalizes edge cache URLs for deterministic cache hits across equivalent queries', async () => {
+    const { buildCanonicalCacheUrl } = await import('../../functions/api/timeline');
+    const u1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Sunny+Balwani&actor=Elizabeth+Holmes&track=all&limit=30');
+    const u2 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Elizabeth+Holmes&actor=Sunny+Balwani');
+    expect(u1.toString()).toBe(u2.toString());
+
+    const c1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?cardId=card-123&track=regulatory');
+    expect(c1.search).toBe('?cardId=card-123');
+  });
+
   it('answers OPTIONS preflight', async () => {
     const res = await onRequestOptions();
     expect(res.status).toBe(204);
