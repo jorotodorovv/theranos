@@ -5,7 +5,7 @@ import { EvidenceCard } from '../components/EvidenceCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
 import type { TimelineCard, SelectedInspectorData } from '../types';
 
-describe('EvidenceCard Exhibit Download Button', () => {
+describe('EvidenceCard Exhibit Badge (No download button on main card)', () => {
   const sampleCard: TimelineCard = {
     id: 'test-card-7403',
     track: 'private_reality',
@@ -28,21 +28,17 @@ describe('EvidenceCard Exhibit Download Button', () => {
     messages: [],
   };
 
-  it('renders obvious download button in the header row in place of static badge', () => {
+  it('renders standard exhibit badge without download button on the main card', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
 
-    // Should render obvious download button with DOWNLOAD text and exhibit name
-    expect(html).toContain('DOWNLOAD');
     expect(html).toContain('Trial Exh. 7403');
-    expect(html).toContain('aria-label="Download exhibit Trial Exh. 7403"');
-    expect(html).toContain('title="Download exhibit Trial Exh. 7403"');
-    expect(html).toContain('download="Trial Exh. 7403.pdf"');
-    expect(html).toContain('/api/blob/Trial%20Exh.%207403.pdf');
+    expect(html).not.toContain('DOWNLOAD');
+    expect(html).not.toContain('download="Trial Exh. 7403.pdf"');
   });
 
-  it('uses track-colored styling on download badge', () => {
+  it('uses track-colored styling on exhibit badge', () => {
     const publicCard: TimelineCard = {
       ...sampleCard,
       track: 'public_representation',
@@ -50,43 +46,8 @@ describe('EvidenceCard Exhibit Download Button', () => {
     const html = renderToString(
       <EvidenceCard card={publicCard} onSelect={() => {}} />
     );
-    expect(html).toContain('bg-teal-50/90');
-    expect(html).toContain('text-teal-800');
-  });
-
-  it('resolves raw audio for audio exhibits on the card download button', () => {
-    const audioCard: TimelineCard = {
-      ...sampleCard,
-      track: 'regulatory',
-      channel: 'audio',
-      audio_file: 'audio/investor_call.wav',
-      provenance: {
-        exhibit: 'Trial Exh. 1348',
-        page: 1,
-        audio_file: 'audio/investor_call.wav',
-      },
-    };
-    const html = renderToString(
-      <EvidenceCard card={audioCard} onSelect={() => {}} />
-    );
-    expect(html).toContain('download="audio/investor_call.wav"');
-    expect(html).toContain('/api/blob/audio/investor_call.wav');
-  });
-
-  it('resolves attachment file for attachment exhibits on the card download button', () => {
-    const attachCard: TimelineCard = {
-      ...sampleCard,
-      attachment: {
-        filename: 'Trial Exh. 0143 Attachment.xls',
-        url: 'attachments/Trial Exh. 0143 Attachment.xls',
-        type: 'xls',
-      },
-    };
-    const html = renderToString(
-      <EvidenceCard card={attachCard} onSelect={() => {}} />
-    );
-    expect(html).toContain('download="Trial Exh. 0143 Attachment.xls"');
-    expect(html).toContain('attachments/Trial%20Exh.%200143%20Attachment.xls');
+    expect(html).toContain('bg-teal-50/80');
+    expect(html).toContain('text-teal-700');
   });
 });
 
@@ -103,30 +64,32 @@ describe('ForensicInspectorDrawer Top-Left Download Button', () => {
     filename: 'Trial Exh. 7403.pdf',
   };
 
-  it('renders prominent top-left download action bar at the top of the details view', () => {
+  it('renders prominent top-left download action bar at the top of the details view without exhibit name in button label', () => {
     const html = renderToString(
       <ForensicInspectorDrawer data={sampleData} onClose={() => {}} />
     );
 
     // Top action bar at the top left of the details
-    expect(html).toContain('DOWNLOAD EXHIBIT (Trial Exh. 7403)');
+    expect(html).toContain('DOWNLOAD EXHIBIT');
+    expect(html).not.toContain('DOWNLOAD EXHIBIT (Trial Exh. 7403)');
     expect(html).toContain('download="Trial Exh. 7403.pdf"');
-    expect(html).toContain('aria-label="Download exhibit Trial Exh. 7403"');
+    expect(html).toContain('aria-label="Download exhibit"');
     expect(html).toContain('/api/blob/Trial%20Exh.%207403.pdf#page=61');
   });
 
-  it('renders download button at the top left of the court document details card', () => {
+  it('renders download button at the top left of the court document details card without exhibit name', () => {
     const html = renderToString(
       <ForensicInspectorDrawer data={sampleData} onClose={() => {}} />
     );
 
     // Standalone Court Document view header at top left
-    expect(html).toContain('aria-label="Download official court exhibit Trial Exh. 7403"');
-    expect(html).toContain('DOWNLOAD EXHIBIT (Trial Exh. 7403)');
+    expect(html).toContain('aria-label="Download official court exhibit"');
+    expect(html).toContain('<span>DOWNLOAD EXHIBIT</span>');
+    expect(html).not.toContain('<span>DOWNLOAD EXHIBIT (Trial Exh. 7403)</span>');
     expect(html).toContain('U.S. v. HOLMES');
   });
 
-  it('renders download buttons for audio exhibit in inspector', () => {
+  it('renders download buttons for audio exhibit in inspector without exhibit name in labels', () => {
     const audioData: SelectedInspectorData = {
       ...sampleData,
       exhibit: 'Trial Exh. 1348',
@@ -137,12 +100,14 @@ describe('ForensicInspectorDrawer Top-Left Download Button', () => {
       <ForensicInspectorDrawer data={audioData} onClose={() => {}} />
     );
 
-    expect(html).toContain('DOWNLOAD RAW AUDIO (Trial Exh. 1348)');
-    expect(html).toContain('DOWNLOAD AUDIO (Trial Exh. 1348)');
+    expect(html).toContain('DOWNLOAD RAW AUDIO');
+    expect(html).not.toContain('DOWNLOAD RAW AUDIO (Trial Exh. 1348)');
+    expect(html).toContain('DOWNLOAD AUDIO');
+    expect(html).not.toContain('DOWNLOAD AUDIO (Trial Exh. 1348)');
     expect(html).toContain('download="audio/investor_call.wav"');
   });
 
-  it('renders download buttons for attachment spreadsheet exhibit in inspector', () => {
+  it('renders download buttons for attachment spreadsheet exhibit in inspector without exhibit name in labels', () => {
     const spreadsheetData: SelectedInspectorData = {
       ...sampleData,
       exhibit: 'Trial Exh. 0143',
@@ -157,8 +122,12 @@ describe('ForensicInspectorDrawer Top-Left Download Button', () => {
       <ForensicInspectorDrawer data={spreadsheetData} onClose={() => {}} />
     );
 
-    expect(html).toContain('DOWNLOAD ATTACHMENT (Trial Exh. 0143 Attachment.xls)');
-    expect(html).toContain('DOWNLOAD SPREADSHEET (Trial Exh. 0143 Attachment.xls)');
+    expect(html).toContain('DOWNLOAD ATTACHMENT');
+    expect(html).not.toContain('DOWNLOAD ATTACHMENT (Trial Exh. 0143 Attachment.xls)');
+    expect(html).toContain('DOWNLOAD SPREADSHEET');
+    expect(html).not.toContain('DOWNLOAD SPREADSHEET (Trial Exh. 0143 Attachment.xls)');
     expect(html).toContain('download="Trial Exh. 0143 Attachment.xls"');
+    // Ensure only the top download button link is rendered in the spreadsheet card, without a redundant inner button
+    expect(html).not.toContain('<span>Download</span>');
   });
 });
