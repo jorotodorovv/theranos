@@ -391,13 +391,14 @@ export function computeDensities(
 ) {
   const normalizedItems = rawItems.map(normalizeRawItem);
   const yearDensity: Record<number, number> = {
+    2000: 0, 2001: 0, 2002: 0, 2003: 0, 2004: 0, 2005: 0,
     2006: 0, 2007: 0, 2008: 0, 2009: 0, 2010: 0, 2011: 0, 2012: 0, 2013: 0, 2014: 0, 2015: 0, 2016: 0,
   };
   const totalMonthDensity: Record<string, number> = {};
   const trackMonthDensity: Record<string, Record<string, number>> = {};
   const monthDensity: Record<string, number> = {};
 
-  for (let yr = 2006; yr <= 2016; yr++) {
+  for (let yr = 2000; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       const key = `${yr}-${String(m).padStart(2, '0')}`;
       totalMonthDensity[key] = 0;

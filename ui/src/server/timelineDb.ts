@@ -354,6 +354,9 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
         }
 
         const yearDensity: Record<number, number> = {};
+        for (let yr = 2000; yr <= 2016; yr++) {
+          yearDensity[yr] = 0;
+        }
         const eras: EraInfo[] = eraRes.results.map((e) => {
           const yr = Number(e.year);
           const rc = Number(e.record_count);
@@ -414,6 +417,10 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
             public_representation: Number(m.public_representation_count),
             regulatory: Number(m.regulatory_count),
           };
+          const yr = parseInt(m.year_month.slice(0, 4), 10);
+          if (yearDensity[yr] === 0 || yearDensity[yr] === undefined) {
+            yearDensity[yr] = (yearDensity[yr] || 0) + tot;
+          }
         }
 
         hydrateFormattersFromDb({ aliases: actorAliases, tags });
@@ -459,7 +466,7 @@ const TRACKS = ['private_reality', 'public_representation', 'regulatory'] as con
 function emptyMonthMaps() {
   const monthDensity: Record<string, number> = {};
   const trackMonthDensity: Record<string, Record<string, number>> = {};
-  for (let yr = 2006; yr <= 2016; yr++) {
+  for (let yr = 2000; yr <= 2016; yr++) {
     for (let m = 1; m <= 12; m++) {
       const key = `${yr}-${String(m).padStart(2, '0')}`;
       monthDensity[key] = 0;
@@ -581,17 +588,6 @@ async function executeTimelineQuery(
     scopeRowPromise,
   ]);
 
-  if (meta) {
-    response.yearDensity = meta.yearDensity;
-    response.totalMonthDensity = meta.totalMonthDensity;
-    if (meta.actorCatalog) response.actorCatalog = meta.actorCatalog;
-    if (meta.actorAliases) response.actorAliases = meta.actorAliases;
-    if (meta.eras) response.eras = meta.eras;
-    if (meta.tags) response.tags = meta.tags;
-    if (meta.tracks) response.tracks = meta.tracks;
-    if (meta.exhibitTypes) response.exhibitTypes = meta.exhibitTypes;
-  }
-
   const { monthDensity, trackMonthDensity } = emptyMonthMaps();
   for (const r of monthRows.results) {
     if (!/^\d{4}-\d{2}$/.test(r.ym) || monthDensity[r.ym] === undefined) continue;
@@ -601,6 +597,28 @@ async function executeTimelineQuery(
   }
   response.monthDensity = monthDensity;
   response.trackMonthDensity = trackMonthDensity;
+
+  if (meta) {
+    const computedYearDensity: Record<number, number> = { ...(meta.yearDensity || {}) };
+    for (let yr = 2000; yr <= 2016; yr++) {
+      let yrSum = 0;
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yr}-${String(m).padStart(2, '0')}`;
+        yrSum += monthDensity[ym] || 0;
+      }
+      if (!computedYearDensity[yr] || yr < 2006) {
+        computedYearDensity[yr] = yrSum;
+      }
+    }
+    response.yearDensity = computedYearDensity;
+    response.totalMonthDensity = meta.totalMonthDensity;
+    if (meta.actorCatalog) response.actorCatalog = meta.actorCatalog;
+    if (meta.actorAliases) response.actorAliases = meta.actorAliases;
+    if (meta.eras) response.eras = meta.eras;
+    if (meta.tags) response.tags = meta.tags;
+    if (meta.tracks) response.tracks = meta.tracks;
+    if (meta.exhibitTypes) response.exhibitTypes = meta.exhibitTypes;
+  }
 
   const trackTotals: Record<string, CountSummary> = {};
   for (const t of TRACKS) trackTotals[t] = { records: 0, cards: 0, exhibits: 0 };

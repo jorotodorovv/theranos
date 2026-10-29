@@ -4,6 +4,7 @@ import type { ActorAccountSummary } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
 import { TimelinePathFilter, type TimelineTrack } from './TimelinePathFilter';
+import { TimelineYearFilter } from './TimelineYearFilter';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
@@ -24,6 +25,11 @@ interface NavbarProps {
   totals: CountSummary;
   /** Records matching every filter except the person selection. */
   actorScopeRecords: number;
+  selectedDateRange?: [string, string] | null;
+  onSelectDateRange?: (range: [string, string] | null) => void;
+  yearDensity?: Record<number, number>;
+  monthDensity?: Record<string, number>;
+  trackMonthDensity?: Record<string, Record<string, number>>;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -42,6 +48,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   actorProfiles,
   totals,
   actorScopeRecords,
+  selectedDateRange,
+  onSelectDateRange,
+  yearDensity,
+  monthDensity,
+  trackMonthDensity,
 }) => {
   const formattedTotal = totals.records.toLocaleString();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -65,7 +76,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [filtersOpen]);
 
   const activeFilterCount =
-    selectedActors.length + selectedExhibitTypes.length + (selectedTrack !== 'all' ? 1 : 0);
+    selectedActors.length +
+    selectedExhibitTypes.length +
+    (selectedTrack !== 'all' ? 1 : 0) +
+    (selectedDateRange ? 1 : 0);
 
   const statsPill = (
     <div
@@ -93,6 +107,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClearActors();
               onClearExhibitTypes();
               setSelectedTrack?.('all');
+              onSelectDateRange?.(null);
               onResetAll?.();
             }}
           >
@@ -153,6 +168,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div
             className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:absolute max-xl:left-0 max-xl:right-0 max-xl:top-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:px-3 sm:max-xl:px-6 max-xl:py-3 max-xl:bg-white/95 max-xl:border-b max-xl:border-slate-200 max-xl:shadow-lg`}
           >
+            {/* Timeline Year Filter (on mobile behind the filter icon) */}
+            <TimelineYearFilter
+              className="xl:hidden"
+              selectedDateRange={selectedDateRange ?? null}
+              onSelectDateRange={(r) => onSelectDateRange?.(r)}
+              yearDensity={yearDensity}
+              monthDensity={monthDensity}
+              trackMonthDensity={trackMonthDensity}
+            />
+
             {/* Timeline Path (Public, Regulatory, Private) Dropdown Filter */}
             <TimelinePathFilter
               selectedTrack={selectedTrack}

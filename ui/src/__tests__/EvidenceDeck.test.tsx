@@ -27,10 +27,10 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     // Must NOT claim that there are no regulatory records in current view
     expect(html).not.toContain("No regulatory records in current view.");
 
-    // Instead shows chronicle continuation with scroll action
-    expect(html).toContain("in chronicle");
-    expect(html).toContain("Records appear further down the chronological timeline");
-    expect(html).toContain("Scroll down to explore");
+    // Does not show anything in unpopulated path on desktop when records exist further down
+    expect(html).not.toContain("in chronicle");
+    expect(html).not.toContain("Records appear further down the chronological timeline");
+    expect(html).not.toContain("Scroll down to explore");
   });
 
   it("shows empty state only when the track genuinely has 0 records", () => {
@@ -80,7 +80,7 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
   });
 });
 
-  it("renders both responsive mobile short label and desktop label for track badges", () => {
+  it("hides 3-column track headers on mobile with hidden lg:grid and shows desktop record counts", () => {
     const html = renderToString(
       <EvidenceDeck
         cards={[]}
@@ -92,8 +92,9 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
 
     // Desktop view shows full pluralized record text
     expect(html).toContain("234 records");
-    // Mobile view shows compact recs label
-    expect(html).toContain("234 recs");
+    // Track headers are hidden on mobile using hidden lg:grid
+    expect(html).toContain("hidden lg:grid grid-cols-3");
+    expect(html).not.toContain("234 recs");
   });
 
   it("shows loading indicator in mobile feed when chronicle has records not yet loaded", () => {
@@ -128,4 +129,40 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
 
     expect(html).toContain("No records match the current filter.");
     expect(html).not.toContain("Loading chronological records...");
+  });
+
+  it("renders full-width sticky era marker below navbar on mobile", () => {
+    const card = {
+      id: "card-1",
+      exhibit: "PX-1",
+      year_month: "2013-05",
+      start_time_utc: "2013-05-01T10:00:00Z",
+      end_time_utc: "2013-05-01T10:00:00Z",
+      display_time: "May 1, 2013",
+      track: "public_representation" as const,
+      channel: "email" as const,
+      exhibit_type: "email" as const,
+      message_count: 1,
+      title: "Test Card",
+      anchor_quote: "Quote",
+      provenance: { exhibit: "PX-1" },
+      participants: ["Elizabeth Holmes"],
+      tags: [],
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[card]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain('id="era-marker-mobile-2013"');
+    expect(html).toContain('data-era-year="2013"');
+    expect(html).toContain('sticky z-20');
+    expect(html).toContain('-ml-10 sm:-ml-14 -mr-3 sm:-mr-6');
+    expect(html).toContain('bg-white/95');
+    expect(html).toContain('border-b');
   });

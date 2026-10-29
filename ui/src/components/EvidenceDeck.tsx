@@ -12,8 +12,7 @@ import {
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
-import { Loader2, ArrowDown } from 'lucide-react';
-import { scrollToTimeline } from '../utils/scroll';
+import { Loader2 } from 'lucide-react';
 
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
@@ -195,22 +194,34 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [viewportWindow]
   );
 
-  // Dynamic dock top position for sticky era markers (just under sticky navbar + scrubber)
-  const [stickyDockTop, setStickyDockTop] = useState(130);
+  // Dynamic dock top position for sticky era markers (just under sticky navbar)
+  const [stickyDockTop, setStickyDockTop] = useState(56);
 
   useEffect(() => {
     const updateStickyDockTop = () => {
       const navEl = document.querySelector('header');
-      const navHeight = navEl ? navEl.offsetHeight : 64;
-      // Scrubber capsule is fixed at navHeight + 8 (~72px) and is ~46px tall.
-      // Docking just under the scrubber with 8px margin gives ~128-132px.
-      setStickyDockTop(navHeight + 8 + 48 + 8);
+      const navHeight = navEl ? navEl.offsetHeight : 56;
+      const isMobile = window.innerWidth < 1024;
+      if (isMobile) {
+        setStickyDockTop(navHeight);
+      } else {
+        const scrubberEl = document.querySelector('[data-timeline-scrubber]');
+        const scrubberHeight = scrubberEl ? scrubberEl.getBoundingClientRect().height : 48;
+        setStickyDockTop(navHeight + 8 + scrubberHeight + 8);
+      }
     };
 
     updateStickyDockTop();
     window.addEventListener('resize', updateStickyDockTop);
+    const navEl = document.querySelector('header');
+    let observer: ResizeObserver | null = null;
+    if (navEl && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateStickyDockTop);
+      observer.observe(navEl);
+    }
     return () => {
       window.removeEventListener('resize', updateStickyDockTop);
+      observer?.disconnect();
     };
   }, []);
 
@@ -269,7 +280,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
     const groups: Record<number, TimelineCard[]> = {};
     for (const card of colCards) {
-      const yr = parsedById[card.id]?.year ?? 2006;
+      const yr = parsedById[card.id]?.year ?? 2000;
       if (!groups[yr]) groups[yr] = [];
       groups[yr].push(card);
     }
@@ -322,7 +333,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   return (
     <div ref={deckContainerRef} id="timeline-start">
       {/* 3-Column Track Headers (Always shown) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6 items-stretch lg:items-start mb-4 lg:mb-6">
+      <div className="hidden lg:grid grid-cols-3 gap-6 items-start mb-6">
         {/* Track 1: Public Representation */}
         <div
           onClick={() => onSelectTrack?.(selectedTrack === 'public_representation' ? 'all' : 'public_representation')}
@@ -357,8 +368,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
-              <span className="hidden sm:inline">{trackBadge('public_representation', publicCards).label}</span>
-              <span className="sm:hidden">{trackBadge('public_representation', publicCards).shortLabel}</span>
+              <span>{trackBadge('public_representation', publicCards).label}</span>
             </span>
           </div>
         </div>
@@ -397,8 +407,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
-              <span className="hidden sm:inline">{trackBadge('regulatory', regulatoryCards).label}</span>
-              <span className="sm:hidden">{trackBadge('regulatory', regulatoryCards).shortLabel}</span>
+              <span>{trackBadge('regulatory', regulatoryCards).label}</span>
             </span>
           </div>
         </div>
@@ -437,8 +446,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </div>
             </div>
             <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
-              <span className="hidden sm:inline">{trackBadge('private_reality', privateCards).label}</span>
-              <span className="sm:hidden">{trackBadge('private_reality', privateCards).shortLabel}</span>
+              <span>{trackBadge('private_reality', privateCards).label}</span>
             </span>
           </div>
         </div>
@@ -535,24 +543,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No public representation records in current view.
             </div>
-          ) : publicCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('public_representation', publicCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : publicCards.length === 0 ? null : (
             publicCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
@@ -633,24 +624,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No regulatory records in current view.
             </div>
-          ) : regulatoryCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('regulatory', regulatoryCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : regulatoryCards.length === 0 ? null : (
             regulatoryCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
@@ -731,24 +705,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
               No private reality records in current view.
             </div>
-          ) : privateCards.length === 0 ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">
-                {trackBadge('private_reality', privateCards).label} in chronicle
-              </div>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Records appear further down the chronological timeline
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToTimeline()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
-              >
-                <span>Scroll down to explore</span>
-                <ArrowDown className="w-3 h-3 animate-bounce" />
-              </button>
-            </div>
-          ) : (
+          ) : privateCards.length === 0 ? null : (
             privateCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
@@ -847,24 +804,21 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
                     style={{ top: `${stickyDockTop}px` }}
-                    className="py-3 -ml-7 sm:-ml-8 flex items-center justify-center gap-3 scroll-mt-36 sticky z-20 pointer-events-none"
+                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 text-[11px] pointer-events-auto scroll-mt-24"
+                    title={era.summary}
                   >
-                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-200" />
-                    <div className="flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xl text-slate-800 text-[11px] max-w-[88%] min-w-0 shadow-[0_2px_10px_rgba(15,23,42,0.06)] pointer-events-auto border border-slate-200/90">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: era.color || '#f59e0b',
-                          boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
-                        }}
-                      />
-                      <span className="mono font-bold uppercase tracking-wider text-slate-900 shrink-0">{era.name}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className="font-medium text-slate-600 truncate">
-                        {era.milestone}
-                      </span>
-                    </div>
-                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-200" />
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: era.color || '#f59e0b',
+                        boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
+                      }}
+                    />
+                    <span className="mono font-bold uppercase tracking-wider text-slate-900 shrink-0">{era.name}</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-medium text-slate-600 truncate">
+                      {era.milestone}
+                    </span>
                   </div>
                 )}
 

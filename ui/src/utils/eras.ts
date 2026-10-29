@@ -12,6 +12,12 @@ export interface EraInfo {
 }
 
 export const ERA_MILESTONES: Record<number, string> = {
+  2000: 'Early Historical & Pre-Trial Records',
+  2001: 'Early Historical & Pre-Trial Records',
+  2002: 'Early Historical & Pre-Trial Records',
+  2003: 'Company Founding & Stanford Roots',
+  2004: 'Early Seed Funding & IP',
+  2005: 'Early IP & Prototyping',
   2006: 'Early Patents & Prototyping',
   2007: 'Initial Investor Demonstrations',
   2008: 'Pharma Validations (GSK/Pfizer)',
@@ -153,7 +159,16 @@ export function getEraForYear(year: number): EraInfo {
   if (year in ERA_DETAILS) {
     return ERA_DETAILS[year];
   }
-  if (year < 2006) return ERA_DETAILS[2006];
+  if (year < 2006) {
+    const base = ERA_DETAILS[2006];
+    return {
+      ...base,
+      year,
+      name: `${year} Era`,
+      milestone: ERA_MILESTONES[year] || 'Early Historical Records',
+      summary: 'Early historical records, patent filings, and pre-operational documentation.',
+    };
+  }
   return ERA_DETAILS[2016];
 }
 

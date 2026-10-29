@@ -321,4 +321,46 @@ describe('Frontend Blob URL Resolution', () => {
     });
     expect(urls.blobAudioUrl).toBe('/api/blob/audio/Trial%20Exh.%201348-1.wav');
   });
+
+  it('resolves actor portraits idempotently and strips redundant /api/blob/ prefixes', () => {
+    expect(resolveBlobUrl('avatars/elizabeth_holmes.jpg')).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(resolveBlobUrl('/api/blob/avatars/elizabeth_holmes.jpg')).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(resolveBlobUrl('/api/blob/api/blob/avatars/elizabeth_holmes.jpg')).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(
+      resolveBlobUrl('https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/avatars/elizabeth_holmes.jpg')
+    ).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(
+      resolveBlobUrl('http://localhost:3000/api/blob/avatars/elizabeth_holmes.jpg')
+    ).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+  });
+
+  it('keeps actor photo URLs stable across multiple hydration cycles without duplicate prefixing', async () => {
+    const { getActorProfile, hydrateActorProfilesFromDb } = await import('../utils/actorProfiles');
+
+    // Initial seeded profile
+    const initial = getActorProfile('Elizabeth Holmes');
+    expect(initial.photo).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+
+    // Hydration pass 1 (e.g. from server response with /api/blob/... or bare path)
+    hydrateActorProfilesFromDb([
+      { name: 'Elizabeth Holmes', photo: '/api/blob/avatars/elizabeth_holmes.jpg' },
+      { name: 'Sunny Balwani', photo: 'avatars/sunny_balwani.png' },
+    ]);
+    expect(getActorProfile('Elizabeth Holmes').photo).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(getActorProfile('Sunny Balwani').photo).toBe('/api/blob/avatars/sunny_balwani.png');
+
+    // Hydration pass 2 (e.g. re-fetching deck on filter change where row.photo is undefined or already set)
+    hydrateActorProfilesFromDb([
+      { name: 'Elizabeth Holmes', photo: undefined },
+      { name: 'Sunny Balwani', photo: '/api/blob/avatars/sunny_balwani.png' },
+    ]);
+    expect(getActorProfile('Elizabeth Holmes').photo).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+    expect(getActorProfile('Sunny Balwani').photo).toBe('/api/blob/avatars/sunny_balwani.png');
+
+    // Third cycle
+    hydrateActorProfilesFromDb([
+      { name: 'Elizabeth Holmes', photo: '/api/blob/avatars/elizabeth_holmes.jpg' },
+    ]);
+    expect(getActorProfile('Elizabeth Holmes').photo).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
+  });
 });

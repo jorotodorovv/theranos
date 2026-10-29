@@ -178,7 +178,7 @@ export function sanitizeBlobPath(rawPath: string): string | null {
     return null;
   }
 
-  const clean = rawPath.replace(/^\/+/, '');
+  const clean = rawPath.replace(/^\/+/, '').replace(/^(?:api\/blob\/)+/i, '');
   const lower = clean.toLowerCase();
   if (LEGACY_ATTACHMENT_PATHS[lower]) {
     return LEGACY_ATTACHMENT_PATHS[lower];
