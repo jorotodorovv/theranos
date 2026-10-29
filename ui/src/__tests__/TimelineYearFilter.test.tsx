@@ -2,7 +2,7 @@ import { describe, it, expect } from 'bun:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { TimelineYearFilter } from '../components/TimelineYearFilter';
-import { TimelineScrubber } from '../components/TimelineScrubber';
+import { TimelineScrubber, monthKeyToIndex, indexToMonthKey } from '../components/TimelineScrubber';
 import { Navbar } from '../components/Navbar';
 import type { ActorAccountSummary } from '../types';
 
@@ -273,5 +273,44 @@ describe('TimelineScrubber with 2000-2005 filter', () => {
 
     expect(html).toContain('2000–2005');
     expect(html).toContain('ring-slate-800');
+  });
+});
+
+describe('TimelineScrubber month and year coordinates mapping', () => {
+  it('correctly maps month keys to indexes and vice-versa without year shifts', () => {
+    // 2006-01 is index 0
+    expect(monthKeyToIndex('2006-01')).toBe(0);
+    expect(indexToMonthKey(0)).toBe('2006-01');
+
+    // 2012-05 (middle of 2012) is index (2012-2006)*12 + 4 = 76
+    expect(monthKeyToIndex('2012-05')).toBe(76);
+    expect(indexToMonthKey(76)).toBe('2012-05');
+
+    // 2013-05 is index (2013-2006)*12 + 4 = 88
+    expect(monthKeyToIndex('2013-05')).toBe(88);
+    expect(indexToMonthKey(88)).toBe('2013-05');
+  });
+
+  it('renders only valid year numbers on data-year-col and excludes pre2006 column', () => {
+    const html = renderToString(
+      <TimelineScrubber
+        selectedDateRange={null}
+        setSelectedDateRange={() => {}}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+        yearDensity={mockYearDensity}
+        totalRecords={1552}
+      />
+    );
+
+    // pre2006 column has data-col="pre2006", NOT data-year-col="pre2006"
+    expect(html).toContain('data-col="pre2006"');
+    expect(html).not.toContain('data-year-col="pre2006"');
+
+    // Exactly the 11 years 2006..2016 have data-year-col
+    const matches = Array.from(html.matchAll(/data-year-col="([^"]+)"/g)).map((m) => m[1]);
+    expect(matches).toEqual([
+      '2006', '2007', '2008', '2009', '2010', '2011', '2012', '2013', '2014', '2015', '2016'
+    ]);
   });
 });
