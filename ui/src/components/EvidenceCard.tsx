@@ -117,7 +117,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
     >
       {/* Top Header Row */}
-      <div className="flex items-start sm:items-center justify-between text-xs mono text-slate-400 dark:text-slate-500 mb-2 gap-2">
+      <div className="flex items-start sm:items-center justify-between text-xs mono text-slate-400 dark:text-zinc-500 mb-2 gap-2">
         <span className="truncate shrink-0 max-w-[40%] sm:max-w-none pt-0.5 sm:pt-0">
           {card.display_time}
         </span>
@@ -144,7 +144,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             </span>
           )}
           {isEmail && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 font-semibold text-[10px] flex items-center gap-1">
               <Mail className="w-2.5 h-2.5" /> EMAIL
             </span>
           )}
@@ -164,7 +164,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             </span>
           )}
           {isDocument && !isAttachmentDoc && !isPhoto && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 font-semibold text-[10px] flex items-center gap-1">
               <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
@@ -177,7 +177,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       </div>
 
       {/* Main Title */}
-      <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+      <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
         <Highlight text={card.title} query={searchQuery} />
       </h3>
 
@@ -188,7 +188,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             <Volume2 className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+            <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
               {card.audio_file || 'Investor Call Audio Clip'}
             </div>
             <div className="text-[10px] text-purple-700 dark:text-purple-300 mono font-medium truncate">
@@ -205,7 +205,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           {pillItems.map((pill, i) => (
             <span
               key={i}
-              className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70 font-medium"
+              className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700/70 font-medium"
             >
               <Highlight text={pill} query={searchQuery} />
             </span>
@@ -216,8 +216,8 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       {/* Content Preview based on Evidence Type */}
       {isChat && previewMessages.length > 0 ? (
         /* Authentic iOS / Forensic Chat Bubbles (both single and multi-message) */
-        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 dark:bg-slate-900/80 dark:border-slate-800/80 text-xs shadow-inner overflow-x-hidden">
-          <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 font-medium px-1 pb-1 border-b border-slate-100 dark:border-slate-800">
+        <div className="space-y-2.5 my-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/60 dark:bg-zinc-900/80 dark:border-zinc-800/80 text-xs shadow-inner overflow-x-hidden">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-zinc-500 font-medium px-1 pb-1 border-b border-slate-100 dark:border-zinc-800">
             <span>
               {isSkype
                 ? 'Skype Forensic Log'
@@ -251,9 +251,9 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                     : 'items-start'
                 }`}
               >
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5 px-1 font-medium flex items-center gap-1">
+                <span className="text-[10px] text-slate-400 dark:text-zinc-500 mb-0.5 px-1 font-medium flex items-center gap-1">
                   <span>{msg.from.split(' ')[0]}</span>
-                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="text-slate-300 dark:text-zinc-600">•</span>
                   <span>{timeShort}</span>
                 </span>
 
@@ -296,14 +296,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       ) : isPhoto || isAttachmentDoc ? (
         /* Descriptive Caption / Data Summary (Non-Quote) for Photos & Spreadsheets */
         card.anchor_quote && (
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-3.5 line-clamp-4">
+          <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed mb-3.5 line-clamp-4">
             <Highlight text={card.anchor_quote} query={searchQuery} />
           </p>
         )
       ) : (
         /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
         card.anchor_quote && (
-          <blockquote className="text-xs text-slate-600 dark:text-slate-300 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 dark:border-slate-700 line-clamp-4">
+          <blockquote className="text-xs text-slate-600 dark:text-zinc-300 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 dark:border-zinc-700 line-clamp-4">
             "<Highlight text={card.anchor_quote} query={searchQuery} />"
           </blockquote>
         )
@@ -311,7 +311,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
 
       {/* Photo Thumbnail Preview (Courtroom Evidence Photos) */}
       {isPhoto && (
-        <div className="relative mb-3.5 rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-900/5 dark:bg-slate-950 aspect-video flex items-center justify-center">
+        <div className="relative mb-3.5 rounded-xl overflow-hidden border border-slate-200/80 dark:border-zinc-800 bg-slate-900/5 dark:bg-zinc-950 aspect-video flex items-center justify-center">
           <img
             src={resolvedImageUrl}
             alt={card.title}
@@ -336,7 +336,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+            <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
               <Highlight text={card.attachment.filename} query={searchQuery} />
             </div>
             <div className="text-[10px] mono text-emerald-800 dark:text-emerald-300">
@@ -348,7 +348,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       )}
 
       {/* Footer / Actors Row */}
-      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800 text-xs">
         <div className="flex items-center gap-2 min-w-0 pr-2">
           <div className="flex -space-x-1.5 flex-shrink-0">
             {uniqueParticipants.slice(0, 3).map((person, i) => {
@@ -369,7 +369,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               );
             })}
           </div>
-          <span className="truncate pr-1 text-slate-500 dark:text-slate-400">
+          <span className="truncate pr-1 text-slate-500 dark:text-zinc-400">
             <Highlight
               text={
                 uniqueParticipants.length === 1
@@ -384,7 +384,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           </span>
         </div>
 
-        <span className="flex items-center gap-1 font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 flex-shrink-0">
+        <span className="flex items-center gap-1 font-medium text-slate-600 dark:text-zinc-400 group-hover:text-slate-900 dark:group-hover:text-zinc-200 flex-shrink-0">
           <span>p. {card.provenance.page}</span>
           <ExternalLink className="w-3 h-3 ml-0.5" />
         </span>

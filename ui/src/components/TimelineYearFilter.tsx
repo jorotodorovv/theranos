@@ -299,8 +299,8 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex items-center gap-2 pl-3 pr-3.5 py-1.5 rounded-full transition-all border shadow-sm cursor-pointer select-none ${
           isActive
-            ? 'bg-slate-900 dark:bg-slate-800 text-white border-slate-900 dark:border-slate-700 ring-2 ring-slate-900/15 dark:ring-white/10'
-            : 'glass-card text-slate-800 dark:text-slate-200 border-white/90 dark:border-white/10 hover:bg-white dark:hover:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+            ? 'bg-slate-900 dark:bg-zinc-800 text-white border-slate-900 dark:border-zinc-700 ring-2 ring-slate-900/15 dark:ring-white/10'
+            : 'glass-card text-slate-800 dark:text-zinc-200 border-white/90 dark:border-white/10 hover:bg-white dark:hover:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
         }`}
       >
         {isActive ? (
@@ -327,7 +327,7 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
           </span>
         ) : (
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-150 ${
+            className={`w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 transition-transform duration-150 ${
               open ? 'rotate-180' : ''
             }`}
           />
@@ -336,12 +336,12 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
 
       {/* Popover */}
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[380px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2.5 w-[380px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="p-3.5 bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
             <div>
-              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 tracking-tight">Timeline Filter</h4>
-              <p className="text-[10px] mono text-slate-500 dark:text-slate-400 font-medium">&lt;2006 to 2016 (12 bars)</p>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 tracking-tight">Timeline Filter</h4>
+              <p className="text-[10px] mono text-slate-500 dark:text-zinc-400 font-medium">&lt;2006 to 2016 (12 bars)</p>
             </div>
             {isActive && (
               <button
@@ -391,12 +391,12 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
                                 : 'opacity-100 group-hover/yearbar:brightness-95'
                             } ${
                               isSelected
-                                ? 'ring-2 ring-slate-900 dark:ring-white shadow-md ring-offset-1 dark:ring-offset-slate-900'
+                                ? 'ring-2 ring-slate-900 dark:ring-white shadow-md ring-offset-1 dark:ring-offset-zinc-900'
                                 : ''
                             }`
                           : dimmed
-                          ? 'bg-slate-200/30 dark:bg-slate-800/40 opacity-20'
-                          : 'bg-slate-300/60 dark:bg-slate-700/60 group-hover/yearbar:bg-slate-400 dark:group-hover/yearbar:bg-slate-600'
+                          ? 'bg-slate-200/30 dark:bg-zinc-800/40 opacity-20'
+                          : 'bg-slate-300/60 dark:bg-zinc-700/60 group-hover/yearbar:bg-slate-400 dark:group-hover/yearbar:bg-slate-600'
                       }`}
                     >
                       {d.segments.map((seg) => (
@@ -425,10 +425,10 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
                     onMouseLeave={() => setPreviewItemId(null)}
                     className={`flex-1 py-1 rounded text-[9px] sm:text-[10px] mono font-bold text-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-slate-900 dark:bg-slate-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-slate-700'
+                        ? 'bg-slate-900 dark:bg-zinc-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-zinc-700'
                         : isActive
-                        ? 'text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'text-slate-400 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {d.shortLabel}
@@ -438,15 +438,15 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
             </div>
 
             {/* Active / Preview Detail Box */}
-            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-xs">
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 text-xs">
               {displayedStats ? (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="mono font-bold text-slate-900 dark:text-slate-100 text-sm">
+                      <span className="mono font-bold text-slate-900 dark:text-zinc-100 text-sm">
                         {displayedStats.label}
                       </span>
-                      <span className="text-[10px] mono px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
+                      <span className="text-[10px] mono px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-semibold">
                         {displayedStats.total.toLocaleString()}{' '}
                         {displayedStats.total === 1 ? 'record' : 'records'}
                       </span>
@@ -457,10 +457,10 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium mb-2 line-clamp-1">
+                  <p className="text-[11px] text-slate-600 dark:text-zinc-300 font-medium mb-2 line-clamp-1">
                     {displayedStats.milestone}
                   </p>
-                  <div className="flex items-center gap-3 text-[10px] mono text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-3 text-[10px] mono text-slate-600 dark:text-zinc-400">
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-rose-500" />
                       <span>{displayedStats.privateCount} Private</span>
@@ -477,10 +477,10 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                  <span className="text-slate-500 dark:text-zinc-400 text-[11px]">
                     Tap any year or 2000–2005 to filter
                   </span>
-                  <div className="flex items-center gap-2 text-[10px] mono text-slate-400 dark:text-slate-500">
+                  <div className="flex items-center gap-2 text-[10px] mono text-slate-400 dark:text-zinc-500">
                     <span className="flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                       <span>Priv</span>

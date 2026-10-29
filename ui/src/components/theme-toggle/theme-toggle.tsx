@@ -36,7 +36,7 @@ export function ThemeToggle({ className = '', themeState }: ThemeToggleProps) {
       <div
         className={`h-9 w-9 lg:h-10 lg:w-10 rounded-full glass-card border border-white/80 dark:border-white/10 flex items-center justify-center ${className}`}
       >
-        <div className="h-4 w-4 rounded-full bg-slate-300 dark:bg-slate-700" />
+        <div className="h-4 w-4 rounded-full bg-slate-300 dark:bg-zinc-700" />
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function ThemeToggle({ className = '', themeState }: ThemeToggleProps) {
       onClick={activeState.toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`h-9 w-9 lg:h-10 lg:w-10 rounded-full glass-card hover:bg-white/80 dark:hover:bg-slate-800/80 border border-white/80 dark:border-white/10 shadow-sm flex items-center justify-center active:scale-95 transition-all relative overflow-hidden cursor-pointer select-none text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white ${className}`}
+      className={`h-9 w-9 lg:h-10 lg:w-10 rounded-full glass-card hover:bg-white/80 dark:hover:bg-zinc-800/80 border border-white/80 dark:border-white/10 shadow-sm flex items-center justify-center active:scale-95 transition-all relative overflow-hidden cursor-pointer select-none text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white ${className}`}
     >
       <AnimatePresence mode="wait" custom={isDark}>
         <motion.div
@@ -94,7 +94,7 @@ export function ThemeToggle({ className = '', themeState }: ThemeToggleProps) {
           {isDark ? (
             <Sun className="h-4 w-4 text-amber-500" />
           ) : (
-            <Moon className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+            <Moon className="h-4 w-4 text-slate-700 dark:text-zinc-200" />
           )}
         </motion.div>
       </AnimatePresence>

@@ -102,7 +102,7 @@ describe("ThemeToggle and Dark Mode Support", () => {
     const html = fs.readFileSync(indexPath, "utf-8");
     expect(html).toContain("prefers-color-scheme: dark");
     expect(html).toContain("document.documentElement.classList.add('dark')");
-    expect(html).toContain("dark:bg-slate-950");
+    expect(html).toContain("dark:bg-zinc-950");
   });
 
   it("exports theme-toggle and useViewTransitionTheme from components/theme-toggle", async () => {

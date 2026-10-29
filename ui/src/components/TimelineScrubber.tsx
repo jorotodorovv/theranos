@@ -645,8 +645,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             className={`w-full transition-all ${SMOOTH} select-none ${
               isSticky
                 ? isExpanded
-                  ? 'glass-panel rounded-2xl p-4 sm:p-6 border border-slate-300/90 dark:border-slate-700/90 shadow-2xl backdrop-blur-2xl bg-white/95 dark:bg-slate-900/95 relative'
-                  : 'glass-panel rounded-2xl px-3 sm:px-5 py-2.5 border border-white/90 dark:border-white/10 shadow-lg backdrop-blur-xl bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-900 hover:shadow-xl cursor-pointer'
+                  ? 'glass-panel rounded-2xl p-4 sm:p-6 border border-slate-300/90 dark:border-zinc-700/90 shadow-2xl backdrop-blur-2xl bg-white/95 dark:bg-zinc-900/95 relative'
+                  : 'glass-panel rounded-2xl px-3 sm:px-5 py-2.5 border border-white/90 dark:border-white/10 shadow-lg backdrop-blur-xl bg-white/90 dark:bg-zinc-900/90 hover:bg-white dark:hover:bg-zinc-900 hover:shadow-xl cursor-pointer'
                 : 'glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 dark:border-white/10 shadow-sm relative'
             }`}
           >
@@ -664,15 +664,15 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                   {/* Left: Title & Active Range Badge */}
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-slate-100 animate-pulse" />
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs mono tracking-tight hidden sm:inline">
+                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-zinc-100 animate-pulse" />
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200 text-xs mono tracking-tight hidden sm:inline">
                         EVENT DENSITY
                       </span>
                     </div>
 
                     {activeRange ? (
                       <div className="flex items-center gap-1.5 ml-1">
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums whitespace-nowrap">
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums whitespace-nowrap">
                           <span>{displayLabel}</span>
                           <span className="text-slate-400 font-normal">
                             ({selectedExhibitsCount.toLocaleString()}<span className="hidden sm:inline">{' '}
@@ -685,14 +685,14 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             e.stopPropagation();
                             clearSelection();
                           }}
-                          className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
+                          className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
                           title="Reset date filter"
                         >
-                          <X className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                          <X className="w-3 h-3 text-slate-500 dark:text-zinc-400" />
                         </button>
                       </div>
                     ) : (
-                      <span className="text-[11px] mono text-slate-400 dark:text-slate-500 hidden sm:inline">
+                      <span className="text-[11px] mono text-slate-400 dark:text-zinc-500 hidden sm:inline">
                         ({(totalRecords ?? 0).toLocaleString()} records)
                       </span>
                     )}
@@ -723,8 +723,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                           pre2006Stats.total > 0
                             ? ""
                             : Boolean(activeRange) && !isPre2006Active
-                            ? "bg-slate-200/30 dark:bg-slate-800/40"
-                            : "bg-slate-300/60 dark:bg-slate-700/60"
+                            ? "bg-slate-200/30 dark:bg-zinc-800/40"
+                            : "bg-slate-300/60 dark:bg-zinc-700/60"
                         } ${Boolean(activeRange) && !isPre2006Active ? "opacity-30" : ""}`}
                         title={`2000-2005: ${pre2006Stats.total} records`}
                       >
@@ -749,8 +749,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                 yrCount > 0
                                   ? ""
                                   : yrDimmed
-                                  ? "bg-slate-200/30 dark:bg-slate-800/40"
-                                  : "bg-slate-300/60 dark:bg-slate-700/60"
+                                  ? "bg-slate-200/30 dark:bg-zinc-800/40"
+                                  : "bg-slate-300/60 dark:bg-zinc-700/60"
                               } ${yrDimmed ? "opacity-30" : ""}`}
                               title={`${yr}: ${yrCount} records`}
                             >
@@ -784,7 +784,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             key={`mini-year-${yr}`}
                             style={{ height: `${yearHeightPercent}%`, minHeight: '2px' }}
                             className={`sm:hidden flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                              yearCount > 0 ? '' : yearDimmed ? 'bg-slate-200/30 dark:bg-slate-800/40' : 'bg-slate-300/60 dark:bg-slate-700/60'
+                              yearCount > 0 ? '' : yearDimmed ? 'bg-slate-200/30 dark:bg-zinc-800/40' : 'bg-slate-300/60 dark:bg-zinc-700/60'
                             } ${yearDimmed ? 'opacity-30' : ''}`}
                           >
                             {yearSegments.map((seg) => (
@@ -809,7 +809,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                   key={`mini-bar-${monthKey}`}
                                   style={{ height: `${heightPercent}%`, minHeight: '2px' }}
                                   className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                                    count > 0 ? '' : dimmed ? 'bg-slate-200/30 dark:bg-slate-800/40' : 'bg-slate-300/60 dark:bg-slate-700/60'
+                                    count > 0 ? '' : dimmed ? 'bg-slate-200/30 dark:bg-zinc-800/40' : 'bg-slate-300/60 dark:bg-zinc-700/60'
                                   } ${dimmed ? 'opacity-30' : ''}`}
                                 >
                                   {segments.map((seg) => (
@@ -826,7 +826,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
                   {/* Right: Expand Prompt */}
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] mono text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800 hover:bg-slate-200/90 dark:hover:bg-slate-700 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs">
+                    <span className="text-[10px] mono text-slate-600 dark:text-zinc-300 bg-slate-100/90 dark:bg-zinc-800 hover:bg-slate-200/90 dark:hover:bg-zinc-700 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs">
                       <span className="hidden sm:inline">Hover to filter</span>
                       <span className="sm:hidden">Filter</span>
                       <ChevronDown className="w-3 h-3 text-slate-400" />
@@ -848,9 +848,9 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               <div className="min-h-0 overflow-hidden">
                 <div ref={expandedContentRef}>
                   {/* Top Controls Bar */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 dark:text-slate-400 mb-3 sm:mb-5 gap-2 sm:gap-3 min-h-[32px]">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 dark:text-zinc-400 mb-3 sm:mb-5 gap-2 sm:gap-3 min-h-[32px]">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-slate-800 dark:text-slate-100 text-xs sm:text-sm tracking-tight shrink-0">
+                      <span className="font-semibold text-slate-800 dark:text-zinc-100 text-xs sm:text-sm tracking-tight shrink-0">
                         <span className="sm:hidden">EVENT DENSITY</span>
                         <span className="hidden sm:inline">CHRONOLOGICAL EVENT DENSITY</span>
                       </span>
@@ -865,7 +865,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       >
                         {activeRange && (
                           <>
-                            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
+                            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
                               <span>Showing {displayLabel}</span>
                               <span className="text-slate-400 font-normal">
                                 ({selectedExhibitsCount.toLocaleString()}{' '}
@@ -880,18 +880,18 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             <button
                               type="button"
                               onClick={clearSelection}
-                              className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+                              className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
                               title="Reset date filter"
                             >
                               <span>Reset</span>
-                              <X className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                              <X className="w-3 h-3 text-slate-500 dark:text-zinc-400" />
                             </button>
                           </>
                         )}
                       </div>
 
                       {!activeRange && (
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 transition-opacity duration-200">
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 transition-opacity duration-200">
                           <span className="hidden sm:inline">Drag across or click two months to select range</span>
                           <span className="sm:hidden">Drag or tap months · tap a year</span>
                         </span>
@@ -899,7 +899,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     </div>
 
                     <div className="hidden md:flex items-center gap-1.5 text-[10px] mono">
-                      <span className="text-slate-400 dark:text-slate-500 mr-1 font-semibold uppercase text-[9px] tracking-wider">Tracks:</span>
+                      <span className="text-slate-400 dark:text-zinc-500 mr-1 font-semibold uppercase text-[9px] tracking-wider">Tracks:</span>
                       {TRACK_SEGMENTS.map((t) => {
                         const isCurrent = selectedTrack === t.key;
                         const isAnyTrackFiltered = selectedTrack !== 'all';
@@ -913,10 +913,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             }}
                             className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-all cursor-pointer ${
                               isCurrent
-                                ? 'bg-slate-900 dark:bg-slate-800 text-white shadow-xs font-semibold ring-1 ring-slate-800 dark:ring-slate-700'
+                                ? 'bg-slate-900 dark:bg-zinc-800 text-white shadow-xs font-semibold ring-1 ring-slate-800 dark:ring-zinc-700'
                                 : isAnyTrackFiltered
-                                ? 'text-slate-400 opacity-60 hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                                ? 'text-slate-400 opacity-60 hover:opacity-100 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                             }`}
                             title={isCurrent ? `Active: ${t.label} path (Click to show all)` : `Filter to ${t.label} path`}
                           >
@@ -941,7 +941,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
                     {isSticky && (
                       <>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 mono hidden sm:inline-block">
+                        <span className="text-[10px] text-slate-400 dark:text-zinc-500 mono hidden sm:inline-block">
                           Move mouse out to collapse
                         </span>
                         <button
@@ -950,7 +950,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             e.stopPropagation();
                             setIsHovered(false);
                           }}
-                          className="sm:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1 cursor-pointer"
+                          className="sm:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center gap-1 cursor-pointer"
                         >
                           <ChevronDown className="w-3 h-3 rotate-180" />
                           <span>Collapse</span>
@@ -967,7 +967,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         transform: `translate3d(${hoverX}px, 0, 0) translate(-50%, 0)`,
                         pointerEvents: 'none',
                       }}
-                      className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white text-[10px] mono font-medium shadow-md border border-transparent dark:border-slate-700 flex items-center gap-1.5 transition-all duration-150 ease-out ${
+                      className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-[10px] mono font-medium shadow-md border border-transparent dark:border-zinc-700 flex items-center gap-1.5 transition-all duration-150 ease-out ${
                         isHoverVisible && (hoverMonthKey || customHoverInfo) && !isDragging
                           ? 'opacity-100 scale-100'
                           : 'opacity-0 scale-95 pointer-events-none'
@@ -1053,8 +1053,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                       : ""
                                   }`
                                 : activeRange && !isPre2006Active
-                                ? "bg-slate-200/30 dark:bg-slate-800/40 opacity-20"
-                                : "bg-slate-300/60 dark:bg-slate-700/60 group-hover/bar:bg-slate-400"
+                                ? "bg-slate-200/30 dark:bg-zinc-800/40 opacity-20"
+                                : "bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400"
                             }`}
                           >
                             {pre2006Stats.segments.map((seg) => (
@@ -1119,8 +1119,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                             : ""
                                         }`
                                       : yrDimmed
-                                      ? "bg-slate-200/30 dark:bg-slate-800/40 opacity-20"
-                                      : "bg-slate-300/60 dark:bg-slate-700/60 group-hover/bar:bg-slate-400"
+                                      ? "bg-slate-200/30 dark:bg-zinc-800/40 opacity-20"
+                                      : "bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400"
                                   }`}
                                 >
                                   {yrSegments.map((seg) => (
@@ -1175,8 +1175,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                         isYearSelected ? 'shadow-md ring-2 ring-slate-400/40' : ''
                                       }`
                                     : yearDimmed
-                                    ? 'bg-slate-200/30 dark:bg-slate-800/40 opacity-20'
-                                    : 'bg-slate-300/60 dark:bg-slate-700/60 group-hover/bar:bg-slate-400'
+                                    ? 'bg-slate-200/30 dark:bg-zinc-800/40 opacity-20'
+                                    : 'bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400'
                                 }`}
                               >
                                 {yearSegments.map((seg) => (
@@ -1217,8 +1217,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                                               inSelection ? 'shadow-md ring-2 ring-slate-400/40' : ''
                                             }`
                                           : dimmed
-                                          ? 'bg-slate-200/30 dark:bg-slate-800/40 opacity-20'
-                                          : 'bg-slate-300/60 dark:bg-slate-700/60 group-hover/bar:bg-slate-400'
+                                          ? 'bg-slate-200/30 dark:bg-zinc-800/40 opacity-20'
+                                          : 'bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400'
                                       }`}
                                     >
                                       {segments.map((seg) => (
@@ -1251,8 +1251,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                           }}
                           className={`text-[10px] sm:text-xs mono font-semibold transition-all cursor-pointer px-0 md:px-2.5 py-2 sm:py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
                             isPre2006Active
-                              ? "bg-slate-900 dark:bg-slate-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-slate-700"
-                              : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                              ? "bg-slate-900 dark:bg-zinc-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-zinc-700"
+                              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800"
                           }`}
                           title={`Click to filter to records from 2000-2005 (${pre2006Stats.total.toLocaleString()} records)`}
                         >
@@ -1284,10 +1284,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                               }}
                               className={`text-[10px] sm:text-xs mono font-semibold transition-all cursor-pointer px-0 md:px-2.5 py-2 sm:py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
                                 isYearFullySelected
-                                  ? 'bg-slate-900 dark:bg-slate-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-slate-700'
+                                  ? 'bg-slate-900 dark:bg-zinc-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-zinc-700'
                                   : isYearPartiallySelected
-                                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
-                                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                                  ? 'bg-slate-200 dark:bg-zinc-800 text-slate-900 dark:text-white font-bold'
+                                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
                               }`}
                               title={
                                 ERA_MILESTONES[yr]

@@ -42,7 +42,7 @@ html.lenis body {
 }
 
 .dark .glass-panel {
-  background: rgba(15, 23, 42, 0.75);
+  background: rgba(20, 20, 22, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -57,7 +57,7 @@ html.lenis body {
 }
 
 .dark .glass-card {
-  background: rgba(30, 41, 59, 0.65);
+  background: rgba(28, 28, 31, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -68,7 +68,7 @@ html.lenis body {
 }
 
 .dark .glass-card:hover {
-  background: rgba(30, 41, 59, 0.85);
+  background: rgba(38, 38, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
@@ -83,7 +83,7 @@ html.lenis body {
 }
 
 .dark .ambient-orb {
-  opacity: 0.22;
+  opacity: 0.18;
 }
 
 /* Evidence Chat Bubble Styles for Deck & Inspector Drawer */
@@ -93,8 +93,8 @@ html.lenis body {
 }
 
 .dark .bubble-sunny {
-  background-color: #334155;
-  color: #f1f5f9;
+  background-color: #27272a;
+  color: #f4f4f5;
 }
 
 .bubble-elizabeth {
