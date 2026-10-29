@@ -74,17 +74,14 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
     let privateCount = 0;
     let publicCount = 0;
     let regulatoryCount = 0;
-    let total = 0;
+    let monthSum = 0;
+    let yearSum = 0;
 
     for (let yr = 2000; yr <= 2005; yr++) {
-      if (yearDensity?.[yr] !== undefined) {
-        total += yearDensity[yr];
-      }
+      yearSum += yearDensity?.[yr] || 0;
       for (let m = 1; m <= 12; m++) {
         const ym = `${yr}-${String(m).padStart(2, '0')}`;
-        if (yearDensity?.[yr] === undefined) {
-          total += monthDensity[ym] || 0;
-        }
+        monthSum += monthDensity[ym] || 0;
         if (trackMonthDensity[ym]) {
           privateCount += trackMonthDensity[ym].private_reality || 0;
           publicCount += trackMonthDensity[ym].public_representation || 0;
@@ -94,6 +91,8 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
     }
 
     const trackSum = privateCount + publicCount + regulatoryCount;
+    const total = Math.max(yearSum, monthSum, trackSum);
+
     const segments: YearStats['segments'] = [];
     if (trackSum > 0) {
       if (privateCount > 0) {
@@ -127,14 +126,14 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
 
     return {
       id: 'pre2006',
-      label: '<2006',
-      shortLabel: "<'06",
+      label: '2000–2005',
+      shortLabel: "'00-'05",
       isPre: true,
       total,
       privateCount,
       publicCount,
       regulatoryCount,
-      milestone: 'Early Historical & Pre-Trial Records (<2006)',
+      milestone: 'Early Historical & Pre-Trial Records (2000–2005)',
       segments,
     };
   }, [yearDensity, monthDensity, trackMonthDensity]);
@@ -260,7 +259,7 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
     if (!selectedDateRange) return 'Years';
     const [start, end] = selectedDateRange;
     if (start <= '2005-12' && end <= '2005-12') {
-      return '<2006';
+      return '2000–2005';
     }
     const startYr = parseInt(start.slice(0, 4), 10);
     const endYr = parseInt(end.slice(0, 4), 10);
@@ -479,7 +478,7 @@ export const TimelineYearFilter: React.FC<TimelineYearFilterProps> = ({
               ) : (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-[11px]">
-                    Tap any year or &lt;2006 to filter
+                    Tap any year or 2000–2005 to filter
                   </span>
                   <div className="flex items-center gap-2 text-[10px] mono text-slate-400">
                     <span className="flex items-center gap-1">

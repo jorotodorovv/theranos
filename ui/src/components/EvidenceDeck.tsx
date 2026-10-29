@@ -194,22 +194,34 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [viewportWindow]
   );
 
-  // Dynamic dock top position for sticky era markers (just under sticky navbar + scrubber)
-  const [stickyDockTop, setStickyDockTop] = useState(130);
+  // Dynamic dock top position for sticky era markers (just under sticky navbar)
+  const [stickyDockTop, setStickyDockTop] = useState(56);
 
   useEffect(() => {
     const updateStickyDockTop = () => {
       const navEl = document.querySelector('header');
-      const navHeight = navEl ? navEl.offsetHeight : 64;
-      // Scrubber capsule is fixed at navHeight + 8 (~72px) and is ~46px tall.
-      // Docking just under the scrubber with 8px margin gives ~128-132px.
-      setStickyDockTop(navHeight + 8 + 48 + 8);
+      const navHeight = navEl ? navEl.offsetHeight : 56;
+      const isMobile = window.innerWidth < 1024;
+      if (isMobile) {
+        setStickyDockTop(navHeight);
+      } else {
+        const scrubberEl = document.querySelector('[data-timeline-scrubber]');
+        const scrubberHeight = scrubberEl ? scrubberEl.getBoundingClientRect().height : 48;
+        setStickyDockTop(navHeight + 8 + scrubberHeight + 8);
+      }
     };
 
     updateStickyDockTop();
     window.addEventListener('resize', updateStickyDockTop);
+    const navEl = document.querySelector('header');
+    let observer: ResizeObserver | null = null;
+    if (navEl && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateStickyDockTop);
+      observer.observe(navEl);
+    }
     return () => {
       window.removeEventListener('resize', updateStickyDockTop);
+      observer?.disconnect();
     };
   }, []);
 
@@ -792,24 +804,21 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
                     style={{ top: `${stickyDockTop}px` }}
-                    className="py-3 -ml-7 sm:-ml-8 flex items-center justify-center gap-3 scroll-mt-36 sticky z-20 pointer-events-none"
+                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 text-[11px] pointer-events-auto scroll-mt-24"
+                    title={era.summary}
                   >
-                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent to-slate-200" />
-                    <div className="flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xl text-slate-800 text-[11px] max-w-[88%] min-w-0 shadow-[0_2px_10px_rgba(15,23,42,0.06)] pointer-events-auto border border-slate-200/90">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: era.color || '#f59e0b',
-                          boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
-                        }}
-                      />
-                      <span className="mono font-bold uppercase tracking-wider text-slate-900 shrink-0">{era.name}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className="font-medium text-slate-600 truncate">
-                        {era.milestone}
-                      </span>
-                    </div>
-                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent to-slate-200" />
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: era.color || '#f59e0b',
+                        boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
+                      }}
+                    />
+                    <span className="mono font-bold uppercase tracking-wider text-slate-900 shrink-0">{era.name}</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-medium text-slate-600 truncate">
+                      {era.milestone}
+                    </span>
                   </div>
                 )}
 

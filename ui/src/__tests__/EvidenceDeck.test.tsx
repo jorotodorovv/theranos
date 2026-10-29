@@ -130,3 +130,39 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain("No records match the current filter.");
     expect(html).not.toContain("Loading chronological records...");
   });
+
+  it("renders full-width sticky era marker below navbar on mobile", () => {
+    const card = {
+      id: "card-1",
+      exhibit: "PX-1",
+      year_month: "2013-05",
+      start_time_utc: "2013-05-01T10:00:00Z",
+      end_time_utc: "2013-05-01T10:00:00Z",
+      display_time: "May 1, 2013",
+      track: "public_representation" as const,
+      channel: "email" as const,
+      exhibit_type: "email" as const,
+      message_count: 1,
+      title: "Test Card",
+      anchor_quote: "Quote",
+      provenance: { exhibit: "PX-1" },
+      participants: ["Elizabeth Holmes"],
+      tags: [],
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[card]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        selectedTrack="all"
+      />
+    );
+
+    expect(html).toContain('id="era-marker-mobile-2013"');
+    expect(html).toContain('data-era-year="2013"');
+    expect(html).toContain('sticky z-20');
+    expect(html).toContain('-ml-10 sm:-ml-14 -mr-3 sm:-mr-6');
+    expect(html).toContain('bg-white/95');
+    expect(html).toContain('border-b');
+  });

@@ -20,6 +20,7 @@ interface TimelineScrubberProps {
 const START_YEAR = 2006;
 const END_YEAR = 2016;
 const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
+const PRE_YEARS = [2000, 2001, 2002, 2003, 2004, 2005];
 const PRE_2006_RANGE: [string, string] = ["2000-01", "2005-12"];
 /** Shared easing/duration so the collapse, expand and settle motions all feel like one gesture. */
 const SMOOTH = 'duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
@@ -91,6 +92,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
   // Single unified hover bubble tracking
   const [hoverMonthKey, setHoverMonthKey] = useState<string | null>(null);
+  const [customHoverInfo, setCustomHoverInfo] = useState<{ label: string; count: number } | null>(null);
   const [hoverX, setHoverX] = useState<number>(0);
   const [isHoverVisible, setIsHoverVisible] = useState(false);
   const hoverLeaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -337,6 +339,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       hoverLeaveTimeoutRef.current = null;
     }
 
+    setCustomHoverInfo(null);
     const currentIdx = getMonthIndexFromClientX(e.clientX);
     const monthKey = indexToMonthKey(currentIdx);
 
@@ -459,7 +462,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     if (!activeRange) return null;
     const [start, end] = activeRange;
     if (start <= "2005-12" && end <= "2005-12") {
-      return "< 2006";
+      return "2000–2005";
     }
     if (start === end) {
       return formatMonth(start);
@@ -539,21 +542,30 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     [trackMonthDensity]
   );
 
+  const getPreYearCount = useCallback(
+    (yr: number) => {
+      let sum = 0;
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yr}-${String(m).padStart(2, "0")}`;
+        sum += monthDensity[ym] || 0;
+      }
+      return Math.max(yearDensity?.[yr] || 0, sum);
+    },
+    [monthDensity, yearDensity]
+  );
+
   const pre2006Stats = useMemo(() => {
     let privateCount = 0;
     let publicCount = 0;
     let regulatoryCount = 0;
-    let total = 0;
+    let monthSum = 0;
+    let yearSum = 0;
 
-    for (let yr = 2000; yr <= 2005; yr++) {
-      if (yearDensity?.[yr] !== undefined) {
-        total += yearDensity[yr];
-      }
+    for (const yr of PRE_YEARS) {
+      yearSum += yearDensity?.[yr] || 0;
       for (let m = 1; m <= 12; m++) {
         const ym = `${yr}-${String(m).padStart(2, "0")}`;
-        if (yearDensity?.[yr] === undefined) {
-          total += monthDensity[ym] || 0;
-        }
+        monthSum += monthDensity[ym] || 0;
         if (trackMonthDensity?.[ym]) {
           privateCount += trackMonthDensity[ym].private_reality || 0;
           publicCount += trackMonthDensity[ym].public_representation || 0;
@@ -563,6 +575,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }
 
     const trackSum = privateCount + publicCount + regulatoryCount;
+    const total = Math.max(yearSum, monthSum, trackSum);
+
     const segments = [];
     if (trackSum > 0) {
       if (privateCount > 0) {
@@ -684,30 +698,73 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     )}
                   </div>
 
-                  {/* Center: Mini Density Sparkline (<2006 bar + 132 month bars) */}
+                  {/* Center: Mini Density Sparkline (2000-2005 bar + 132 month bars) */}
                   <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-0 sm:px-2 opacity-85">
-                    {/* Pre-2006 mini bar */}
+                    {/* Pre-2006 (2000-2005) mini bar */}
                     <div
                       key="mini-pre2006"
-                      style={{
-                        height: `${
-                          pre2006Stats.total > 0
-                            ? Math.max((pre2006Stats.total / maxYearDensity) * 100, 6)
-                            : 0
-                        }%`,
-                        minHeight: "2px",
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePre2006Click();
                       }}
-                      className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                        pre2006Stats.total > 0
-                          ? ""
-                          : Boolean(activeRange) && !isPre2006Active
-                          ? "bg-slate-200/30"
-                          : "bg-slate-300/60"
-                      } ${Boolean(activeRange) && !isPre2006Active ? "opacity-30" : ""}`}
+                      className="flex-1 flex items-end gap-[1px] h-full cursor-pointer"
                     >
-                      {pre2006Stats.segments.map((seg) => (
-                        <div key={`mini-pre-${seg.key}`} style={{ height: `${seg.pct}%` }} className={seg.bar} />
-                      ))}
+                      {/* Mobile mini: 1 bar */}
+                      <div
+                        style={{
+                          height: `${
+                            pre2006Stats.total > 0
+                              ? Math.max((pre2006Stats.total / maxYearDensity) * 100, 6)
+                              : 0
+                          }%`,
+                          minHeight: "2px",
+                        }}
+                        className={`sm:hidden flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
+                          pre2006Stats.total > 0
+                            ? ""
+                            : Boolean(activeRange) && !isPre2006Active
+                            ? "bg-slate-200/30"
+                            : "bg-slate-300/60"
+                        } ${Boolean(activeRange) && !isPre2006Active ? "opacity-30" : ""}`}
+                        title={`2000-2005: ${pre2006Stats.total} records`}
+                      >
+                        {pre2006Stats.segments.map((seg) => (
+                          <div key={`mini-pre-${seg.key}`} style={{ height: `${seg.pct}%` }} className={seg.bar} />
+                        ))}
+                      </div>
+
+                      {/* Desktop mini: 6 year bars */}
+                      <div className="hidden sm:flex flex-1 items-end gap-[1px] h-full">
+                        {PRE_YEARS.map((yr) => {
+                          const yrCount = getPreYearCount(yr);
+                          const yrHeightPercent =
+                            yrCount > 0 ? Math.max((yrCount / maxDensity) * 100, 6) : 0;
+                          const yrSegments = getYearSegments(yr);
+                          const yrDimmed = Boolean(activeRange) && !isPre2006Active;
+                          return (
+                            <div
+                              key={`mini-bar-${yr}`}
+                              style={{ height: `${yrHeightPercent}%`, minHeight: '2px' }}
+                              className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
+                                yrCount > 0
+                                  ? ""
+                                  : yrDimmed
+                                  ? "bg-slate-200/30"
+                                  : "bg-slate-300/60"
+                              } ${yrDimmed ? "opacity-30" : ""}`}
+                              title={`${yr}: ${yrCount} records`}
+                            >
+                              {yrSegments.map((seg) => (
+                                <div
+                                  key={`mini-yseg-${seg.key}`}
+                                  style={{ height: `${seg.pct}%` }}
+                                  className={seg.bar}
+                                />
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                     {YEARS.map((yr) => {
                       const yearCount =
@@ -911,22 +968,40 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         pointerEvents: 'none',
                       }}
                       className={`absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] mono font-medium shadow-md flex items-center gap-1.5 transition-all duration-150 ease-out ${
-                        isHoverVisible && hoverMonthKey && !isDragging
+                        isHoverVisible && (hoverMonthKey || customHoverInfo) && !isDragging
                           ? 'opacity-100 scale-100'
                           : 'opacity-0 scale-95 pointer-events-none'
                       }`}
                     >
-                      <span>{hoverMonthKey ? formatMonth(hoverMonthKey) : ''}</span>
+                      <span>
+                        {customHoverInfo
+                          ? customHoverInfo.label
+                          : hoverMonthKey
+                          ? formatMonth(hoverMonthKey)
+                          : ''}
+                      </span>
                       <span className="text-slate-400">•</span>
                       <span
                         className={
-                          (hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) > 0
+                          (customHoverInfo
+                            ? customHoverInfo.count
+                            : hoverMonthKey
+                            ? monthDensity[hoverMonthKey] || 0
+                            : 0) > 0
                             ? 'text-emerald-300 font-semibold'
                             : 'text-slate-300'
                         }
                       >
-                        {hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0}{' '}
-                        {(hoverMonthKey ? monthDensity[hoverMonthKey] || 0 : 0) === 1
+                        {customHoverInfo
+                          ? customHoverInfo.count
+                          : hoverMonthKey
+                          ? monthDensity[hoverMonthKey] || 0
+                          : 0}{' '}
+                        {(customHoverInfo
+                          ? customHoverInfo.count
+                          : hoverMonthKey
+                          ? monthDensity[hoverMonthKey] || 0
+                          : 0) === 1
                           ? 'record'
                           : 'records'}
                       </span>
@@ -940,53 +1015,125 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       onPointerLeave={handleHistogramPointerLeave}
                       className="relative h-24 flex items-end gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 cursor-crosshair touch-pan-y select-none"
                     >
-                      {/* Pre-2006 Column (<2006 Bar) */}
+                      {/* 2000-2005 Column */}
                       <div
                         key="bars-col-pre2006"
                         data-col="pre2006"
+                        data-year-col="pre2006"
                         onClick={(e) => {
                           e.stopPropagation();
                           handlePre2006Click();
                         }}
-                        onMouseEnter={() => {
-                          setHoverMonthKey(null);
-                          setIsHoverVisible(false);
-                        }}
-                        className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/pre2006"
-                        title={`<2006: ${pre2006Stats.total.toLocaleString()} records`}
+                        className="flex-1 flex items-end gap-[0.5px] sm:gap-[2.5px] h-full cursor-pointer"
+                        title={`2000-2005: ${pre2006Stats.total.toLocaleString()} records`}
                       >
+                        {/* Mobile: 1 single aggregate year bar */}
                         <div
-                          style={{
-                            height: `${
-                              pre2006Stats.total > 0
-                                ? Math.max((pre2006Stats.total / maxYearDensity) * 100, 6)
-                                : 0
-                            }%`,
-                            minHeight: pre2006Stats.total > 0 ? "4px" : "2px",
-                          }}
-                          className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
-                            pre2006Stats.total > 0
-                              ? `${
-                                  activeRange && !isPre2006Active
-                                    ? "opacity-30"
-                                    : "opacity-100 group-hover/pre2006:brightness-90"
-                                } ${
-                                  isPre2006Active
-                                    ? "shadow-md ring-2 ring-slate-400/40"
-                                    : ""
-                                }`
-                              : activeRange && !isPre2006Active
-                              ? "bg-slate-200/30 opacity-20"
-                              : "bg-slate-300/60 group-hover/pre2006:bg-slate-400"
-                          }`}
+                          key="year-bar-pre2006"
+                          className="sm:hidden flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
                         >
-                          {pre2006Stats.segments.map((seg) => (
-                            <div
-                              key={seg.key}
-                              style={{ height: `${seg.pct}%` }}
-                              className={seg.bar}
-                            />
-                          ))}
+                          <div
+                            style={{
+                              height: `${
+                                pre2006Stats.total > 0
+                                  ? Math.max((pre2006Stats.total / maxYearDensity) * 100, 6)
+                                  : 0
+                              }%`,
+                              minHeight: pre2006Stats.total > 0 ? "4px" : "2px",
+                            }}
+                            className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
+                              pre2006Stats.total > 0
+                                ? `${
+                                    activeRange && !isPre2006Active
+                                      ? "opacity-30"
+                                      : "opacity-100 group-hover/bar:brightness-90"
+                                  } ${
+                                    isPre2006Active
+                                      ? "shadow-md ring-2 ring-slate-400/40"
+                                      : ""
+                                  }`
+                                : activeRange && !isPre2006Active
+                                ? "bg-slate-200/30 opacity-20"
+                                : "bg-slate-300/60 group-hover/bar:bg-slate-400"
+                            }`}
+                          >
+                            {pre2006Stats.segments.map((seg) => (
+                              <div
+                                key={seg.key}
+                                style={{ height: `${seg.pct}%` }}
+                                className={seg.bar}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Desktop / Tablet: 6 sub-bars for 2000..2005 */}
+                        <div className="hidden sm:flex flex-1 items-end gap-[0.5px] sm:gap-[2.5px] h-full">
+                          {PRE_YEARS.map((yr) => {
+                            const yrCount = getPreYearCount(yr);
+                            const yrHeightPercent =
+                              yrCount > 0 ? Math.max((yrCount / maxDensity) * 100, 4) : 0;
+                            const yrSegments = getYearSegments(yr);
+                            const yrDimmed = Boolean(activeRange) && !isPre2006Active;
+
+                            return (
+                              <div
+                                key={`year-bar-${yr}`}
+                                data-pre-year={yr}
+                                className="flex-1 flex flex-col justify-end h-full relative cursor-pointer group/bar"
+                                onMouseEnter={(e) => {
+                                  const hostRect =
+                                    histogramRef.current?.getBoundingClientRect();
+                                  const elRect =
+                                    e.currentTarget.getBoundingClientRect();
+                                  if (hostRect) {
+                                    setHoverX(
+                                      elRect.left - hostRect.left + elRect.width / 2
+                                    );
+                                    setHoverMonthKey(null);
+                                    setCustomHoverInfo({
+                                      label: `${yr}`,
+                                      count: yrCount,
+                                    });
+                                    setIsHoverVisible(true);
+                                  }
+                                }}
+                                onMouseLeave={() => {
+                                  setCustomHoverInfo(null);
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    height: `${yrHeightPercent}%`,
+                                    minHeight: '2px',
+                                  }}
+                                  className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-all duration-150 ease-out ${
+                                    yrCount > 0
+                                      ? `${
+                                          yrDimmed
+                                            ? "opacity-30"
+                                            : "opacity-100 group-hover/bar:brightness-90"
+                                        } ${
+                                          isPre2006Active
+                                            ? "shadow-md ring-2 ring-slate-400/40"
+                                            : ""
+                                        }`
+                                      : yrDimmed
+                                      ? "bg-slate-200/30 opacity-20"
+                                      : "bg-slate-300/60 group-hover/bar:bg-slate-400"
+                                  }`}
+                                >
+                                  {yrSegments.map((seg) => (
+                                    <div
+                                      key={seg.key}
+                                      style={{ height: `${seg.pct}%` }}
+                                      className={seg.bar}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                       {YEARS.map((yr) => {
@@ -1093,7 +1240,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
 
                     {/* 2. Year Selection Buttons (Independent Row - Never conflicts with month drag) */}
                     <div className="flex items-center gap-1 sm:gap-2 md:gap-4 lg:gap-5 px-0 sm:px-1 mt-3">
-                      {/* Pre-2006 Button */}
+                      {/* 2000-2005 Button */}
                       <div key="year-btn-col-pre2006" data-year-btn="pre2006" className="flex-1 flex justify-center">
                         <button
                           type="button"
@@ -1107,10 +1254,10 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                               ? "bg-slate-900 text-white shadow-sm ring-1 ring-slate-800"
                               : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                           }`}
-                          title={`Click to filter to records before 2006 (${pre2006Stats.total.toLocaleString()} records)`}
+                          title={`Click to filter to records from 2000-2005 (${pre2006Stats.total.toLocaleString()} records)`}
                         >
-                          <span className="sm:hidden">&lt;'06</span>
-                          <span className="hidden sm:inline">&lt;2006</span>
+                          <span className="sm:hidden">&#39;00-&#39;05</span>
+                          <span className="hidden sm:inline">2000-2005</span>
                         </button>
                       </div>
                       {YEARS.map((yr) => {

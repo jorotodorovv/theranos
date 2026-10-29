@@ -257,7 +257,7 @@ function TimelineApp() {
                     <Calendar className="w-3 h-3 text-emerald-400" />
                     <span>
                       {selectedDateRange[0] <= '2005-12' && selectedDateRange[1] <= '2005-12'
-                        ? '< 2006'
+                        ? '2000–2005'
                         : selectedDateRange[0].endsWith('-01') &&
                           selectedDateRange[1].endsWith('-12') &&
                           selectedDateRange[0].slice(0, 4) === selectedDateRange[1].slice(0, 4)
