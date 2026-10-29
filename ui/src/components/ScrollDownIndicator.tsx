@@ -46,15 +46,15 @@ export const ScrollDownIndicator: React.FC<ScrollDownIndicatorProps> = ({ thresh
         onClick={() => scrollToTimeline()}
         aria-label="Scroll down timeline"
         title="Scroll down to explore chronological timeline"
-        className="group flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/95 hover:bg-white border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.08)] hover:shadow-[0_6px_24px_rgba(15,23,42,0.12)] hover:border-slate-300 text-slate-700 hover:text-slate-900 backdrop-blur-xl transition-all duration-200 cursor-pointer active:scale-95 touch-manipulation select-none"
+        className="group flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-[0_4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:shadow-[0_6px_24px_rgba(15,23,42,0.12)] hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white backdrop-blur-xl transition-all duration-200 cursor-pointer active:scale-95 touch-manipulation select-none"
       >
-        <div className="w-5 h-5 rounded-full bg-slate-100 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors shrink-0">
+        <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 dark:group-hover:bg-slate-100 group-hover:text-white dark:group-hover:text-slate-900 flex items-center justify-center transition-colors shrink-0">
           <ArrowDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-y-0.5 animate-bounce" />
         </div>
-        <span className="mono text-[10.5px] sm:text-[11px] font-semibold text-slate-800 tracking-tight whitespace-nowrap">
+        <span className="mono text-[10.5px] sm:text-[11px] font-semibold text-slate-800 dark:text-slate-200 tracking-tight whitespace-nowrap">
           Scroll to explore timeline
         </span>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-colors animate-pulse shrink-0" />
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors animate-pulse shrink-0" />
       </button>
     </div>
   );

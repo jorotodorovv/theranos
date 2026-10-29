@@ -89,8 +89,8 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex items-center gap-2 pl-3 pr-3.5 py-1.5 rounded-full transition-all border shadow-sm cursor-pointer select-none ${
           isActive
-            ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-slate-900/15'
-            : 'glass-card text-slate-800 border-white/90 hover:bg-white hover:border-slate-300'
+            ? 'bg-slate-900 dark:bg-slate-800 text-white border-slate-900 dark:border-slate-700 ring-2 ring-slate-900/15 dark:ring-white/10'
+            : 'glass-card text-slate-800 dark:text-slate-200 border-white/90 dark:border-white/10 hover:bg-white dark:hover:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
         }`}
       >
         {isActive ? (
@@ -121,7 +121,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
           </span>
         ) : (
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+            className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-150 ${
               open ? 'rotate-180' : ''
             }`}
           />
@@ -129,11 +129,11 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[300px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 animate-in fade-in zoom-in-95 duration-150">
-          <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="absolute right-0 mt-2.5 w-[300px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <h4 className="text-xs font-bold text-slate-900 tracking-tight">Timeline Path</h4>
-              <p className="text-[10px] mono text-slate-500 font-medium">Filter by narrative track</p>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 tracking-tight">Timeline Path</h4>
+              <p className="text-[10px] mono text-slate-500 dark:text-slate-400 font-medium">Filter by narrative track</p>
             </div>
             {isActive && (
               <button
@@ -142,7 +142,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                   onSelectTrack('all');
                   setOpen(false);
                 }}
-                className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer"
+                className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors cursor-pointer"
               >
                 Reset All
               </button>
@@ -166,15 +166,15 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                   }}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer ${
                     selected
-                      ? 'bg-slate-900 text-white border border-slate-800'
-                      : 'hover:bg-slate-50 text-slate-900 border border-transparent hover:border-slate-200'
+                      ? 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-800 dark:border-slate-700'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-900 dark:text-slate-100 border border-transparent hover:border-slate-200 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {track.id === 'all' ? (
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100'
+                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100 dark:bg-slate-800'
                         }`}
                       >
                         <div className="flex items-center gap-1">
@@ -186,7 +186,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                     ) : (
                       <span
                         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100'
+                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100 dark:bg-slate-800'
                         }`}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full ${track.dotColor}`} />
@@ -196,7 +196,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                       <div className="text-sm font-bold leading-tight">{track.label}</div>
                       <div
                         className={`text-[11px] font-medium truncate ${
-                          selected ? 'text-slate-300' : 'text-slate-500'
+                          selected ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {track.description}
@@ -209,7 +209,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                         className={`text-[10px] mono font-semibold px-2 py-0.5 rounded-full border ${
                           selected
                             ? 'bg-slate-800 text-slate-300 border-slate-700'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         {count.toLocaleString()}

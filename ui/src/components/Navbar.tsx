@@ -5,6 +5,7 @@ import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
 import { TimelinePathFilter, type TimelineTrack } from './TimelinePathFilter';
 import { TimelineYearFilter } from './TimelineYearFilter';
+import { ThemeToggle } from './ThemeToggle';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
@@ -83,25 +84,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const statsPill = (
     <div
-      className="flex items-center gap-2 text-[11px] mono text-slate-600 glass-card px-3.5 py-1.5 rounded-full border border-white/80 shadow-sm select-none"
+      className="flex items-center gap-2 text-[11px] mono text-slate-600 dark:text-slate-300 glass-card px-3.5 py-1.5 rounded-full border border-white/80 dark:border-white/10 shadow-sm select-none"
       title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-      <span className="font-semibold text-slate-900">{formattedTotal}</span>
-      <span className="text-slate-500">{pluralize(totals.records, 'record')}</span>
+      <span className="font-semibold text-slate-900 dark:text-white">{formattedTotal}</span>
+      <span className="text-slate-500 dark:text-slate-400">{pluralize(totals.records, 'record')}</span>
     </div>
   );
 
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 glass-panel border-b border-white/70 px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
+      className="sticky top-0 z-40 glass-panel border-b border-white/70 dark:border-white/10 px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
     >
       <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
         {/* Brand & Identity */}
         <div className="flex items-center gap-3 shrink-0">
           <div
-            className="flex items-center gap-2 font-medium tracking-tight text-lg lg:text-xl text-slate-900 cursor-pointer"
+            className="flex items-center gap-2 font-medium tracking-tight text-lg lg:text-xl text-slate-900 dark:text-white cursor-pointer"
             onClick={() => {
               setSearchQuery('');
               onClearActors();
@@ -114,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
             <span className="font-semibold max-[380px]:hidden">theranos</span>
           </div>
-          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 mono font-medium border border-white/80">
+          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 dark:text-slate-400 mono font-medium border border-white/80 dark:border-white/10">
             TRIAL REPOSITORY
           </span>
         </div>
@@ -122,7 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Search & Account Switcher Bar */}
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 xl:max-w-4xl">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
             <input
               type="search"
               inputMode="search"
@@ -130,19 +131,22 @@ export const Navbar: React.FC<NavbarProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search records, quotes, actors, transcripts, Bates..."
-              className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400/40 border border-white/80 shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
+              className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 dark:placeholder-slate-500 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400/40 dark:focus:ring-slate-500/40 border border-white/80 dark:border-white/10 shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-2 lg:p-1.5 rounded-full cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 p-2 lg:p-1.5 rounded-full cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
+
+          {/* Theme toggle (mobile) */}
+          <ThemeToggle className="xl:hidden shrink-0" />
 
           {/* Filters toggle (below lg only) */}
           <button
@@ -152,8 +156,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setFiltersOpen((prev) => !prev)}
             className={`xl:hidden relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center border shadow-sm cursor-pointer transition-colors ${
               filtersOpen || activeFilterCount > 0
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'glass-card text-slate-700 border-white/90'
+                ? 'bg-slate-900 dark:bg-slate-800 text-white border-slate-900 dark:border-slate-700'
+                : 'glass-card text-slate-700 dark:text-slate-200 border-white/90 dark:border-white/10'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
@@ -166,7 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Filters: a drop-down panel below lg, inline in the bar at lg+ */}
           <div
-            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:absolute max-xl:left-0 max-xl:right-0 max-xl:top-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:px-3 sm:max-xl:px-6 max-xl:py-3 max-xl:bg-white/95 max-xl:border-b max-xl:border-slate-200 max-xl:shadow-lg`}
+            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:absolute max-xl:left-0 max-xl:right-0 max-xl:top-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:px-3 sm:max-xl:px-6 max-xl:py-3 max-xl:bg-white/95 dark:max-xl:bg-slate-900/95 max-xl:border-b max-xl:border-slate-200 dark:max-xl:border-slate-800 max-xl:shadow-lg`}
           >
             {/* Timeline Year Filter (on mobile behind the filter icon) */}
             <TimelineYearFilter
@@ -205,8 +209,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Repository Stats */}
-        <div className="hidden xl:flex items-center gap-3">{statsPill}</div>
+        {/* Repository Stats & Desktop Theme Toggle */}
+        <div className="hidden xl:flex items-center gap-3">
+          {statsPill}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
