@@ -17,6 +17,8 @@ import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote, resolveBlobUrls } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
+import { XIcon } from './XIcon';
+import { formatCardForXPost, getCardShareUrl, buildXIntentUrl } from '../utils/xShare';
 
 interface EvidenceCardProps {
   card: TimelineCard;
@@ -158,6 +160,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     return getPreviewMessages(card);
   }, [isChat, card]);
 
+  const xShareUrl = useMemo(() => getCardShareUrl(card.id), [card.id]);
+  const xIntentUrl = useMemo(
+    () => buildXIntentUrl(formatCardForXPost(card, xShareUrl).text, xShareUrl),
+    [card, xShareUrl]
+  );
+
   const uniqueParticipants = useMemo(() => {
     return Array.from(new Set(card.participants));
   }, [card.participants]);
@@ -235,6 +243,20 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             <span>DOWNLOAD</span>
             <span className="opacity-40 font-normal">•</span>
             <Highlight text={card.provenance.exhibit} query={searchQuery} />
+          </a>
+          <a
+            href={xIntentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+            title={`Share exhibit ${card.provenance.exhibit} on X`}
+            aria-label={`Share exhibit ${card.provenance.exhibit} on X`}
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-slate-200/90 bg-white/90 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-700 text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs group/x shrink-0"
+          >
+            <XIcon className="w-2.5 h-2.5 transition-transform group-hover/x:scale-115 shrink-0" />
+            <span>POST</span>
           </a>
         </div>
       </div>

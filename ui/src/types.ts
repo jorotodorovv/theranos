@@ -84,6 +84,7 @@ export interface TimelineCard {
 }
 
 export interface SelectedInspectorData {
+  id?: string;
   exhibit: string;
   page: number;
   title: string;

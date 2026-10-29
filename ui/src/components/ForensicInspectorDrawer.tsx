@@ -32,6 +32,8 @@ import {
   cleanEvidenceQuote,
 } from '../utils/formatters';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
+import { XIcon } from './XIcon';
+import { formatCardForXPost, getCardShareUrl, buildXIntentUrl } from '../utils/xShare';
 
 export type { SelectedInspectorData };
 
@@ -103,6 +105,15 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   const displayTags = useMemo(
     () => filterDisplayTags(data?.tags).map(formatTagLabel),
     [data?.tags]
+  );
+
+  const xShareUrl = useMemo(
+    () => (data ? getCardShareUrl(data.id || '') : ''),
+    [data?.id]
+  );
+  const xIntentUrl = useMemo(
+    () => (data ? buildXIntentUrl(formatCardForXPost(data, xShareUrl).text, xShareUrl) : ''),
+    [data, xShareUrl]
   );
 
   if (!data) return null;
@@ -292,20 +303,33 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </button>
           </div>
 
-          {/* Top Download Action Bar (positioned at top left of details) */}
-          <div className="flex items-center justify-between gap-3 mb-5">
-            <a
-              href={primaryDownloadUrl}
-              download={primaryDownloadFilename}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Download exhibit ${data.exhibit}`}
-              title={`Download exhibit (${data.exhibit})`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group"
-            >
-              <Download className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-              <span>{primaryDownloadLabel}</span>
-            </a>
+          {/* Top Download & Share Action Bar (positioned at top left of details) */}
+          <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <a
+                href={primaryDownloadUrl}
+                download={primaryDownloadFilename}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Download exhibit ${data.exhibit}`}
+                title={`Download exhibit (${data.exhibit})`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group"
+              >
+                <Download className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                <span>{primaryDownloadLabel}</span>
+              </a>
+              <a
+                href={xIntentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Share exhibit ${data.exhibit} on X`}
+                title={`Share exhibit ${data.exhibit} on X`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group border border-slate-700/60"
+              >
+                <XIcon className="w-3.5 h-3.5 text-white group-hover:scale-110 transition-transform shrink-0" />
+                <span>SHARE ON X</span>
+              </a>
+            </div>
             {data.page ? (
               <span className="text-xs mono text-slate-500 font-medium hidden sm:inline">
                 Page {data.page}
