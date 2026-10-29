@@ -173,12 +173,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   const primaryDownloadLabel =
     isAttachmentExhibit
-      ? `DOWNLOAD ATTACHMENT (${data.attachment?.filename || data.exhibit})`
+      ? 'DOWNLOAD ATTACHMENT'
       : isAudioExhibit
-      ? `DOWNLOAD RAW AUDIO (${data.exhibit})`
+      ? 'DOWNLOAD RAW AUDIO'
       : isPhotoExhibit
-      ? `DOWNLOAD PHOTO EVIDENCE (${data.exhibit})`
-      : `DOWNLOAD EXHIBIT (${data.exhibit})`;
+      ? 'DOWNLOAD PHOTO EVIDENCE'
+      : 'DOWNLOAD EXHIBIT';
 
   const senderProfile = getActorProfile(data.from);
   const recipients =
@@ -299,8 +299,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               download={primaryDownloadFilename}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Download exhibit ${data.exhibit}`}
-              title={`Download exhibit (${data.exhibit})`}
+              aria-label="Download exhibit"
+              title="Download exhibit"
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group"
             >
               <Download className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
@@ -351,12 +351,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={data.audio_file || `${data.exhibit}.wav`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download raw audio ${data.exhibit}`}
-                  title={`Download raw audio (${data.exhibit})`}
+                  aria-label="Download raw audio"
+                  title="Download raw audio"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100/80 hover:bg-purple-200/80 text-purple-900 border border-purple-200 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-purple-700 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD AUDIO (${data.exhibit})`}</span>
+                  <span>DOWNLOAD AUDIO</span>
                 </a>
                 <span>U.S. v. HOLMES</span>
               </div>
@@ -490,12 +490,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={imageBlobUrl ? imageBlobUrl.split('/').pop() : `${data.exhibit}.pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download photo exhibit ${data.exhibit}`}
-                  title={`Download photo exhibit (${data.exhibit})`}
+                  aria-label="Download photo exhibit"
+                  title="Download photo exhibit"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100/80 text-sky-800 border border-sky-200/80 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-sky-600 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD PHOTO (${data.exhibit})`}</span>
+                  <span>DOWNLOAD PHOTO</span>
                 </a>
                 <span>{data.exhibit} • U.S. v. HOLMES</span>
               </div>
@@ -528,12 +528,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={data.attachment.filename}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download spreadsheet ${data.attachment.filename}`}
-                  title={`Download spreadsheet (${data.attachment.filename})`}
+                  aria-label="Download spreadsheet"
+                  title="Download spreadsheet"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-950 border border-emerald-300 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-700 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD SPREADSHEET (${data.attachment.filename})`}</span>
+                  <span>DOWNLOAD SPREADSHEET</span>
                 </a>
                 <span className="uppercase font-bold">
                   {data.attachment.type || 'FILE'} • U.S. v. HOLMES
@@ -552,37 +552,24 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </p>
               </div>
 
-              {/* File Download Card */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 shadow-xs">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    {isSpreadsheet ? (
-                      <FileSpreadsheet className="w-5 h-5" />
-                    ) : (
-                      <Paperclip className="w-5 h-5" />
-                    )}
+              {/* File Info Card */}
+              <div className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  {isSpreadsheet ? (
+                    <FileSpreadsheet className="w-5 h-5" />
+                  ) : (
+                    <Paperclip className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                    {data.attachment.filename}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {data.attachment.filename}
-                    </div>
-                    <div className="text-[11px] mono text-emerald-800">
-                      {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
-                      Excel Workbook
-                    </div>
+                  <div className="text-[11px] mono text-emerald-800">
+                    {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
+                    Excel Workbook
                   </div>
                 </div>
-
-                <a
-                  href={attachmentBlobUrl}
-                  download={data.attachment.filename}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0 shadow-xs"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
-                </a>
               </div>
             </div>
           ) : isEmailExhibit ? (
@@ -594,12 +581,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={`${data.exhibit}.pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download email exhibit ${data.exhibit}`}
-                  title={`Download email exhibit PDF (${data.exhibit})`}
+                  aria-label="Download email exhibit"
+                  title="Download email exhibit PDF"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100/80 text-blue-900 border border-blue-200 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-blue-600 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD EMAIL EXHIBIT (${data.exhibit})`}</span>
+                  <span>DOWNLOAD EMAIL EXHIBIT</span>
                 </a>
                 <span>{data.exhibit} (p. {data.page})</span>
               </div>
@@ -693,12 +680,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={`${data.exhibit}.pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download press article exhibit ${data.exhibit}`}
-                  title={`Download press exhibit PDF (${data.exhibit})`}
+                  aria-label="Download press article exhibit"
+                  title="Download press exhibit PDF"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/80 hover:bg-amber-200/80 text-amber-950 border border-amber-300 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-amber-700 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD PRESS EXHIBIT (${data.exhibit})`}</span>
+                  <span>DOWNLOAD PRESS EXHIBIT</span>
                 </a>
                 <span>PUBLIC RECORD • {data.exhibit}</span>
               </div>
@@ -745,8 +732,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     download={`${data.exhibit}.pdf`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Download chat exhibit ${data.exhibit}`}
-                    title={`Download exhibit ${data.exhibit} (PDF)`}
+                    aria-label="Download chat exhibit"
+                    title="Download exhibit PDF"
                     className="p-1 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-800 transition-colors"
                   >
                     <Download className="w-4 h-4" />
@@ -848,12 +835,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   download={`${data.exhibit}.pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Download official court exhibit ${data.exhibit}`}
-                  title={`Download exhibit ${data.exhibit} (PDF)`}
+                  aria-label="Download official court exhibit"
+                  title="Download exhibit PDF"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100/90 text-emerald-800 border border-emerald-200/80 font-bold transition-all shadow-2xs group cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-600 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD EXHIBIT (${data.exhibit})`}</span>
+                  <span>DOWNLOAD EXHIBIT</span>
                 </a>
                 <span>U.S. v. HOLMES</span>
               </div>
@@ -912,7 +899,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   className="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
+                  <span>DOWNLOAD RAW ATTACHMENT</span>
                 </a>
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
                   Exhibit URL: {attachmentBlobUrl}
@@ -929,7 +916,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>DOWNLOAD EMAIL ATTACHMENT ({data.attachment.filename})</span>
+                    <span>DOWNLOAD EMAIL ATTACHMENT</span>
                   </a>
                 )}
                 <a
