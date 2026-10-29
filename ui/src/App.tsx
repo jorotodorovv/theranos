@@ -195,7 +195,7 @@ function TimelineApp() {
   };
 
   return (
-    <div className="relative min-h-screen text-slate-900 dark:text-slate-100 bg-[#f8fafc] dark:bg-slate-950 transition-colors duration-200">
+    <div className="relative min-h-screen text-slate-900 dark:text-slate-100 bg-[#f8fafc] dark:bg-slate-950">
       {/* Ambient Cleanroom Glass Glow Orbs */}
       <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 dark:bg-teal-900/25 -top-32 -left-32"></div>
       <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 dark:bg-amber-900/20 top-1/3 -right-24"></div>

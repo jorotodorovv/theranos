@@ -104,4 +104,19 @@ describe("ThemeToggle and Dark Mode Support", () => {
     expect(html).toContain("document.documentElement.classList.add('dark')");
     expect(html).toContain("dark:bg-slate-950");
   });
+
+  it("exports theme-toggle and useViewTransitionTheme from components/theme-toggle", async () => {
+    const mod = await import("../components/theme-toggle");
+    expect(typeof mod.ThemeToggle).toBe("function");
+    expect(typeof mod.useViewTransitionTheme).toBe("function");
+  });
+
+  it("defines view transition reveal-circle keyframe animation in index.css", () => {
+    const indexCssPath = path.resolve(__dirname, "../index.css");
+    const css = fs.readFileSync(indexCssPath, "utf-8");
+    expect(css).toContain("::view-transition-old(root)");
+    expect(css).toContain("::view-transition-new(root)");
+    expect(css).toContain("reveal-circle");
+    expect(css).toContain("clip-path: circle");
+  });
 });
