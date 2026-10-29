@@ -247,7 +247,7 @@ export function cardsToRawItems(cards: TimelineCard[]): RawEvidenceItem[] {
           to: card.to_actors || [],
         },
         title: card.title,
-        quote: card.anchor_quote,
+        quote: card.anchor_quote || (card.channel === 'audio' && card.transcript ? card.transcript.trim().slice(0, 300) : card.anchor_quote),
         provenance: {
           exhibit: card.provenance.exhibit,
           page: card.provenance.page,

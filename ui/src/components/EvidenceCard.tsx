@@ -68,6 +68,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   const isPhoto = Boolean(card.image);
   const isAttachmentDoc = isDocument && Boolean(card.attachment);
 
+  const isDeliberationReplay =
+    isAudio &&
+    (card.provenance.exhibit.startsWith('Trial Exh. 1348-') ||
+      card.provenance.exhibit === 'Trial Exh. 1349-1');
+  const quoteText = card.anchor_quote || (isAudio ? card.transcript : undefined);
+
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
 
@@ -189,10 +195,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 truncate">
-              {card.audio_file || 'Investor Call Audio Clip'}
+              {card.audio_file || (isDeliberationReplay ? 'Investor Call Audio Clip' : 'Courtroom Audio Recording')}
             </div>
             <div className="text-[10px] text-purple-700 mono font-medium truncate">
-              Jury Deliberation Replay • {card.provenance.bates || 'SEC-0000060'}
+              {isDeliberationReplay
+                ? `Jury Deliberation Replay • ${card.provenance.bates || 'SEC-0000060'}`
+                : `Court Audio Recording • ${card.provenance.bates || card.provenance.exhibit}`}
               {card.audio_duration ? ` • ${card.audio_duration}` : ''}
             </div>
           </div>
@@ -302,9 +310,9 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         )
       ) : (
         /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
-        card.anchor_quote && (
+        quoteText && (
           <blockquote className="text-xs text-slate-600 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 line-clamp-4">
-            "<Highlight text={card.anchor_quote} query={searchQuery} />"
+            "<Highlight text={quoteText} query={searchQuery} />"
           </blockquote>
         )
       )}

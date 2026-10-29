@@ -18,6 +18,7 @@ import {
   Newspaper,
   Camera,
   Info,
+  Loader2,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
@@ -39,6 +40,7 @@ interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
   onClose: () => void;
   blobBaseUrl?: string;
+  isLoadingDetail?: boolean;
 }
 
 const TRACK_META: Record<
@@ -79,6 +81,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   data,
   onClose,
   blobBaseUrl = DEFAULT_BLOB_BASE_URL,
+  isLoadingDetail = false,
 }) => {
   const [audioError, setAudioError] = useState(false);
 
@@ -379,7 +382,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
 
               {/* Structured Verbatim Transcript with Speaker Turns */}
-              {transcriptTurns.length > 0 && (
+              {transcriptTurns.length > 0 ? (
                 <div className="space-y-2.5 pt-1">
                   <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 pb-1.5 border-b border-slate-200/70">
                     <span className="flex items-center gap-1.5">
@@ -423,7 +426,18 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     })}
                   </div>
                 </div>
-              )}
+              ) : isAudioExhibit ? (
+                isLoadingDetail ? (
+                  <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-200/70 flex items-center justify-center gap-2.5 text-xs mono text-purple-700">
+                    <Loader2 className="w-4 h-4 animate-spin text-purple-600 shrink-0" />
+                    <span>Loading complete court verbatim transcript...</span>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 italic">
+                    Verbatim transcript turns are not available for this recording.
+                  </div>
+                )
+              ) : null}
             </div>
           ) : isPhotoExhibit ? (
             /* 2. COURTROOM PHOTOGRAPH / PDF WITH IMAGE VIEW */
