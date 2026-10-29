@@ -7,6 +7,25 @@ import { Client, types } from 'pg';
 types.setTypeParser(20, (val) => parseInt(val, 10));
 
 const root = path.resolve(import.meta.dir, '..');
+const repoRoot = path.resolve(root, '..');
+
+function loadDotEnv(envFile: string) {
+  if (!fs.existsSync(envFile)) return;
+  for (const rawLine of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || !line.includes('=')) continue;
+    const idx = line.indexOf('=');
+    const key = line.slice(0, idx).trim();
+    const val = line.slice(idx + 1).trim().replace(/^['"]|['"]$/g, '');
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
+loadDotEnv(path.join(repoRoot, '.env'));
+loadDotEnv(path.join(root, '.env'));
+
 const defaultSqlitePath = fs.existsSync(path.join(root, 'db/local.db'))
   ? path.join(root, 'db/local.db')
   : path.join(root, 'db/local-d1.db');
@@ -17,6 +36,8 @@ function opt(name: string, fallback = ''): string {
   if (idx >= 0 && idx + 1 < args.length) return args[idx + 1];
   return fallback;
 }
+
+const clean = args.includes('--clean') || args.includes('--truncate');
 
 const pgUrl =
   opt('--postgres-url') ||
@@ -69,9 +90,18 @@ async function batchInsert(
       valuePlaceholders.push(`(${rowParams.join(', ')})`);
     }
 
-    const onConflict = conflictTarget
-      ? `ON CONFLICT (${conflictTarget}) DO NOTHING`
-      : 'ON CONFLICT DO NOTHING';
+    let onConflict = 'ON CONFLICT DO NOTHING';
+    if (conflictTarget) {
+      const conflictCols = conflictTarget.split(',').map((s) => s.trim());
+      const updateCols = columns
+        .filter((col) => !conflictCols.includes(col))
+        .map((col) => `${col} = EXCLUDED.${col}`)
+        .join(', ');
+
+      onConflict = updateCols.length > 0
+        ? `ON CONFLICT (${conflictTarget}) DO UPDATE SET ${updateCols}`
+        : `ON CONFLICT (${conflictTarget}) DO NOTHING`;
+    }
 
     const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${valuePlaceholders.join(
       ', '
@@ -98,9 +128,16 @@ const tables = [
   { name: 'meta', cols: ['key', 'value'], conflict: 'key' },
 ];
 
-console.log('Starting sync...');
+console.log(`Starting sync (clean=${clean})...`);
 await pg.query('BEGIN');
 try {
+  if (clean) {
+    console.log('Truncating tables for clean sync...');
+    for (const t of tables) {
+      await pg.query(`TRUNCATE TABLE ${t.name} RESTART IDENTITY CASCADE`);
+    }
+  }
+
   for (const t of tables) {
     const rows = sqlite.query(`SELECT ${t.cols.join(', ')} FROM ${t.name}`).all() as Record<string, unknown>[];
     await batchInsert(t.name, t.cols, rows, t.conflict);

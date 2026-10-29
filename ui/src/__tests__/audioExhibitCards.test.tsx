@@ -157,4 +157,27 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
     const hydrated = await queryTimelineDb(db, { cardId: exh1657!.id });
     expect(hydrated.card?.transcript).toContain('military interest');
   });
+
+  it('verifies PostgreSQL / Neon database contains all 26 audio exhibits when POSTGRES_URL is provided', async () => {
+    const pgUrl = process.env.POSTGRES_URL || process.env.DATABASE_URL;
+    if (!pgUrl) return;
+
+    const { Client } = await import('pg');
+    const { createPostgresDb } = await import('../server/timelineDb');
+
+    const client = new Client({ connectionString: pgUrl });
+    await client.connect();
+
+    try {
+      const db = createPostgresDb(client);
+      const audioRes = await queryTimelineDb(db, { selectedExhibitTypes: ['audio'], limit: 50 });
+      expect(audioRes.cards.length).toBe(26);
+      expect(audioRes.totalRecords).toBe(26);
+
+      const hydrated = await queryTimelineDb(db, { cardId: 'doc_2013-05-01T12:00:00Z_Trial Exh. 1657A_p1' });
+      expect(hydrated.card?.transcript).toContain('military interest');
+    } finally {
+      await client.end();
+    }
+  });
 });
