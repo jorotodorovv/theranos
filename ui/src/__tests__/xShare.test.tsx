@@ -205,14 +205,14 @@ describe('EvidenceCard X Sharing UI', () => {
     messages: [],
   };
 
-  it('renders X POST button in card header next to exhibit badge', () => {
+  it('renders X POST button in card header', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
 
     expect(html).toContain('POST');
-    expect(html).toContain('aria-label="Share exhibit Trial Exh. 1348 on X"');
-    expect(html).toContain('title="Share exhibit Trial Exh. 1348 on X"');
+    expect(html).toContain('aria-label="Share on X"');
+    expect(html).toContain('title="Share on X"');
     expect(html).toContain('https://x.com/intent/post?');
     expect(html).toContain(encodeURIComponent('card=px-1348'));
   });

@@ -351,7 +351,7 @@ export function toLightweightCard(card: TimelineCard): TimelineCard {
     end_time_utc: card.end_time_utc,
     display_time: card.display_time,
     title: card.title,
-    anchor_quote: card.anchor_quote,
+    anchor_quote: card.anchor_quote || (card.channel === 'audio' && card.transcript ? card.transcript.trim().slice(0, 300) : card.anchor_quote),
     anchor_actor: card.anchor_actor,
     participants: card.participants,
     message_count: card.message_count,

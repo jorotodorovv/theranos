@@ -1,56 +1,15 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { DbLike } from './src/server/timelineDb';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-async function openLocalSqlite(sqlitePath: string): Promise<DbLike | undefined> {
-  if (!fs.existsSync(sqlitePath)) return undefined;
-  try {
-    if ('Bun' in globalThis) {
-      const { Database } = await import('bun:sqlite');
-      const sqlite = new Database(sqlitePath, { readonly: true });
-      const stmt = (sql: string, values: unknown[] = []): any => ({
-        bind: (...v: unknown[]) => stmt(sql, v),
-        all: async () => ({ results: sqlite.query(sql).all(...(values as any[])) }),
-        first: async () => sqlite.query(sql).get(...(values as any[])) ?? null,
-      });
-      return { prepare: (sql: string) => stmt(sql) };
-    }
-    const { DatabaseSync } = await import('node:sqlite' as any);
-    const sqlite = new DatabaseSync(sqlitePath, { readOnly: true });
-    const stmt = (sql: string, values: unknown[] = []): any => ({
-      bind: (...v: unknown[]) => stmt(sql, v),
-      all: async () => ({ results: sqlite.prepare(sql).all(...(values as any[])) }),
-      first: async () => sqlite.prepare(sql).get(...(values as any[])) ?? null,
-    });
-    return { prepare: (sql: string) => stmt(sql) };
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Serves /api/timeline and /api/blob in `vite` and `vite preview` by running Cloudflare Pages Functions
- * backed by PostgreSQL (POSTGRES_URL / DATABASE_URL) or a local SQLite file for offline dev,
- * and upstream R2 / blob storage for media assets.
+ * backed by PostgreSQL (POSTGRES_URL / DATABASE_URL) and upstream R2 / blob storage for media assets.
  */
 function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
-  const defaultLocalSqlite = fs.existsSync(path.resolve(__dirname, 'db/local.db'))
-    ? path.resolve(__dirname, 'db/local.db')
-    : path.resolve(__dirname, 'db/local-d1.db');
-  let cachedLocalDb: DbLike | undefined;
-
-  const getLocalDb = async () => {
-    if (!cachedLocalDb) {
-      cachedLocalDb = await openLocalSqlite(envVars.LOCAL_SQLITE || defaultLocalSqlite);
-    }
-    return cachedLocalDb;
-  };
-
   const handle = async (req: any, res: any, next: any) => {
     if (req.url?.startsWith('/api/timeline')) {
       try {
@@ -65,12 +24,16 @@ function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
         }
 
         const pgUrl = envVars.POSTGRES_URL || envVars.DATABASE_URL;
-        const localDb = !pgUrl ? await getLocalDb() : undefined;
+        if (!pgUrl) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Database connection required: set POSTGRES_URL or DATABASE_URL in .env' }));
+          return;
+        }
 
         const response = await onRequestGet({
           request,
           env: {
-            db: localDb,
             POSTGRES_URL: pgUrl,
           },
           waitUntil: () => {},

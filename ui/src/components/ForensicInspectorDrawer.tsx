@@ -18,6 +18,7 @@ import {
   Newspaper,
   Camera,
   Info,
+  Loader2,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
@@ -41,6 +42,7 @@ interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
   onClose: () => void;
   blobBaseUrl?: string;
+  isLoadingDetail?: boolean;
 }
 
 const TRACK_META: Record<
@@ -81,6 +83,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   data,
   onClose,
   blobBaseUrl = DEFAULT_BLOB_BASE_URL,
+  isLoadingDetail = false,
 }) => {
   const [audioError, setAudioError] = useState(false);
 
@@ -145,7 +148,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     Boolean(data.attachment);
 
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
-  const hasTranscriptPdf = isAudioExhibit && Boolean(data.exhibit.includes('1348') || data.exhibit.includes('1349'));
   const isDeliberationReplay = isAudioExhibit && (data.exhibit.startsWith('Trial Exh. 1348-') || data.exhibit === 'Trial Exh. 1349-1');
 
   const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
@@ -230,13 +232,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/25 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-slate-900/25 dark:bg-black/60 backdrop-blur-sm transition-opacity"
       />
 
-      <aside data-lenis-prevent className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 p-4 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto overscroll-contain animate-in slide-in-from-right duration-200">
+      <aside data-lenis-prevent className="fixed inset-y-0 right-0 w-full max-w-xl glass-panel border-l border-white/80 dark:border-zinc-800 p-4 sm:p-7 flex flex-col justify-between shadow-2xl overflow-y-auto overscroll-contain animate-in slide-in-from-right duration-200">
         <div>
           {/* Top Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 mb-5">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 dark:border-zinc-800 mb-5">
             <div className="flex items-center gap-2">
               <span
                 className={`w-2.5 h-2.5 rounded-full shadow-xs ${
@@ -251,7 +253,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     : 'bg-emerald-600'
                 }`}
               />
-              <h3 className="font-semibold text-slate-900 text-sm mono">
+              <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm mono">
                 {isAudioExhibit
                   ? 'AUDIO EVIDENCE INSPECTOR'
                   : isPhotoExhibit
@@ -270,7 +272,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             <button
               onClick={onClose}
               title="Close Inspector (Esc)"
-              className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full glass-card border border-white/90 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 p-1.5 rounded-full glass-card border border-white/90 dark:border-zinc-800 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -326,19 +328,19 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
           {/* 1. AUDIO EXHIBIT VIEW */}
           {isAudioExhibit ? (
-            <div className="glass-card rounded-2xl p-5 mb-5 border border-purple-200/80 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-purple-700 pb-3 border-b border-purple-100">
+            <div className="glass-card rounded-2xl p-5 mb-5 border border-purple-200/80 dark:border-purple-900/60 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-purple-700 dark:text-purple-300 pb-3 border-b border-purple-100 dark:border-purple-900/60">
                 <span className="flex items-center gap-1.5 font-medium">
-                  <Headphones className="w-3.5 h-3.5 text-purple-600" />
+                  <Headphones className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                   OFFICIAL AUDIO RECORDING (JURY EXHIBIT)
                 </span>
                 <span>U.S. v. HOLMES</span>
               </div>
 
-              <h4 className="font-semibold text-slate-900 text-sm">{data.title}</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm">{data.title}</h4>
 
               {isDeliberationReplay && (
-                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2.5">
+                <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
                   <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                   <div className="leading-snug">
                     <span className="font-semibold">Jury Deliberation Replay:</span> On Dec 23, 2021, the jury sent a note specifically requesting replay of Trial Exhibits 1348 and 1349 (Dec 20, 2013 Investor Update Call).
@@ -346,13 +348,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               )}
 
-              <div className="p-4 rounded-2xl bg-purple-50/80 border border-purple-200/70 space-y-3">
+              <div className="p-4 rounded-2xl bg-purple-50/80 dark:bg-purple-950/50 border border-purple-200/70 dark:border-purple-900/50 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-purple-950 flex items-center gap-1.5">
+                  <span className="font-semibold text-purple-950 dark:text-purple-200 flex items-center gap-1.5">
                     <Volume2 className="w-4 h-4 text-purple-700" />
                     Audio Track Player
                   </span>
-                  <span className="mono text-[10px] text-purple-700 bg-white/80 px-2 py-0.5 rounded border border-purple-200 truncate max-w-[140px] sm:max-w-[200px]">
+                  <span className="mono text-[10px] text-purple-700 dark:text-purple-200 bg-white/80 dark:bg-purple-900/60 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800 truncate max-w-[140px] sm:max-w-[200px]">
                     {data.audio_file || 'Recording.wav'}
                   </span>
                 </div>
@@ -367,7 +369,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </audio>
 
                 {audioError && (
-                  <div className="flex items-start gap-2 text-[11px] text-purple-900 bg-white/90 p-2.5 rounded-xl border border-purple-200/80 leading-snug">
+                  <div className="flex items-start gap-2 text-[11px] text-purple-900 dark:text-purple-200 bg-white/90 dark:bg-purple-950/80 p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-900 leading-snug">
                     <Info className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
                     <span>
                       Audio stream could not be decoded in this browser or is currently buffering. You can open the raw audio directly from storage, or review the complete verbatim transcript below.
@@ -375,22 +377,22 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   </div>
                 )}
 
-                <div className="text-[10px] mono text-slate-500 bg-white/80 p-2 rounded-xl border border-purple-100 truncate">
+                <div className="text-[10px] mono text-slate-500 dark:text-zinc-400 bg-white/80 dark:bg-purple-950/60 p-2 rounded-xl border border-purple-100 dark:border-purple-900 truncate">
                   <span className="text-slate-400">Blob target: </span>
-                  <span className="text-purple-900">{blobAudioUrl}</span>
+                  <span className="text-purple-900 dark:text-purple-300">{blobAudioUrl}</span>
                 </div>
               </div>
 
               {data.topics && data.topics.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                  <span className="text-[10px] mono uppercase text-slate-400 dark:text-zinc-500 font-semibold">
                     Key Topics Discussed
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {data.topics.map((t, idx) => (
                       <span
                         key={idx}
-                        className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/70 font-medium"
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/70 dark:border-zinc-700 font-medium"
                       >
                         {t}
                       </span>
@@ -400,41 +402,41 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               )}
 
               <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                <span className="text-[10px] mono uppercase text-slate-400 dark:text-zinc-500 font-semibold">
                   Key Representation Excerpt
                 </span>
-                <p className="text-xs sm:text-sm text-slate-800 italic leading-relaxed pl-3.5 border-l-2 border-purple-500 bg-purple-50/40 p-2.5 rounded-r-xl">
+                <p className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200 italic leading-relaxed pl-3.5 border-l-2 border-purple-500 bg-purple-50/40 dark:bg-purple-950/30 p-2.5 rounded-r-xl">
                   "{data.text}"
                 </p>
               </div>
 
               {/* Structured Verbatim Transcript with Speaker Turns */}
-              {transcriptTurns.length > 0 && (
+              {transcriptTurns.length > 0 ? (
                 <div className="space-y-2.5 pt-1">
-                  <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 pb-1.5 border-b border-slate-200/70">
+                  <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 dark:text-zinc-300 pb-1.5 border-b border-slate-200/70 dark:border-zinc-800">
                     <span className="flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-slate-500" />
                       VERBATIM COURT TRANSCRIPT
                     </span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-normal">
                       {transcriptTurns.length}{' '}
                       {transcriptTurns.length === 1 ? 'Speaker Segment' : 'Speaker Turns'}
                     </span>
                   </div>
-                  <div data-lenis-prevent className="max-h-96 overflow-y-auto overflow-x-hidden p-4 rounded-2xl bg-white border border-slate-200/80 space-y-4 shadow-inner">
+                  <div data-lenis-prevent className="max-h-96 overflow-y-auto overflow-x-hidden p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 space-y-4 shadow-inner">
                     {transcriptTurns.map((turn, tIdx) => {
                       const spProf = getActorProfile(turn.speaker);
                       return (
                         <div
                           key={tIdx}
-                          className="space-y-2 pb-3 last:pb-0 border-b last:border-b-0 border-slate-100"
+                          className="space-y-2 pb-3 last:pb-0 border-b last:border-b-0 border-slate-100 dark:border-zinc-800"
                         >
                           <div className="flex items-center gap-2">
                             <ActorAvatar name={turn.speaker} size="xs" />
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
                               {spProf.shortName}
                             </span>
-                            <span className="text-[10px] mono text-slate-400">
+                            <span className="text-[10px] mono text-slate-400 dark:text-zinc-500">
                               • {spProf.role}
                             </span>
                           </div>
@@ -442,7 +444,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                             {turn.paragraphs.map((para, pIdx) => (
                               <p
                                 key={pIdx}
-                                className="text-xs sm:text-[13px] leading-relaxed text-slate-800 font-sans"
+                                className="text-xs sm:text-[13px] leading-relaxed text-slate-800 dark:text-zinc-200 font-sans"
                               >
                                 {para}
                               </p>
@@ -453,22 +455,33 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     })}
                   </div>
                 </div>
-              )}
+              ) : isAudioExhibit ? (
+                isLoadingDetail ? (
+                  <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-800/70 flex items-center justify-center gap-2.5 text-xs mono text-purple-700 dark:text-purple-300">
+                    <Loader2 className="w-4 h-4 animate-spin text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span>Loading complete court verbatim transcript...</span>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400 italic">
+                    Verbatim transcript turns are not available for this recording.
+                  </div>
+                )
+              ) : null}
             </div>
           ) : isPhotoExhibit ? (
             /* 2. COURTROOM PHOTOGRAPH / PDF WITH IMAGE VIEW */
-            <div className="glass-card rounded-2xl p-5 mb-5 border border-white/90 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-500 pb-3 border-b border-slate-200/70">
-                <span className="flex items-center gap-1.5 font-semibold text-sky-700">
-                  <Camera className="w-3.5 h-3.5 text-sky-600" />
+            <div className="glass-card rounded-2xl p-5 mb-5 border border-white/90 dark:border-zinc-800 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-500 dark:text-zinc-400 pb-3 border-b border-slate-200/70 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-sky-700 dark:text-sky-300">
+                  <Camera className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                   ADMITTED COURT PHOTOGRAPH
                 </span>
                 <span>{data.exhibit} • U.S. v. HOLMES</span>
               </div>
 
-              <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{data.title}</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm sm:text-base">{data.title}</h4>
 
-              <div className="rounded-2xl overflow-hidden border border-slate-200/90 bg-white shadow-inner">
+              <div className="rounded-2xl overflow-hidden border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner">
                 <img
                   src={imageBlobUrl}
                   alt={data.title}
@@ -476,21 +489,21 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 />
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/70 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200/70 dark:border-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
                 {data.text}
               </div>
 
-              <div className="text-[10px] mono text-slate-400 flex items-center justify-between pt-2 border-t border-slate-200/60">
+              <div className="text-[10px] mono text-slate-400 dark:text-zinc-500 flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-zinc-800">
                 <span>Source: Blob Storage Asset</span>
                 <span className="truncate max-w-[180px] sm:max-w-[260px]">{imageBlobUrl}</span>
               </div>
             </div>
           ) : isAttachmentExhibit && data.attachment ? (
             /* 3. SPREADSHEET / FILE ATTACHMENT VIEW */
-            <div className="glass-card rounded-2xl p-5 mb-5 border border-emerald-200/80 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-emerald-800 pb-3 border-b border-emerald-100">
+            <div className="glass-card rounded-2xl p-5 mb-5 border border-emerald-200/80 dark:border-emerald-900/60 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-emerald-800 dark:text-emerald-300 pb-3 border-b border-emerald-100 dark:border-emerald-900/60">
                 <span className="flex items-center gap-1.5 font-semibold">
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   ADMITTED SPREADSHEET / DATA EXHIBIT
                 </span>
                 <span className="uppercase font-bold">
@@ -498,20 +511,20 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </span>
               </div>
 
-              <h4 className="font-semibold text-slate-900 text-sm sm:text-base">{data.title}</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm sm:text-base">{data.title}</h4>
 
               {/* Forensic Summary Box */}
-              <div className="p-4 rounded-xl bg-white border border-slate-200/90 space-y-1.5 shadow-xs">
+              <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 space-y-1.5 shadow-xs">
                 <div className="text-[10px] mono uppercase font-semibold text-slate-400">
                   Forensic Data Summary
                 </div>
-                <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200 leading-relaxed">
                   {data.text}
                 </p>
               </div>
 
               {/* File Download Card */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 shadow-xs">
+              <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                     {isSpreadsheet ? (
@@ -521,10 +534,10 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
                       {data.attachment.filename}
                     </div>
-                    <div className="text-[11px] mono text-emerald-800">
+                    <div className="text-[11px] mono text-emerald-800 dark:text-emerald-300">
                       {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
                       Excel Workbook
                     </div>
@@ -545,34 +558,34 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
           ) : isEmailExhibit ? (
             /* 4. EMAIL COMMUNICATION VIEW */
-            <div className="bg-white rounded-2xl p-5 sm:p-6 mb-5 border border-slate-200/90 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-100">
-                <span className="flex items-center gap-1.5 font-semibold text-blue-700">
-                  <Mail className="w-3.5 h-3.5 text-blue-600" />
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 sm:p-6 mb-5 border border-slate-200/90 dark:border-zinc-800 shadow-sm space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-100 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-300">
+                  <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   ADMITTED EMAIL COMMUNICATION
                 </span>
                 <span>{data.exhibit} (p. {data.page})</span>
               </div>
 
               {/* Email Envelope Header */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 space-y-1.5 text-xs">
                 <div className="flex items-baseline gap-2">
                   <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
                     Subject:
                   </span>
-                  <span className="font-bold text-slate-900">{data.title}</span>
+                  <span className="font-bold text-slate-900 dark:text-zinc-100">{data.title}</span>
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
                     From:
                   </span>
-                  <span className="font-medium text-slate-800">{data.from}</span>
+                  <span className="font-medium text-slate-800 dark:text-zinc-200">{data.from}</span>
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
                     To:
                   </span>
-                  <span className="text-slate-700">
+                  <span className="text-slate-700 dark:text-zinc-300">
                     {recipients.length > 0 ? recipients.join('; ') : data.to}
                   </span>
                 </div>
@@ -581,17 +594,17 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
                       Date:
                     </span>
-                    <span className="mono text-[11px] text-slate-500">{data.timestamp}</span>
+                    <span className="mono text-[11px] text-slate-500 dark:text-zinc-400">{data.timestamp}</span>
                   </div>
                 )}
               </div>
 
               {/* Email Body / Excerpt */}
               <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] mono uppercase text-slate-400 font-semibold">
+                <span className="text-[10px] mono uppercase text-slate-400 dark:text-zinc-500 font-semibold">
                   Key Admitted Email Excerpt (Page {data.page})
                 </span>
-                <div className="p-4 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-800 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm whitespace-pre-wrap font-sans">
+                <div className="p-4 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 text-xs sm:text-sm text-slate-800 dark:text-zinc-200 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm whitespace-pre-wrap font-sans">
                   {data.body || data.text}
                 </div>
               </div>
@@ -602,7 +615,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <div className="text-[10px] mono uppercase text-slate-400 font-semibold mb-1.5">
                     Attached File in Email
                   </div>
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div className="min-w-0">
@@ -630,51 +643,51 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </div>
               )}
 
-              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-3 border-t border-slate-200/60 dark:border-zinc-800 leading-normal">
                 Extracted from official trial email exhibit ({data.exhibit}, Page {data.page}). Open the raw PDF exhibit below to inspect the complete multi-page email chain and attachments.
               </div>
             </div>
           ) : isArticleExhibit ? (
             /* 5. PUBLISHED NEWS / PRESS ARTICLE VIEW */
-            <div className="bg-white rounded-2xl p-6 mb-5 border border-amber-200/80 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-amber-800 pb-3 border-b border-amber-100">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 mb-5 border border-amber-200/80 dark:border-amber-900/60 shadow-sm space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-amber-800 dark:text-amber-300 pb-3 border-b border-amber-100 dark:border-amber-900/60">
                 <span className="flex items-center gap-1.5 font-semibold">
-                  <Newspaper className="w-3.5 h-3.5 text-amber-600" />
+                  <Newspaper className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                   PUBLISHED PRESS / MEDIA ARTICLE
                 </span>
                 <span>PUBLIC RECORD • {data.exhibit}</span>
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 text-base sm:text-lg leading-snug">
+                <h4 className="font-bold text-slate-900 dark:text-zinc-100 text-base sm:text-lg leading-snug">
                   {data.title}
                 </h4>
-                <div className="text-[11px] mono text-slate-500 mt-1">
+                <div className="text-[11px] mono text-slate-500 dark:text-zinc-400 mt-1">
                   By {data.from} {data.timestamp ? `• ${data.timestamp}` : ''}
                 </div>
               </div>
 
-              <blockquote className="text-xs sm:text-sm text-slate-800 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 border-l-4 border-l-amber-600">
+              <blockquote className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/60 border-l-4 border-l-amber-600">
                 "{data.text}"
               </blockquote>
 
-              <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-2 border-t border-slate-100 dark:border-zinc-800">
                 Admitted media publication exhibit ({data.exhibit}) demonstrating public representations made regarding fingerstick blood testing technology.
               </div>
             </div>
           ) : isCellebriteChat ? (
             /* 6. AUTHENTIC iOS / SKYPE FORENSIC CHAT TRANSCRIPT VIEW */
-            <div className="bg-white rounded-3xl p-5 mb-5 border border-slate-200/80 shadow-md flex flex-col space-y-4 overflow-hidden">
+            <div className="bg-white dark:bg-zinc-900 rounded-3xl p-5 mb-5 border border-slate-200/80 dark:border-zinc-800 shadow-md flex flex-col space-y-4 overflow-hidden">
               {/* Mini iOS / Chat Nav Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
                   <ActorAvatar name={chatCounterpart} size="sm" />
                   <div>
-                    <div className="flex items-center gap-1 text-xs font-semibold text-slate-900">
+                    <div className="flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-zinc-100">
                       <span>{getActorProfile(chatCounterpart).shortName}</span>
                       <ChevronRight className="w-3 h-3 text-slate-400" />
                     </div>
-                    <span className="text-[10px] text-slate-400 font-medium">
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-medium">
                       {isSkypeChat
                         ? 'Skype • Forensic Extraction'
                         : 'iMessage • Cellebrite Extraction'}
@@ -704,7 +717,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     <React.Fragment key={`${msg.timestamp_utc}_${idx}`}>
                       {showDateHeader && (
                         <div className="flex justify-center my-2">
-                          <span className="text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200/60 px-3 py-0.5 rounded-full shadow-2xs">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700 px-3 py-0.5 rounded-full shadow-2xs">
                             {msgDate}
                           </span>
                         </div>
@@ -716,8 +729,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                             : 'items-start'
                         }`}
                       >
-                        <span className="text-[10px] mono text-slate-400 mb-0.5 px-1 flex items-center gap-1.5">
-                          <span className="font-semibold text-slate-600">{msg.from.split(' ')[0]}</span>
+                        <span className="text-[10px] mono text-slate-400 dark:text-zinc-500 mb-0.5 px-1 flex items-center gap-1.5">
+                          <span className="font-semibold text-slate-600 dark:text-zinc-300">{msg.from.split(' ')[0]}</span>
                           <span className="text-slate-300">•</span>
                           <span>{msgTime || msgDate}</span>
                         </span>
@@ -742,7 +755,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                             </svg>
                           ) : (
                             <svg
-                              className="absolute -bottom-[0.5px] -left-[5px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb]"
+                              className="absolute -bottom-[0.5px] -left-[5px] w-[13px] h-[16px] pointer-events-none fill-[#e9e9eb] dark:fill-[#334155]"
                               viewBox="0 0 14 17"
                             >
                               <path d="M14 0 C14 8 10 14 0 16 C7 16 13 14 14 17 Z" />
@@ -751,7 +764,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                         </div>
 
                         {isOutgoing && isLast && (
-                          <span className="text-[10px] text-slate-400 pr-1 pt-0.5">
+                          <span className="text-[10px] text-slate-400 dark:text-zinc-500 pr-1 pt-0.5">
                             Delivered
                           </span>
                         )}
@@ -761,7 +774,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 })}
               </div>
 
-              <div className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 flex items-center justify-between mono">
+              <div className="text-[11px] text-slate-400 dark:text-zinc-500 pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between mono">
                 <span>
                   {isSkypeChat
                     ? 'Skype Forensic Database Extract'
@@ -772,10 +785,10 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
           ) : (
             /* 7. STANDALONE COURT DOCUMENT / REPORT VIEW */
-            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200/70">
-                <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 dark:border-zinc-800 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-200/70 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   OFFICIAL COURT DOCUMENT ADMISSION
                 </span>
                 <span>U.S. v. HOLMES</span>
@@ -785,11 +798,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 {data.title}
               </h4>
 
-              <div className="p-4 rounded-xl bg-white border border-slate-200/80 border-l-4 border-l-emerald-500 text-xs sm:text-sm text-slate-800 italic leading-relaxed shadow-sm">
+              <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 border-l-4 border-l-emerald-500 text-xs sm:text-sm text-slate-800 dark:text-zinc-200 italic leading-relaxed shadow-sm">
                 "{data.text}"
               </div>
 
-              <div className="text-[11px] text-slate-500 pt-3 border-t border-slate-200/60 leading-normal">
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-3 border-t border-slate-200/60 dark:border-zinc-800 leading-normal">
                 Direct documentary evidence extracted from {data.exhibit} (Page {data.page}). Verified against primary courtroom records.
               </div>
             </div>
@@ -798,7 +811,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
         {/* Bottom Action Footer (Contextual to Evidence Type) */}
         {!isPhotoExhibit && (
-          <div className="pt-4 border-t border-slate-200/70 space-y-2">
+          <div className="pt-4 border-t border-slate-200/70 dark:border-zinc-800 space-y-2">
             {isAudioExhibit ? (
               <>
                 <a
@@ -810,18 +823,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>OPEN RAW AUDIO</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                {hasTranscriptPdf && (
-                  <a
-                    href={blobPdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
-                  >
-                    <span>OPEN TRANSCRIPT PDF</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
                   Exhibit URL: {blobAudioUrl}
                 </p>
               </>
@@ -837,7 +839,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <Download className="w-3.5 h-3.5" />
                   <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
                 </a>
-                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
                   Exhibit URL: {attachmentBlobUrl}
                 </p>
               </>
@@ -859,12 +861,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   href={blobPdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 text-white text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-sm"
+                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
                 >
                   <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
+                <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
                   Exhibit URL: {blobPdfUrl}
                 </p>
               </>
