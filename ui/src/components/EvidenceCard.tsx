@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
 import {
   ExternalLink,
@@ -11,13 +11,15 @@ import {
   Camera,
   FileText,
   MessageSquare,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 import { XIcon } from './XIcon';
-import { formatCardForXPost, getCardShareUrl, buildXIntentUrl } from '../utils/xShare';
+import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText } from '../utils/xShare';
 
 interface EvidenceCardProps {
   card: TimelineCard;
@@ -111,6 +113,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     return getPreviewMessages(card);
   }, [isChat, card]);
 
+  const [copied, setCopied] = useState(false);
   const xShareUrl = useMemo(() => getCardShareUrl(card.id), [card.id]);
   const xIntentUrl = useMemo(
     () => buildXIntentUrl(formatCardForXPost(card, xShareUrl).text, xShareUrl),
@@ -192,6 +195,32 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
             <XIcon className="w-2.5 h-2.5 transition-transform group-hover/x:scale-115 shrink-0" />
             <span>POST</span>
           </a>
+          <button
+            type="button"
+            onClick={async (e) => {
+              e.stopPropagation();
+              const ok = await copyCardShareText(card, xShareUrl);
+              if (ok) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }
+            }}
+            title="Copy post text to clipboard"
+            aria-label="Copy post text to clipboard"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200/90 dark:border-zinc-700/90 bg-white/90 dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700/80 text-slate-700 dark:text-zinc-300 text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="w-2.5 h-2.5 text-emerald-500" />
+                <span className="text-emerald-600 dark:text-emerald-400">COPIED</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400" />
+                <span>COPY</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 

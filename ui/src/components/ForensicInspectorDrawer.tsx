@@ -19,6 +19,8 @@ import {
   Camera,
   Info,
   Loader2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
@@ -34,7 +36,7 @@ import {
 } from '../utils/formatters';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
 import { XIcon } from './XIcon';
-import { formatCardForXPost, getCardShareUrl, buildXIntentUrl } from '../utils/xShare';
+import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText } from '../utils/xShare';
 
 export type { SelectedInspectorData };
 
@@ -86,6 +88,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   isLoadingDetail = false,
 }) => {
   const [audioError, setAudioError] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setAudioError(false);
@@ -280,19 +283,47 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
           {/* Top Share Action Bar (positioned at top left of details) */}
           <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
-            <a
-              href={xIntentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Share exhibit ${data.exhibit} on X`}
-              title={`Share exhibit ${data.exhibit} on X`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group border border-slate-700/60"
-            >
-              <XIcon className="w-3.5 h-3.5 text-white group-hover:scale-110 transition-transform shrink-0" />
-              <span>SHARE ON X</span>
-            </a>
+            <div className="flex items-center gap-2">
+              <a
+                href={xIntentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Share exhibit ${data.exhibit} on X`}
+                title={`Share exhibit ${data.exhibit} on X`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group border border-slate-700/60 dark:border-zinc-300"
+              >
+                <XIcon className="w-3.5 h-3.5 text-white dark:text-zinc-900 group-hover:scale-110 transition-transform shrink-0" />
+                <span>SHARE ON X</span>
+              </a>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!data) return;
+                  const ok = await copyCardShareText(data, xShareUrl);
+                  if (ok) {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }
+                }}
+                aria-label="Copy post text to clipboard"
+                title="Copy post text and link to clipboard"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs mono font-semibold shadow-xs transition-all cursor-pointer border border-slate-200 dark:border-zinc-700"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <span className="text-emerald-600 dark:text-emerald-400">COPIED</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
+                    <span>COPY TEXT & LINK</span>
+                  </>
+                )}
+              </button>
+            </div>
             {data.page ? (
-              <span className="text-xs mono text-slate-500 font-medium hidden sm:inline">
+              <span className="text-xs mono text-slate-500 dark:text-zinc-400 font-medium hidden sm:inline">
                 Page {data.page}
               </span>
             ) : null}

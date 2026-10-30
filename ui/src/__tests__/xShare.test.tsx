@@ -13,6 +13,7 @@ import {
   getCardIdFromUrl,
   updateUrlCardParam,
   buildXIntentUrl,
+  copyCardShareText,
   X_TEXT_MAX_SAFE_LENGTH,
   X_POST_MAX_LENGTH,
 } from '../utils/xShare';
@@ -128,6 +129,28 @@ describe('X Post Text and Intent Formatting', () => {
     expect(parsed.searchParams.get('text')).toBe('Test post text');
     expect(parsed.searchParams.get('url')).toBe('https://example.com/?card=123');
   });
+
+  it('copies exact post text with deep link to clipboard via copyCardShareText', async () => {
+    let writtenText = '';
+    (globalThis as any).navigator = {
+      clipboard: {
+        writeText: async (t: string) => {
+          writtenText = t;
+        },
+      },
+    };
+
+    const shareUrl = 'https://theranos.preview.dev/?card=px-1348-sample';
+    const ok = await copyCardShareText(sampleCard, shareUrl);
+    expect(ok).toBe(true);
+    expect(writtenText).toContain('"You are the best thing that ever happened to this company."');
+    expect(writtenText).toContain('— Elizabeth Holmes ↔ Sunny Balwani');
+    expect(writtenText).toContain('Trial Exh. 1348 • Nov 24, 2014 [Private Reality]');
+    expect(writtenText).toContain('#Theranos');
+    expect(writtenText).toContain(shareUrl);
+
+    delete (globalThis as any).navigator;
+  });
 });
 
 describe('URL query string synchronization utility', () => {
@@ -205,7 +228,7 @@ describe('EvidenceCard X Sharing UI', () => {
     messages: [],
   };
 
-  it('renders X POST button in card header', () => {
+  it('renders X POST and COPY buttons in card header', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
@@ -215,6 +238,10 @@ describe('EvidenceCard X Sharing UI', () => {
     expect(html).toContain('title="Share on X"');
     expect(html).toContain('https://x.com/intent/post?');
     expect(html).toContain(encodeURIComponent('card=px-1348'));
+
+    // Copy action
+    expect(html).toContain('COPY');
+    expect(html).toContain('aria-label="Copy post text to clipboard"');
   });
 });
 
@@ -232,7 +259,7 @@ describe('ForensicInspectorDrawer X Sharing UI', () => {
     filename: 'Trial Exh. 1348.pdf',
   };
 
-  it('renders prominent SHARE ON X button in the top action bar', () => {
+  it('renders prominent SHARE ON X and COPY buttons in the top action bar', () => {
     const html = renderToString(
       <ForensicInspectorDrawer data={sampleData} onClose={() => {}} />
     );
@@ -241,5 +268,9 @@ describe('ForensicInspectorDrawer X Sharing UI', () => {
     expect(html).toContain('aria-label="Share exhibit Trial Exh. 1348 on X"');
     expect(html).toContain('https://x.com/intent/post?');
     expect(html).toContain(encodeURIComponent('card=px-1348'));
+
+    // Copy action in drawer
+    expect(html).toContain('COPY TEXT &amp; LINK');
+    expect(html).toContain('aria-label="Copy post text to clipboard"');
   });
 });

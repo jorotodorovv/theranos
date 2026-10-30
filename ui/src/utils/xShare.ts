@@ -306,3 +306,42 @@ export function updateUrlCardParam(
     return '';
   }
 }
+
+/**
+ * Copies the full X post text (including quote, attribution, and deep link) to the clipboard.
+ * Returns true if successful.
+ */
+export async function copyCardShareText(
+  card: TimelineCard | SelectedInspectorData,
+  customUrl?: string
+): Promise<boolean> {
+  const { fullShareText } = formatCardForXPost(card, customUrl);
+  if (!fullShareText) return false;
+
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(fullShareText);
+      return true;
+    } catch {
+      // Fall through to legacy copy
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = fullShareText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const success = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return success;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
