@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect } from "bun:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { useViewTransitionTheme } from "../components/theme-toggle";
 import { Navbar } from "../components/Navbar";
 import { getInitialTheme } from "../hooks/useTheme";
 import fs from "fs";
@@ -62,7 +63,6 @@ describe("ThemeToggle and Dark Mode Support", () => {
   });
 
   it("detects stored theme from localStorage in getInitialTheme", () => {
-    // When window is defined with mock localStorage
     const originalLocalStorage = globalThis.localStorage;
     const store: Record<string, string> = { theme: 'dark' };
     globalThis.localStorage = {
@@ -111,12 +111,72 @@ describe("ThemeToggle and Dark Mode Support", () => {
     expect(typeof mod.useViewTransitionTheme).toBe("function");
   });
 
-  it("defines view transition reveal-circle keyframe animation in index.css", () => {
+  it("defines view transition reveal-circle keyframe animation and transition suppression in index.css", () => {
     const indexCssPath = path.resolve(__dirname, "../index.css");
     const css = fs.readFileSync(indexCssPath, "utf-8");
+    expect(css).toContain("html.theme-transitioning");
+    expect(css).toContain("transition: none !important");
     expect(css).toContain("::view-transition-old(root)");
     expect(css).toContain("::view-transition-new(root)");
     expect(css).toContain("reveal-circle");
     expect(css).toContain("clip-path: circle");
+  });
+
+  it("synchronously updates root theme class inside startViewTransition and cleans up theme-transitioning on finish", async () => {
+    const originalDocument = globalThis.document;
+    const classes = new Set<string>(["light"]);
+    const styleProps: Record<string, string> = {};
+    let finishCallback: (() => void) | null = null;
+    let classDuringTransitionCallback: string[] = [];
+
+    globalThis.document = {
+      documentElement: {
+        classList: {
+          add: (...tokens: string[]) => tokens.forEach((t) => classes.add(t)),
+          remove: (...tokens: string[]) => tokens.forEach((t) => classes.delete(t)),
+          contains: (t: string) => classes.has(t),
+        },
+        style: {
+          colorScheme: "light",
+          setProperty: (k: string, v: string) => {
+            styleProps[k] = v;
+          },
+        },
+      },
+      startViewTransition: (cb: () => void) => {
+        cb();
+        classDuringTransitionCallback = Array.from(classes);
+        return {
+          finished: {
+            finally: (fn: () => void) => {
+              finishCallback = fn;
+            },
+          },
+        };
+      },
+    } as any;
+
+    try {
+      let state: ReturnType<typeof useViewTransitionTheme> | null = null;
+      function Harness() {
+        state = useViewTransitionTheme();
+        return null;
+      }
+      renderToString(<Harness />);
+      expect(state).not.toBeNull();
+
+      state!.toggleTheme();
+      expect(classDuringTransitionCallback).toContain("dark");
+      expect(classDuringTransitionCallback).toContain("theme-transitioning");
+      expect(classDuringTransitionCallback).not.toContain("light");
+      expect((globalThis.document.documentElement.style as any).colorScheme).toBe("dark");
+
+      expect(typeof finishCallback).toBe("function");
+      finishCallback!();
+      expect(classes.has("theme-transitioning")).toBe(false);
+      expect(classes.has("dark")).toBe(true);
+    } finally {
+      globalThis.document = originalDocument;
+    }
   });
 });

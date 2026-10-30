@@ -23,10 +23,16 @@ export function useTheme() {
   const applyTheme = useCallback((newTheme: Theme) => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    if (newTheme === 'dark') {
-      root.classList.add('dark');
+    root.classList.add('theme-transitioning');
+    root.classList.remove('light', 'dark');
+    root.classList.add(newTheme);
+    root.style.colorScheme = newTheme;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        root.classList.remove('theme-transitioning');
+      });
     } else {
-      root.classList.remove('dark');
+      root.classList.remove('theme-transitioning');
     }
   }, []);
 

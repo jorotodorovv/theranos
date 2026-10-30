@@ -17,6 +17,11 @@ import { Loader2 } from 'lucide-react';
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
 
+/** Pixels of cards kept mounted behind / ahead of the viewport, and the granularity the window moves in. */
+const WINDOW_BEHIND = 1200;
+const WINDOW_AHEAD = 2000;
+const WINDOW_STEP = 400;
+
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface EvidenceDeckProps {
@@ -55,10 +60,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  // Viewport scroll window with generous pre-buffering (2000px above, 2500px below)
+  // Viewport scroll window with pre-buffering above and below. Snapped to coarse steps so scrolling only
+  // re-renders the deck when the set of mounted cards can actually change, not on every frame.
   const [viewportWindow, setViewportWindow] = useState<{ top: number; bottom: number }>({
-    top: -2000,
-    bottom: 5000,
+    top: -WINDOW_BEHIND,
+    bottom: WINDOW_AHEAD + 1000,
   });
 
   useEffect(() => {
@@ -77,10 +83,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         const relativeTop = scrollY - deckTop;
         const relativeBottom = relativeTop + viewH;
 
-        setViewportWindow({
-          top: relativeTop - 2000,
-          bottom: relativeBottom + 2500,
-        });
+        const top = Math.floor((relativeTop - WINDOW_BEHIND) / WINDOW_STEP) * WINDOW_STEP;
+        const bottom = Math.ceil((relativeBottom + WINDOW_AHEAD) / WINDOW_STEP) * WINDOW_STEP;
+        setViewportWindow((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
       });
     };
 
@@ -166,7 +171,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     measureAllCards();
   }, [cards, measureAllCards]);
 
-  const setCardRef = useCallback((id: string, node: HTMLDivElement | null) => {
+  const setCardRefRaw = useCallback((id: string, node: HTMLDivElement | null) => {
     const prevNode = cardNodesRef.current.get(id);
     if (prevNode && resizeObserverRef.current) {
       resizeObserverRef.current.unobserve(prevNode);
@@ -181,6 +186,21 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       cardNodesRef.current.delete(id);
     }
   }, []);
+
+  // Stable per-card ref callbacks: an inline arrow gets a new identity each render, which makes React
+  // detach/reattach every card (and its ResizeObserver entry) on every scroll-driven render.
+  const cardRefCallbacks = useRef(new Map<string, (node: HTMLDivElement | null) => void>());
+  const setCardRef = useCallback(
+    (id: string) => {
+      let cb = cardRefCallbacks.current.get(id);
+      if (!cb) {
+        cb = (node) => setCardRefRaw(id, node);
+        cardRefCallbacks.current.set(id, cb);
+      }
+      return cb;
+    },
+    [setCardRefRaw]
+  );
 
   const { sortedCards, positions, totalHeight, eraMarkers, parsedById } = useMemo(
     () => calculateTimelineLayout(cards, cardHeights),
@@ -552,7 +572,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
@@ -633,7 +653,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
@@ -714,7 +734,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
