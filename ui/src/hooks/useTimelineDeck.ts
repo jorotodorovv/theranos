@@ -31,6 +31,8 @@ export interface TimelineDeckResult {
   trackTotals: Record<string, CountSummary> | null;
   totalRecords: number;
   actorScopeRecords: number;
+  /** True when `cards` is the curated shortlist rather than a page of the full timeline. */
+  isFeatured: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => Promise<any>;
@@ -64,6 +66,7 @@ async function fetchTimelinePage(
   signal?: AbortSignal
 ): Promise<TimelineApiResponse> {
   const params = new URLSearchParams();
+  if (options.featured) params.set('featured', 'true');
   if (cursor) params.set('cursor', cursor);
   params.set('limit', String(pageSize));
 
@@ -141,6 +144,7 @@ export function useTimelineDeck(
     selectedTrack = 'all',
     selectedTag = null,
     selectedExhibitTypes = [],
+    featured = false,
     pageSize = 30,
   } = options;
 
@@ -170,6 +174,7 @@ export function useTimelineDeck(
           selectedTrack: selectedTrack || 'all',
           selectedTag: selectedTag || null,
           exhibitTypes: normalizedTypes,
+          featured,
           pageSize,
         },
       ] as const,
@@ -181,6 +186,7 @@ export function useTimelineDeck(
       selectedTrack,
       selectedTag,
       normalizedTypes,
+      featured,
       pageSize,
     ]
   );
@@ -236,6 +242,7 @@ export function useTimelineDeck(
     trackTotals,
     totalRecords,
     actorScopeRecords,
+    isFeatured: Boolean(firstPage?.isFeatured),
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,

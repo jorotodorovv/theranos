@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Database } from 'bun:sqlite';
 import { Client, types } from 'pg';
+import { checkFeatured } from './featured-check';
 
 // Parse int8 (bigint) as JS numbers
 types.setTypeParser(20, (val) => parseInt(val, 10));
@@ -108,6 +109,10 @@ try {
   }
   await pg.query('COMMIT');
   console.log('Sync committed successfully!');
+  // The curated front page is matched by exhibit + phrase; flag entries a re-extraction broke.
+  if ((await checkFeatured(pg)) > 0) {
+    console.error('Update the entries above in ui/src/utils/featuredRecords.ts.');
+  }
 } catch (err) {
   await pg.query('ROLLBACK');
   console.error('Sync failed, rolled back:', err);

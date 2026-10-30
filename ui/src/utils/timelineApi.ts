@@ -14,6 +14,8 @@ export interface TimelineQueryParams extends DeckFilterOptions {
   cursor?: string | null;
   limit?: number;
   includeMetadata?: boolean;
+  /** Serve the curated front-page shortlist instead of the filtered, paginated timeline. */
+  featured?: boolean;
   /** Optional single card ID to fetch with full cold inspector details (`card_details`). */
   cardId?: string | null;
 }
@@ -24,6 +26,8 @@ export interface TimelineApiResponse {
   card?: TimelineCard | null;
   nextCursor: string | null;
   hasMore: boolean;
+  /** True when `cards` is the curated shortlist (all of it, in one page) rather than a filtered page. */
+  isFeatured?: boolean;
   /** Records (not cards) matching the active filters. */
   totalRecords: number;
   /** Metadata below is only present on the first page (`includeMetadata`). */
@@ -131,6 +135,8 @@ export function parseTimelineQueryParams(
     )
   );
 
+  const featured = getParam('featured') === 'true' && !cursor && !cardId;
+
   const includeMetadataParam = getParam('includeMetadata');
   const includeMetadata =
     includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null && !cardId;
@@ -147,6 +153,7 @@ export function parseTimelineQueryParams(
     selectedActors,
     selectedExhibitTypes,
     includeMetadata,
+    ...(featured ? { featured } : {}),
     ...(cardId ? { cardId } : {}),
   };
 }

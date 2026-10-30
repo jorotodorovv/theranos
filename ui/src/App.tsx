@@ -16,7 +16,7 @@ import type { TimelineCard, SelectedInspectorData } from './types';
 import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop } from './utils/scroll';
-import { Loader2, X, Calendar } from 'lucide-react';
+import { Loader2, X, Calendar, Sparkles, ArrowRight } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
 const defaultFallbackQueryClient = new QueryClient({
@@ -85,6 +85,9 @@ function TimelineApp() {
     track: selectedTrack,
   });
 
+  // The front page opens on the curated shortlist; it stays until the user filters, searches, or opts out.
+  const [browseAll, setBrowseAll] = useState(false);
+
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
 
@@ -142,6 +145,15 @@ function TimelineApp() {
     touchMultiplier: 1.6,
   });
 
+  // Decided from the debounced values so a keystroke doesn't trigger an extra unfiltered request.
+  const isUnfiltered =
+    !debouncedSearchQuery.trim() &&
+    !debouncedFilters.dateRange &&
+    debouncedFilters.actors.length === 0 &&
+    debouncedFilters.exhibitTypes.length === 0 &&
+    debouncedFilters.track === 'all';
+  const showFeatured = !browseAll && isUnfiltered;
+
   const {
     cards,
     loading,
@@ -154,6 +166,7 @@ function TimelineApp() {
     trackTotals,
     totalRecords,
     actorScopeRecords,
+    isFeatured,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -163,6 +176,7 @@ function TimelineApp() {
     selectedActors: debouncedFilters.actors,
     selectedExhibitTypes: debouncedFilters.exhibitTypes,
     selectedTrack: debouncedFilters.track,
+    featured: showFeatured,
   });
 
   // Keep smooth scroll boundaries updated when cards load or filter sets change
@@ -257,6 +271,7 @@ function TimelineApp() {
   }, []);
 
   const handleResetAll = useCallback(() => {
+    setBrowseAll(false);
     setSelectedDateRange(null);
     setSelectedActors([]);
     setSelectedExhibitTypes([]);
@@ -404,6 +419,36 @@ function TimelineApp() {
                   className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
                 >
                   Clear all
+                </button>
+              </div>
+            )}
+
+            {/* Curated front-page banner */}
+            {isFeatured && showFeatured && (
+              <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 border-amber-200/80">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <span className="w-9 h-9 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-slate-900 text-sm">
+                      Start here: {cards.length} records that tell the story
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      A hand-picked path through the {totals.records.toLocaleString()} records in the trial
+                      repository, in date order. Select any card to open the source exhibit.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrowseAll(true);
+                    scrollToTop();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-700 transition-colors cursor-pointer flex-shrink-0"
+                >
+                  Browse all records <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}

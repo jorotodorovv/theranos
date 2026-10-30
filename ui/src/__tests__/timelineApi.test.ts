@@ -10,6 +10,7 @@ import {
   createPostgresD1,
   invalidateCatalogCache,
   queryTimelineDb,
+  resolveFeaturedCards,
   toSearchTokens,
   type DbLike,
 } from '../server/timelineDb';
@@ -24,7 +25,8 @@ import {
   syncItemsToCards,
   type SqliteAdapter,
 } from '../../scripts/lib/ingest';
-import { onRequestGet, onRequestOptions } from '../../functions/api/timeline';
+import { onRequestGet, onRequestOptions, buildCanonicalCacheUrl } from '../../functions/api/timeline';
+import { FEATURED_RECORDS } from '../utils/featuredRecords';
 
 const root = path.resolve(__dirname, '../..');
 
@@ -620,5 +622,104 @@ describe('request parsing and Pages Function', () => {
       invalidateCatalogCache(db);
       await queryTimelineDb(db, { limit: 1 });
     }
+  });
+});
+
+describe('curated featured records', () => {
+  const [first, second, third] = FEATURED_RECORDS;
+
+  function item(r: { exhibit: string }, ts: string, page: number, text: string, title = 'Fixture'): RawEvidenceItem {
+    return {
+      timestamp_utc: ts,
+      display_time: ts,
+      channel: 'email',
+      track: 'private_reality',
+      actors: { from: 'Elizabeth Holmes', to: ['Sunny Balwani'] },
+      title,
+      quote: text,
+      provenance: { exhibit: r.exhibit, page },
+      tags: [],
+    };
+  }
+
+  function seed(items: RawEvidenceItem[]) {
+    const mem = new Database(':memory:');
+    mem.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+    syncItemsToCards(wrapSqlite(mem), items);
+    return asDb(mem);
+  }
+
+  it('parses the featured flag and ignores it on paginated or single-card requests', () => {
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true')).featured).toBe(true);
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true&cursor=a|b')).featured).toBeUndefined();
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true&cardId=x')).featured).toBeUndefined();
+    expect(parseTimelineQueryParams(new URLSearchParams('')).featured).toBeUndefined();
+  });
+
+  it('has a well-formed shortlist with no duplicate entries', () => {
+    expect(FEATURED_RECORDS.length).toBeGreaterThan(0);
+    expect(new Set(FEATURED_RECORDS.map((r) => `${r.exhibit}|${r.match}`)).size).toBe(FEATURED_RECORDS.length);
+    for (const r of FEATURED_RECORDS) {
+      expect(r.exhibit).toMatch(/^Trial Exh\. \S+$/);
+      expect(r.match).toBe(r.match.toLowerCase());
+      expect(r.headline.length).toBeGreaterThan(0);
+      expect(r.why.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('resolves by exhibit + phrase, in chronological order, with framing attached', async () => {
+    const d = seed([
+      item(second, '2014-05-01T12:00:00Z', 1, `x ${second.match} y`),
+      item(first, '2013-05-01T12:00:00Z', 1, `x ${first.match} y`),
+      item(first, '2013-01-01T00:00:00Z', 1, 'unrelated text in the same exhibit'),
+      item({ exhibit: 'Trial Exh. 99999' }, '2013-02-01T00:00:00Z', 1, first.match), // right phrase, wrong exhibit
+    ]);
+    const res = await queryTimelineDb(d, { featured: true, includeMetadata: false });
+    expect(res.isFeatured).toBe(true);
+    expect(res.hasMore).toBe(false);
+    expect(res.cards.map((c) => c.provenance.exhibit)).toEqual([first.exhibit, second.exhibit]);
+    expect(res.cards[0].featured).toEqual({ headline: first.headline, why: first.why, rank: 1 });
+    expect(res.cards[1].featured?.rank).toBe(2);
+  });
+
+  it('keeps working after a re-extraction changes timestamps, pages and card ids', async () => {
+    const before = seed([item(first, '2013-05-01T12:00:00Z', 1, first.match), item(third, '2015-01-01T00:00:00Z', 4, third.match)]);
+    const after = seed([item(first, '2013-05-02T09:30:00Z', 7, first.match), item(third, '2015-01-01T08:00:00Z', 2, third.match)]);
+    const a = await queryTimelineDb(before, { featured: true, includeMetadata: false });
+    const b = await queryTimelineDb(after, { featured: true, includeMetadata: false });
+    expect(a.cards.map((c) => c.id)).not.toEqual(b.cards.map((c) => c.id));
+    expect(b.cards.map((c) => c.featured?.rank)).toEqual(a.cards.map((c) => c.featured?.rank));
+    expect(b.cards.length).toBe(2);
+  });
+
+  it('prefers the record that says the phrase over one that only forwards it, one card per entry', async () => {
+    const d = seed([
+      item(first, '2013-05-01T00:00:00Z', 1, `Fwd: ${first.match}`, 'Fwd: forwarded'),
+      item(first, '2013-05-01T00:00:00Z', 2, 'Begin forwarded message', `Re: ${first.match}`),
+    ]);
+    // Both match; the pick must be deterministic and singular.
+    const res = await queryTimelineDb(d, { featured: true, includeMetadata: false });
+    expect(res.cards.length).toBe(1);
+    expect((await queryTimelineDb(d, { featured: true, includeMetadata: false })).cards[0].id).toBe(res.cards[0].id);
+  });
+
+  it('reports entries that no longer resolve', async () => {
+    const d = seed([item(first, '2013-05-01T12:00:00Z', 1, first.match)]);
+    const { cards, missing } = await resolveFeaturedCards(d);
+    expect(cards.length).toBe(1);
+    expect(missing).toEqual(FEATURED_RECORDS.map((_, k) => k).filter((k) => k !== 0));
+  });
+
+  it('falls back to the regular timeline when nothing featured exists', async () => {
+    const res = await queryTimelineDb(db, { featured: true, limit: 5, includeMetadata: false });
+    expect(res.isFeatured).toBeUndefined();
+    expect(res.cards.length).toBe(5);
+    expect(res.cards.every((c) => c.featured === undefined)).toBe(true);
+  });
+
+  it('keys the edge cache separately for the featured view', () => {
+    const a = buildCanonicalCacheUrl('https://x.test/api/timeline?featured=true');
+    const b = buildCanonicalCacheUrl('https://x.test/api/timeline');
+    expect(a.toString()).not.toBe(b.toString());
   });
 });

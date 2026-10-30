@@ -17,6 +17,12 @@ import { hydrateErasFromDb, type EraInfo } from '../utils/eras';
 import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
 import type { CountSummary } from '../utils/counts';
+import {
+  FEATURED_RECORDS,
+  pickFeaturedCards,
+  toFeaturedInfo,
+  type FeaturedCandidate,
+} from '../utils/featuredRecords';
 
 /** Database interface for executing prepared SQL queries against PostgreSQL. */
 export interface DbLike {
@@ -518,6 +524,58 @@ function emptyMonthMaps() {
 
 const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
 
+/**
+ * Resolves the curated shortlist (`FEATURED_RECORDS`) against the current data. Each entry is found by
+ * its exhibit plus a phrase from the record's text (title, quote or search text) rather than by card id, so it keeps working after
+ * the exhibits are re-extracted and re-synced. Cards come back in timeline order with their editorial
+ * framing attached; `missing` lists the indexes of entries that no longer match any card.
+ */
+export async function resolveFeaturedCards(
+  db: DbLike
+): Promise<{ cards: TimelineCard[]; missing: number[] }> {
+  if (FEATURED_RECORDS.length === 0) return { cards: [], missing: [] };
+
+  const selects = FEATURED_RECORDS.map(
+    () =>
+      'SELECT CAST(? AS INTEGER) AS k, c.id AS id, c.start_time_utc AS start_time_utc, c.card_json AS card_json ' +
+      'FROM cards c LEFT JOIN card_search cs ON cs.card_id = c.id WHERE c.exhibit = ? ' +
+      'AND (instr(lower(c.card_json), ?) > 0 OR instr(COALESCE(cs.search_text, \'\'), ?) > 0)'
+  );
+  // `card_json` always carries the title and quote; `card_search` can be thin for some cards (e.g. audio).
+  const binds = FEATURED_RECORDS.flatMap((r, k) => {
+    const phrase = r.match.toLowerCase();
+    return [k, r.exhibit, phrase, phrase];
+  });
+  const { results } = await db
+    .prepare(selects.join(' UNION ALL '))
+    .bind(...binds)
+    .all<{ k: number; id: string; start_time_utc: string; card_json: string }>();
+
+  const parsed = new Map<string, TimelineCard>();
+  const candidates: FeaturedCandidate[] = results.map((r) => {
+    const card = JSON.parse(r.card_json) as TimelineCard;
+    parsed.set(r.id, card);
+    return {
+      k: Number(r.k),
+      id: r.id,
+      start_time_utc: r.start_time_utc,
+      title: card.title,
+      anchor_quote: card.anchor_quote,
+    };
+  });
+
+  const picked = pickFeaturedCards(candidates);
+  const missing = FEATURED_RECORDS.map((_, k) => k).filter((k) => !picked.has(k));
+  const cards = [...picked]
+    .map(([k, c]) => ({ ...parsed.get(c.id)!, featured: toFeaturedInfo(k) }))
+    .sort((a, b) => a.start_time_utc.localeCompare(b.start_time_utc) || a.id.localeCompare(b.id));
+  return { cards, missing };
+}
+
+async function loadFeaturedCards(db: DbLike): Promise<TimelineCard[]> {
+  return (await resolveFeaturedCards(db)).cards;
+}
+
 async function executeTimelineQuery(
   activeDb: DbLike,
   params: TimelineQueryParams
@@ -543,6 +601,10 @@ async function executeTimelineQuery(
   const limit = Math.max(1, Math.min(100, params.limit ?? 30));
   const { where, binds } = buildFilters(params, { date: true, actors: true });
 
+  // Curated front page: the whole shortlist in one chronological page. If none of the listed cards
+  // exist in this database, fall through to the regular timeline so the site is never empty.
+  const featuredCards = params.featured ? await loadFeaturedCards(activeDb) : [];
+
   const cursor = parseCursor(params.cursor);
   if (cursor) {
     where.push('(c.start_time_utc, c.id) > (?, ?)');
@@ -554,21 +616,26 @@ async function executeTimelineQuery(
     whereSql(where) +
     ' ORDER BY c.start_time_utc, c.id LIMIT ?';
 
-  const { results } = await activeDb
-    .prepare(sql)
-    .bind(...binds, limit + 1)
-    .all<{ card_json: string; start_time_utc: string; id: string }>();
+  let response: TimelineApiResponse;
+  if (featuredCards.length > 0) {
+    response = { cards: featuredCards, nextCursor: null, hasMore: false, isFeatured: true, totalRecords: 0 };
+  } else {
+    const { results } = await activeDb
+      .prepare(sql)
+      .bind(...binds, limit + 1)
+      .all<{ card_json: string; start_time_utc: string; id: string }>();
 
-  const hasMore = results.length > limit;
-  const pageRows = hasMore ? results.slice(0, limit) : results;
-  const last = pageRows[pageRows.length - 1];
+    const hasMore = results.length > limit;
+    const pageRows = hasMore ? results.slice(0, limit) : results;
+    const last = pageRows[pageRows.length - 1];
 
-  const response: TimelineApiResponse = {
-    cards: pageRows.map((r) => JSON.parse(r.card_json) as TimelineCard),
-    nextCursor: hasMore && last ? `${last.start_time_utc}|${last.id}` : null,
-    hasMore,
-    totalRecords: 0,
-  };
+    response = {
+      cards: pageRows.map((r) => JSON.parse(r.card_json) as TimelineCard),
+      nextCursor: hasMore && last ? `${last.start_time_utc}|${last.id}` : null,
+      hasMore,
+      totalRecords: 0,
+    };
+  }
 
   const includeMetadata = params.includeMetadata ?? !params.cursor;
   if (!includeMetadata) return response;

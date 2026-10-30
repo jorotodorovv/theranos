@@ -17,6 +17,14 @@ The project extracts trial exhibits via a multi-provider AI pipeline (`theranos_
 
 The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.ts`) via TanStack Query `useInfiniteQuery` using keyset pagination (`cursor=<start_time_utc>|<id>`, `limit`, `search`, `year`, `startMonth/endMonth`, `track`, `tag`, `actor`) backed by PostgreSQL (Hyperdrive / Neon) and short-lived edge caching (`s-maxage=300`). Counts and densities are computed live from `cards` on every first-page request, so they always match the active filters.
 
+### Featured records (front page)
+
+First-time visitors land on a curated shortlist instead of the raw chronological firehose. The list lives in code at `ui/src/utils/featuredRecords.ts`. Each entry is an `exhibit`, a short lowercase `match` phrase from the record's own text, and an editorial `headline` and `why`. Entries are deliberately **not** keyed by card id: ids embed the extracted timestamp and page, which change when exhibits are re-extracted. Whichever card in that exhibit currently contains the phrase is the one featured, so the list survives a refetch. Titles, quotes and dates always come from the database.
+
+The API serves the list with `GET /api/timeline?featured=true` and attaches the framing to each card as `card.featured`. Searching, filtering or clicking "Browse all records" switches to the normal timeline. If no entry resolves, the API falls back to the regular timeline.
+
+After refetching and re-syncing, `bun run db:sync` ends with a check that reports any entry that no longer resolves (also runnable alone: `cd ui && POSTGRES_URL=... bun run featured:check`, which exits non-zero on a miss). Fix a miss by updating that entry's `match` phrase. To add a record, append `{ exhibit, match, headline, why }` to `FEATURED_RECORDS`.
+
 ### Glossary: record vs. card vs. exhibit
 
 | Term | Code | What it is |

@@ -89,6 +89,10 @@ export function parseCardDateTime(card: TimelineCard): ParsedCardDateTime {
 }
 
 export function estimateCardHeight(card: TimelineCard): number {
+  return estimateBaseCardHeight(card) + (card.featured ? 110 : 0);
+}
+
+function estimateBaseCardHeight(card: TimelineCard): number {
   if (card.channel === 'audio') {
     return 310;
   }
