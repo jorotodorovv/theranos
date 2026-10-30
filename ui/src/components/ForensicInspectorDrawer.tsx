@@ -153,33 +153,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     : '';
   const imageBlobUrl = data.image ? resolveBlobUrl(data.image, base) : '';
 
-  const primaryDownloadUrl =
-    isAttachmentExhibit && data.attachment && attachmentBlobUrl
-      ? attachmentBlobUrl
-      : isAudioExhibit && blobAudioUrl
-      ? blobAudioUrl
-      : isPhotoExhibit && imageBlobUrl
-      ? imageBlobUrl
-      : blobPdfUrl;
-
-  const primaryDownloadFilename =
-    isAttachmentExhibit && data.attachment?.filename
-      ? data.attachment.filename
-      : isAudioExhibit
-      ? data.audio_file || `${data.exhibit}.wav`
-      : isPhotoExhibit && imageBlobUrl
-      ? imageBlobUrl.split('/').pop() || `${data.exhibit}.pdf`
-      : `${data.exhibit}.pdf`;
-
-  const primaryDownloadLabel =
-    isAttachmentExhibit
-      ? `DOWNLOAD ATTACHMENT (${data.attachment?.filename || data.exhibit})`
-      : isAudioExhibit
-      ? `DOWNLOAD RAW AUDIO (${data.exhibit})`
-      : isPhotoExhibit
-      ? `DOWNLOAD PHOTO EVIDENCE (${data.exhibit})`
-      : `DOWNLOAD EXHIBIT (${data.exhibit})`;
-
   const senderProfile = getActorProfile(data.from);
   const recipients =
     data.toList && data.toList.length > 0
@@ -292,27 +265,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </button>
           </div>
 
-          {/* Top Download Action Bar (positioned at top left of details) */}
-          <div className="flex items-center justify-between gap-3 mb-5">
-            <a
-              href={primaryDownloadUrl}
-              download={primaryDownloadFilename}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Download exhibit ${data.exhibit}`}
-              title={`Download exhibit (${data.exhibit})`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs mono font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer group"
-            >
-              <Download className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-              <span>{primaryDownloadLabel}</span>
-            </a>
-            {data.page ? (
-              <span className="text-xs mono text-slate-500 font-medium hidden sm:inline">
-                Page {data.page}
-              </span>
-            ) : null}
-          </div>
-
           {/* Exhibit Metadata Grid (Collapsible, renders closed initially) */}
           <ExhibitMetadataCard
             key={data.exhibit || data.title}
@@ -345,19 +297,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           {/* 1. AUDIO EXHIBIT VIEW */}
           {isAudioExhibit ? (
             <div className="glass-card rounded-2xl p-5 mb-5 border border-purple-200/80 dark:border-purple-900/60 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-purple-700 dark:text-purple-300 pb-3 border-b border-purple-100 dark:border-purple-900/60 gap-2">
-                <a
-                  href={blobAudioUrl}
-                  download={data.audio_file || `${data.exhibit}.wav`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download raw audio ${data.exhibit}`}
-                  title={`Download raw audio (${data.exhibit})`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100/80 hover:bg-purple-200/80 text-purple-900 border border-purple-200 dark:bg-purple-950/80 dark:hover:bg-purple-900/80 dark:text-purple-200 dark:border-purple-800 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD AUDIO (${data.exhibit})`}</span>
-                </a>
+              <div className="flex justify-between items-center text-[10px] mono text-purple-700 dark:text-purple-300 pb-3 border-b border-purple-100 dark:border-purple-900/60">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Headphones className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  OFFICIAL AUDIO RECORDING (JURY EXHIBIT)
+                </span>
                 <span>U.S. v. HOLMES</span>
               </div>
 
@@ -484,19 +428,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           ) : isPhotoExhibit ? (
             /* 2. COURTROOM PHOTOGRAPH / PDF WITH IMAGE VIEW */
             <div className="glass-card rounded-2xl p-5 mb-5 border border-white/90 dark:border-zinc-800 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-500 dark:text-zinc-400 pb-3 border-b border-slate-200/70 dark:border-zinc-800 gap-2">
-                <a
-                  href={imageBlobUrl || blobPdfUrl}
-                  download={imageBlobUrl ? imageBlobUrl.split('/').pop() : `${data.exhibit}.pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download photo exhibit ${data.exhibit}`}
-                  title={`Download photo exhibit (${data.exhibit})`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100/80 text-sky-800 border border-sky-200/80 dark:bg-sky-950/70 dark:hover:bg-sky-900/80 dark:text-sky-300 dark:border-sky-800/80 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD PHOTO (${data.exhibit})`}</span>
-                </a>
+              <div className="flex justify-between items-center text-[10px] mono text-slate-500 dark:text-zinc-400 pb-3 border-b border-slate-200/70 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-sky-700 dark:text-sky-300">
+                  <Camera className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  ADMITTED COURT PHOTOGRAPH
+                </span>
                 <span>{data.exhibit} • U.S. v. HOLMES</span>
               </div>
 
@@ -522,19 +458,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           ) : isAttachmentExhibit && data.attachment ? (
             /* 3. SPREADSHEET / FILE ATTACHMENT VIEW */
             <div className="glass-card rounded-2xl p-5 mb-5 border border-emerald-200/80 dark:border-emerald-900/60 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-emerald-800 dark:text-emerald-300 pb-3 border-b border-emerald-100 dark:border-emerald-900/60 gap-2">
-                <a
-                  href={attachmentBlobUrl}
-                  download={data.attachment.filename}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download spreadsheet ${data.attachment.filename}`}
-                  title={`Download spreadsheet (${data.attachment.filename})`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-950 border border-emerald-300 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/80 dark:text-emerald-200 dark:border-emerald-800 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD SPREADSHEET (${data.attachment.filename})`}</span>
-                </a>
+              <div className="flex justify-between items-center text-[10px] mono text-emerald-800 dark:text-emerald-300 pb-3 border-b border-emerald-100 dark:border-emerald-900/60">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  ADMITTED SPREADSHEET / DATA EXHIBIT
+                </span>
                 <span className="uppercase font-bold">
                   {data.attachment.type || 'FILE'} • U.S. v. HOLMES
                 </span>
@@ -588,19 +516,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           ) : isEmailExhibit ? (
             /* 4. EMAIL COMMUNICATION VIEW */
             <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 sm:p-6 mb-5 border border-slate-200/90 dark:border-zinc-800 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-100 dark:border-zinc-800 gap-2">
-                <a
-                  href={blobPdfUrl}
-                  download={`${data.exhibit}.pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download email exhibit ${data.exhibit}`}
-                  title={`Download email exhibit PDF (${data.exhibit})`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100/80 text-blue-900 border border-blue-200 dark:bg-blue-950/70 dark:hover:bg-blue-900/80 dark:text-blue-200 dark:border-blue-800 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD EMAIL EXHIBIT (${data.exhibit})`}</span>
-                </a>
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-100 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-300">
+                  <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  ADMITTED EMAIL COMMUNICATION
+                </span>
                 <span>{data.exhibit} (p. {data.page})</span>
               </div>
 
@@ -687,19 +607,11 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
           ) : isArticleExhibit ? (
             /* 5. PUBLISHED NEWS / PRESS ARTICLE VIEW */
             <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 mb-5 border border-amber-200/80 dark:border-amber-900/60 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-amber-800 dark:text-amber-300 pb-3 border-b border-amber-100 dark:border-amber-900/60 gap-2">
-                <a
-                  href={blobPdfUrl}
-                  download={`${data.exhibit}.pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download press article exhibit ${data.exhibit}`}
-                  title={`Download press exhibit PDF (${data.exhibit})`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/80 hover:bg-amber-200/80 text-amber-950 border border-amber-300 dark:bg-amber-950/70 dark:hover:bg-amber-900/80 dark:text-amber-200 dark:border-amber-800 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD PRESS EXHIBIT (${data.exhibit})`}</span>
-                </a>
+              <div className="flex justify-between items-center text-[10px] mono text-amber-800 dark:text-amber-300 pb-3 border-b border-amber-100 dark:border-amber-900/60">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Newspaper className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  PUBLISHED PRESS / MEDIA ARTICLE
+                </span>
                 <span>PUBLIC RECORD • {data.exhibit}</span>
               </div>
 
@@ -740,17 +652,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-blue-600">
-                  <a
-                    href={blobPdfUrl}
-                    download={`${data.exhibit}.pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Download chat exhibit ${data.exhibit}`}
-                    title={`Download exhibit ${data.exhibit} (PDF)`}
-                    className="p-1 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-800 transition-colors"
-                  >
-                    <Download className="w-4 h-4" />
-                  </a>
                   <Video className="w-4 h-4" />
                   <Phone className="w-3.5 h-3.5" />
                 </div>
@@ -841,20 +742,12 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
           ) : (
             /* 7. STANDALONE COURT DOCUMENT / REPORT VIEW */
-            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 pb-3 border-b border-slate-200/70 gap-2">
-                <a
-                  href={blobPdfUrl}
-                  download={`${data.exhibit}.pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Download official court exhibit ${data.exhibit}`}
-                  title={`Download exhibit ${data.exhibit} (PDF)`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100/90 text-emerald-800 border border-emerald-200/80 font-bold transition-all shadow-2xs group cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-600 group-hover:scale-110 transition-transform shrink-0" />
-                  <span>{`DOWNLOAD EXHIBIT (${data.exhibit})`}</span>
-                </a>
+            <div className="glass-card rounded-2xl p-6 mb-5 border border-white/90 dark:border-zinc-800 space-y-4">
+              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-200/70 dark:border-zinc-800">
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  OFFICIAL COURT DOCUMENT ADMISSION
+                </span>
                 <span>U.S. v. HOLMES</span>
               </div>
 

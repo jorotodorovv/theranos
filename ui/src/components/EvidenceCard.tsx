@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
 import {
-  Download,
   ExternalLink,
   Headphones,
   Volume2,
@@ -15,7 +14,7 @@ import {
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
-import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote, resolveBlobUrls } from '../utils/formatters';
+import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 
 interface EvidenceCardProps {
@@ -87,62 +86,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     ? 'bg-violet-50/80 border-violet-200/70 text-violet-700 dark:bg-violet-950/60 dark:border-violet-800/70 dark:text-violet-300'
     : 'bg-rose-50/80 border-rose-200/70 text-rose-700 dark:bg-rose-950/60 dark:border-rose-800/70 dark:text-rose-300';
 
-  const downloadBadgeClass = isPublic
-    ? 'bg-teal-50/90 hover:bg-teal-100/90 border-teal-300 text-teal-800 dark:bg-teal-950/70 dark:hover:bg-teal-900/80 dark:border-teal-800/80 dark:text-teal-300'
-    : isRegulatory
-    ? 'bg-violet-50/90 hover:bg-violet-100/90 border-violet-300 text-violet-800 dark:bg-violet-950/70 dark:hover:bg-violet-900/80 dark:border-violet-800/80 dark:text-violet-300'
-    : 'bg-rose-50/90 hover:bg-rose-100/90 border-rose-300 text-rose-800 dark:bg-rose-950/70 dark:hover:bg-rose-900/80 dark:border-rose-800/80 dark:text-rose-300';
-
-  const isAudioExhibit =
-    isAudio ||
-    Boolean(card.audio_file) ||
-    card.provenance.exhibit.includes('1348') ||
-    card.provenance.exhibit.includes('1349');
-
-  const { blobPdfUrl, blobAudioUrl } = useMemo(
-    () =>
-      resolveBlobUrls({
-        exhibit: card.provenance.exhibit,
-        page: card.provenance.page,
-        audioFile: card.audio_file || card.provenance.audio_file,
-        audioUrl: card.audio_url || card.provenance.audio_url,
-        filename: card.filename || card.provenance.filename,
-      }),
-    [card.provenance.exhibit, card.provenance.page, card.audio_file, card.provenance.audio_file, card.audio_url, card.provenance.audio_url, card.filename, card.provenance.filename]
-  );
-
-  const attachmentBlobUrl = useMemo(() => {
-    if (card.attachment?.filename) {
-      return resolveBlobUrl(`attachments/${card.attachment.filename}`);
-    }
-    if (card.attachment?.url) {
-      return resolveBlobUrl(card.attachment.url);
-    }
-    return '';
-  }, [card.attachment]);
-
   const isSpreadsheet =
     card.attachment?.type === 'xls' ||
     card.attachment?.type === 'xlsx' ||
     card.attachment?.type === 'xlsm';
 
   const resolvedImageUrl = card.image ? resolveBlobUrl(card.image) : '';
-
-  const downloadUrl =
-    isAttachmentDoc && attachmentBlobUrl
-      ? attachmentBlobUrl
-      : isAudioExhibit && blobAudioUrl
-      ? blobAudioUrl
-      : isPhoto && resolvedImageUrl
-      ? resolvedImageUrl
-      : blobPdfUrl;
-
-  const downloadFilename =
-    isAttachmentDoc && card.attachment?.filename
-      ? card.attachment.filename
-      : isAudioExhibit
-      ? card.audio_file || `${card.provenance.exhibit}.wav`
-      : `${card.provenance.exhibit}.pdf`;
 
   const pillItems = useMemo(() => {
     if (card.topics && card.topics.length > 0) {
@@ -219,23 +168,11 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
-          <a
-            href={downloadUrl}
-            download={downloadFilename}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-            title={`Download exhibit ${card.provenance.exhibit}`}
-            aria-label={`Download exhibit ${card.provenance.exhibit}`}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs group/dl ${downloadBadgeClass}`}
+          <span
+            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
           >
-            <Download className="w-3 h-3 transition-transform group-hover/dl:scale-115 shrink-0" />
-            <span>DOWNLOAD</span>
-            <span className="opacity-40 font-normal">•</span>
             <Highlight text={card.provenance.exhibit} query={searchQuery} />
-          </a>
+          </span>
         </div>
       </div>
 
