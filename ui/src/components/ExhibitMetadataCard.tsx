@@ -105,12 +105,12 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
         tabIndex={0}
         aria-expanded={false}
         aria-label="Expand Exhibit Metadata"
-        className={`glass-card rounded-2xl border border-white/90 p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 shadow-xs group select-none text-xs mono ${className}`}
+        className={`glass-card rounded-2xl border border-white/90 dark:border-zinc-800 p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 dark:hover:border-zinc-700 shadow-xs group select-none text-xs mono ${className}`}
       >
         {/* Header Row */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs mono text-slate-500 uppercase tracking-wider font-bold truncate">
+            <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
               EXHIBIT METADATA
             </span>
             {trackInfo && (
@@ -120,45 +120,45 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
                 {trackInfo.label}
               </span>
             )}
-            <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200/80 text-xs shrink-0">
+            <span className="font-semibold text-slate-900 dark:text-zinc-100 bg-slate-100/90 dark:bg-zinc-800 px-2 py-0.5 rounded border border-slate-200/80 dark:border-zinc-700 text-xs shrink-0">
               {exhibit}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[11px] mono text-slate-500 group-hover:text-slate-800 flex items-center gap-1 font-semibold transition-colors">
+            <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 group-hover:text-slate-800 dark:group-hover:text-zinc-200 flex items-center gap-1 font-semibold transition-colors">
               <span className="hidden sm:inline">EXPAND</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-transform duration-200" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-transform duration-200" />
             </span>
           </div>
         </div>
 
         {/* Compact Summary Row */}
-        <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 min-w-0 truncate text-slate-600">
-            <span className="font-semibold text-slate-800 truncate uppercase">
+        <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 truncate text-slate-600 dark:text-zinc-400">
+            <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate uppercase">
               {formatLabel}
             </span>
             {bates && (
               <>
-                <span className="text-slate-300 shrink-0">•</span>
-                <span className="text-slate-500 shrink-0">{bates}</span>
+                <span className="text-slate-300 dark:text-zinc-600 shrink-0">•</span>
+                <span className="text-slate-500 dark:text-zinc-400 shrink-0">{bates}</span>
               </>
             )}
             {!bates && (page || 1) && (
               <>
-                <span className="text-slate-300 shrink-0">•</span>
-                <span className="text-slate-500 shrink-0">{compactPageText}</span>
+                <span className="text-slate-300 dark:text-zinc-600 shrink-0">•</span>
+                <span className="text-slate-500 dark:text-zinc-400 shrink-0">{compactPageText}</span>
               </>
             )}
             {timestamp && (
               <>
-                <span className="text-slate-300 shrink-0">•</span>
-                <span className="text-slate-500 truncate">{timestamp}</span>
+                <span className="text-slate-300 dark:text-zinc-600 shrink-0">•</span>
+                <span className="text-slate-500 dark:text-zinc-400 truncate">{timestamp}</span>
               </>
             )}
           </div>
-          <span className="text-[11px] mono text-indigo-600 group-hover:text-indigo-800 font-medium shrink-0">
+          <span className="text-[11px] mono text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-800 dark:group-hover:text-indigo-300 font-medium shrink-0">
             Show metadata &rarr;
           </span>
         </div>
@@ -172,18 +172,18 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
       data-testid="exhibit-metadata-opened"
       role="region"
       aria-label="Exhibit Metadata"
-      className={`glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-3 text-xs mono border border-white/90 shadow-xs transition-all ${className}`}
+      className={`glass-card rounded-2xl p-4 sm:p-5 mb-5 space-y-3 text-xs mono border border-white/90 dark:border-zinc-800 shadow-xs transition-all ${className}`}
     >
       {/* Header Row with Collapse Button */}
       <button
         type="button"
         onClick={toggle}
-        className="w-full flex items-center justify-between gap-3 text-left group cursor-pointer focus:outline-hidden pb-2.5 border-b border-slate-100"
+        className="w-full flex items-center justify-between gap-3 text-left group cursor-pointer focus:outline-hidden pb-2.5 border-b border-slate-100 dark:border-zinc-800"
         aria-expanded={true}
         aria-label="Collapse Exhibit Metadata"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs mono text-slate-500 uppercase tracking-wider font-bold truncate">
+          <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
             EXHIBIT METADATA
           </span>
           {trackInfo && (
@@ -193,20 +193,20 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
               {trackInfo.label}
             </span>
           )}
-          <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200/80 text-xs shrink-0">
+          <span className="font-semibold text-slate-900 dark:text-zinc-100 bg-slate-100/90 dark:bg-zinc-800 px-2 py-0.5 rounded border border-slate-200/80 dark:border-zinc-700 text-xs shrink-0">
             {exhibit}
           </span>
         </div>
 
         <span className="text-[11px] mono text-slate-500 group-hover:text-slate-800 flex items-center gap-1 font-semibold shrink-0 transition-colors">
           <span className="hidden sm:inline">COLLAPSE</span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-transform duration-200 rotate-180" />
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-transform duration-200 rotate-180" />
         </span>
       </button>
 
       {/* Grid Fields */}
       <div className="space-y-2.5">
-        <div className="flex justify-between items-center text-slate-500 gap-2">
+        <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400 gap-2">
           <span>EXHIBIT ID:</span>
           <div className="flex items-center gap-1.5">
             {trackInfo && (
@@ -216,56 +216,56 @@ export const ExhibitMetadataCard: React.FC<ExhibitMetadataCardProps> = ({
                 {trackInfo.label}
               </span>
             )}
-            <span className="font-semibold text-slate-900 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200/80">
+            <span className="font-semibold text-slate-900 dark:text-zinc-100 bg-slate-100/90 dark:bg-zinc-800 px-2 py-0.5 rounded border border-slate-200/80 dark:border-zinc-700">
               {exhibit}
             </span>
           </div>
         </div>
 
-        <div className="flex justify-between items-center text-slate-500">
+        <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400">
           <span>EVIDENCE FORMAT:</span>
-          <span className="font-semibold text-slate-900 uppercase">
+          <span className="font-semibold text-slate-900 dark:text-zinc-100 uppercase">
             {formatLabel}
           </span>
         </div>
 
         {bates && (
-          <div className="flex justify-between items-center text-slate-500">
+          <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400">
             <span>BATES STAMP:</span>
-            <span className="font-semibold text-slate-800">{bates}</span>
+            <span className="font-semibold text-slate-800 dark:text-zinc-200">{bates}</span>
           </div>
         )}
 
         {audioFile ? (
-          <div className="flex justify-between items-center text-slate-500">
+          <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400">
             <span>AUDIO FILE:</span>
-            <span className="font-semibold text-purple-700 truncate max-w-[160px] sm:max-w-[280px]">
+            <span className="font-semibold text-purple-700 dark:text-purple-300 truncate max-w-[160px] sm:max-w-[280px]">
               {audioFile}
               {audioDuration ? ` (${audioDuration})` : ''}
             </span>
           </div>
         ) : (
-          <div className="flex justify-between items-center text-slate-500">
+          <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400">
             <span>PAGE REFERENCE:</span>
-            <span className="font-semibold text-slate-900">{pageRefText}</span>
+            <span className="font-semibold text-slate-900 dark:text-zinc-100">{pageRefText}</span>
           </div>
         )}
 
         {timestamp && (
-          <div className="flex justify-between items-center text-slate-500">
+          <div className="flex justify-between items-center text-slate-500 dark:text-zinc-400">
             <span>TIMESTAMP:</span>
-            <span className="text-slate-700">{timestamp}</span>
+            <span className="text-slate-700 dark:text-zinc-300">{timestamp}</span>
           </div>
         )}
 
         {displayTags.length > 0 && (
-          <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-slate-500 text-[10px]">EVIDENCE TAGS:</span>
+          <div className="pt-2 border-t border-slate-200/60 dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-slate-500 dark:text-zinc-400 text-[10px]">EVIDENCE TAGS:</span>
             <div className="flex flex-wrap gap-1 justify-end">
               {displayTags.slice(0, 6).map((tag, i) => (
                 <span
                   key={i}
-                  className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80"
+                  className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700"
                 >
                   {tag}
                 </span>

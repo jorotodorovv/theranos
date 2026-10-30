@@ -31,7 +31,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos',
     short: 'Elizabeth Holmes',
     photo: 'avatars/elizabeth_holmes.jpg',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 1,
   },
   'Sunny Balwani': {
@@ -39,7 +39,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos',
     short: 'Sunny Balwani',
     photo: 'avatars/sunny_balwani.png',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 2,
   },
   'Ramesh Sunny Balwani': {
@@ -47,7 +47,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos',
     short: 'Sunny Balwani',
     photo: 'avatars/sunny_balwani.png',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 2,
   },
   'Tyler Shultz': {
@@ -79,7 +79,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Dick Kovacevich',
     photo: 'avatars/dick_kovacevich.jpg',
-    gradient: 'from-slate-800 to-indigo-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 6,
   },
   'Richard Kovacevich': {
@@ -87,7 +87,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Dick Kovacevich',
     photo: 'avatars/dick_kovacevich.jpg',
-    gradient: 'from-slate-800 to-indigo-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 6,
   },
   'Gary Roughead': {
@@ -95,7 +95,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Adm. Gary Roughead',
     photo: 'avatars/gary_roughead.jpg',
-    gradient: 'from-blue-800 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 7,
   },
   'James Mattis': {
@@ -103,7 +103,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Gen. James Mattis',
     photo: 'avatars/james_mattis.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 8,
   },
   'General James Mattis': {
@@ -111,7 +111,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Gen. James Mattis',
     photo: 'avatars/james_mattis.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 8,
   },
   'Gen. James Mattis': {
@@ -119,7 +119,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Gen. James Mattis',
     photo: 'avatars/james_mattis.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 8,
   },
   'David Boies': {
@@ -127,7 +127,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Boies Schiller Flexner',
     short: 'David Boies',
     photo: 'avatars/david_boies.jpg',
-    gradient: 'from-slate-800 to-indigo-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 9,
   },
   'George Shultz': {
@@ -135,7 +135,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'George Shultz',
     photo: 'avatars/george_shultz.jpg',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 10,
   },
   'William J. Perry': {
@@ -143,7 +143,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'William J. Perry',
     photo: 'avatars/william_perry.jpg',
-    gradient: 'from-slate-800 to-blue-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 11,
   },
   'Henry Kissinger': {
@@ -159,7 +159,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Sam Nunn',
     photo: 'avatars/sam_nunn.jpg',
-    gradient: 'from-slate-800 to-indigo-900',
+    gradient: 'from-zinc-800 to-zinc-900',
     importance: 13,
   },
   'William Foege': {
@@ -183,7 +183,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Board',
     short: 'Riley Bechtel',
     photo: 'avatars/riley_bechtel.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 15,
   },
   'John Carreyrou': {
@@ -191,7 +191,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Wall Street Journal',
     short: 'John Carreyrou',
     photo: 'avatars/john_carreyrou.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 16,
   },
   'Joseph Rago / The Wall Street Journal': {
@@ -362,7 +362,7 @@ export const KNOWN_ACTORS: Record<
     org: 'Theranos Legal',
     short: 'Scott Marmer',
     photo: 'avatars/scott_marmer.jpg',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 28,
   },
   'Craig Lipset': {
@@ -391,7 +391,7 @@ export const KNOWN_ACTORS: Record<
     role: 'Audio Interviewer',
     org: 'Press Interview',
     short: 'Interviewer',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 30,
   },
   'Craig Hall': {
@@ -405,7 +405,7 @@ export const KNOWN_ACTORS: Record<
     role: 'Participant',
     org: 'Trial Audio Exhibit',
     short: 'Participant',
-    gradient: 'from-slate-700 to-slate-900',
+    gradient: 'from-zinc-700 to-zinc-900',
     importance: 30,
   },
   'Investor Questioner': {
@@ -447,13 +447,13 @@ export const KNOWN_ACTORS: Record<
     role: 'Corporate Entity',
     org: 'Palo Alto Headquarters',
     short: 'Theranos, Inc.',
-    gradient: 'from-slate-800 to-slate-950',
+    gradient: 'from-zinc-800 to-zinc-950',
     importance: 30,
   },
 };
 
 export const DEFAULT_GRADIENTS = [
-  'from-slate-700 to-slate-900',
+  'from-zinc-700 to-zinc-900',
   'from-teal-700 to-slate-900',
   'from-indigo-700 to-slate-900',
   'from-rose-700 to-slate-900',

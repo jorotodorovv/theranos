@@ -5,7 +5,12 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+}
+
+.dark {
+  color-scheme: dark;
 }
 
 html {
@@ -36,6 +41,12 @@ html.lenis body {
   box-shadow: 0 12px 40px 0 rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
+.dark .glass-panel {
+  background: rgba(20, 20, 22, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 .glass-card {
   background: rgba(255, 255, 255, 0.52);
   backdrop-filter: blur(20px) saturate(160%);
@@ -45,9 +56,21 @@ html.lenis body {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.dark .glass-card {
+  background: rgba(28, 28, 31, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
 .glass-card:hover {
   background: rgba(255, 255, 255, 0.75);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.dark .glass-card:hover {
+  background: rgba(38, 38, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .ambient-orb {
@@ -59,10 +82,19 @@ html.lenis body {
   pointer-events: none;
 }
 
+.dark .ambient-orb {
+  opacity: 0.18;
+}
+
 /* Evidence Chat Bubble Styles for Deck & Inspector Drawer */
 .bubble-sunny {
   background-color: #e9e9eb;
   color: #000000;
+}
+
+.dark .bubble-sunny {
+  background-color: #27272a;
+  color: #f4f4f5;
 }
 
 .bubble-elizabeth {
@@ -74,6 +106,11 @@ html.lenis body {
 .shadow-xs,
 .shadow-2xs {
   box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+}
+
+.dark .shadow-xs,
+.dark .shadow-2xs {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
 }
 
 .backdrop-blur-xs {
@@ -138,6 +175,13 @@ html.lenis body {
   background: rgba(148, 163, 184, 0.6);
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
 /* Search term highlight inside evidence cards */
 mark.search-hit {
   background: rgba(250, 204, 21, 0.55);
@@ -145,4 +189,37 @@ mark.search-hit {
   border-radius: 3px;
   padding: 0 1px;
   box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+
+.dark mark.search-hit {
+  background: rgba(234, 179, 8, 0.38);
+  color: #fef08a;
+  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.3);
+}
+
+/* View Transitions API theme transition styling from ui-catalog */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: reveal-circle 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes reveal-circle {
+  from {
+    clip-path: circle(0% at var(--x, 100%) var(--y, 0%));
+  }
+  to {
+    clip-path: circle(var(--r, 150%) at var(--x, 100%) var(--y, 0%));
+  }
 }
