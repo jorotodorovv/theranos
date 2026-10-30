@@ -87,6 +87,7 @@ function TimelineApp() {
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
   // Debounce search input (350ms) so typing phrases fires 1 database query instead of 1 per keystroke
   useEffect(() => {
@@ -243,6 +244,7 @@ function TimelineApp() {
 
     if (!needsColdDetail) return;
 
+    setIsLoadingDetail(true);
     try {
       const res = await fetch(`/api/timeline?cardId=${encodeURIComponent(card.id)}`);
       if (!res.ok) return;
@@ -253,6 +255,8 @@ function TimelineApp() {
       }
     } catch {
       // Keep the immediate summary card view if offline
+    } finally {
+      setIsLoadingDetail(false);
     }
   }, []);
 
@@ -450,6 +454,7 @@ function TimelineApp() {
       <ForensicInspectorDrawer
         data={inspectorData}
         onClose={() => setInspectorData(null)}
+        isLoadingDetail={isLoadingDetail}
       />
     </div>
   );

@@ -68,6 +68,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   const isPhoto = Boolean(card.image);
   const isAttachmentDoc = isDocument && Boolean(card.attachment);
 
+  const isDeliberationReplay =
+    isAudio &&
+    (card.provenance.exhibit.startsWith('Trial Exh. 1348-') ||
+      card.provenance.exhibit === 'Trial Exh. 1349-1');
+  const quoteText = card.anchor_quote || (isAudio ? card.transcript : undefined);
+
   const isPublic = card.track === 'public_representation';
   const isRegulatory = card.track === 'regulatory';
 
@@ -80,11 +86,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     ? 'hover:border-violet-500/60'
     : 'hover:border-rose-500/60';
 
-  const badgeBgClass = isPublic
-    ? 'bg-teal-50/80 border-teal-200/70 text-teal-700 dark:bg-teal-950/60 dark:border-teal-800/70 dark:text-teal-300'
-    : isRegulatory
-    ? 'bg-violet-50/80 border-violet-200/70 text-violet-700 dark:bg-violet-950/60 dark:border-violet-800/70 dark:text-violet-300'
-    : 'bg-rose-50/80 border-rose-200/70 text-rose-700 dark:bg-rose-950/60 dark:border-rose-800/70 dark:text-rose-300';
+
 
   const isSpreadsheet =
     card.attachment?.type === 'xls' ||
@@ -125,7 +127,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           {isAudio && (
             <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 dark:bg-purple-950/60 dark:border-purple-800/70 dark:text-purple-300 font-semibold text-[10px] flex items-center gap-1">
               <Headphones className="w-2.5 h-2.5" />
-              {card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}
+              AUDIO
             </span>
           )}
           {isPhoto && (
@@ -168,11 +170,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
-          <span
-            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
-          >
-            <Highlight text={card.provenance.exhibit} query={searchQuery} />
-          </span>
+
         </div>
       </div>
 
@@ -189,10 +187,12 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
-              {card.audio_file || 'Investor Call Audio Clip'}
+              {card.audio_file || (isDeliberationReplay ? 'Investor Call Audio Clip' : 'Courtroom Audio Recording')}
             </div>
             <div className="text-[10px] text-purple-700 dark:text-purple-300 mono font-medium truncate">
-              Jury Deliberation Replay • {card.provenance.bates || 'SEC-0000060'}
+              {isDeliberationReplay
+                ? `Jury Deliberation Replay • ${card.provenance.bates || 'SEC-0000060'}`
+                : `Court Audio Recording • ${card.provenance.bates || card.provenance.exhibit}`}
               {card.audio_duration ? ` • ${card.audio_duration}` : ''}
             </div>
           </div>
@@ -302,9 +302,9 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
         )
       ) : (
         /* Verbatim Direct Quote for Emails, Documents, Court Transcripts */
-        card.anchor_quote && (
+        quoteText && (
           <blockquote className="text-xs text-slate-600 dark:text-zinc-300 italic leading-relaxed mb-3.5 pl-3 border-l-2 border-slate-300 dark:border-zinc-700 line-clamp-4">
-            "<Highlight text={card.anchor_quote} query={searchQuery} />"
+            "<Highlight text={quoteText} query={searchQuery} />"
           </blockquote>
         )
       )}

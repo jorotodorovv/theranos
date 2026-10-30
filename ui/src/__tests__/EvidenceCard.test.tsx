@@ -5,7 +5,7 @@ import { EvidenceCard } from '../components/EvidenceCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
 import type { TimelineCard, SelectedInspectorData } from '../types';
 
-describe('EvidenceCard Exhibit Badge', () => {
+describe('EvidenceCard Exhibit Badge and Header', () => {
   const sampleCard: TimelineCard = {
     id: 'test-card-7403',
     track: 'private_reality',
@@ -28,18 +28,19 @@ describe('EvidenceCard Exhibit Badge', () => {
     messages: [],
   };
 
-  it('renders clean exhibit badge in header without download button', () => {
+  it('omits exhibit badge on card header in favor of details drawer and has no download button', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
 
-    expect(html).toContain('Trial Exh. 7403');
+    // Exhibit badge removed from card header (trial number visible in details drawer)
+    expect(html).not.toContain('Trial Exh. 7403');
     expect(html).not.toContain('DOWNLOAD');
     expect(html).not.toContain('aria-label="Download exhibit');
     expect(html).not.toContain('download="Trial Exh. 7403.pdf"');
   });
 
-  it('uses track-colored styling on exhibit badge', () => {
+  it('renders channel type indicator (DOC) in card header', () => {
     const publicCard: TimelineCard = {
       ...sampleCard,
       track: 'public_representation',
@@ -47,8 +48,7 @@ describe('EvidenceCard Exhibit Badge', () => {
     const html = renderToString(
       <EvidenceCard card={publicCard} onSelect={() => {}} />
     );
-    expect(html).toContain('bg-teal-50/80');
-    expect(html).toContain('text-teal-700');
+    expect(html).toContain('DOC');
   });
 });
 
@@ -65,7 +65,7 @@ describe('ForensicInspectorDrawer Clean Header', () => {
     filename: 'Trial Exh. 7403.pdf',
   };
 
-  it('renders official court document header without download button', () => {
+  it('renders official court document header with trial exhibit number and without download button', () => {
     const html = renderToString(
       <ForensicInspectorDrawer data={sampleData} onClose={() => {}} />
     );
@@ -73,6 +73,7 @@ describe('ForensicInspectorDrawer Clean Header', () => {
     expect(html).not.toContain('DOWNLOAD EXHIBIT');
     expect(html).toContain('OFFICIAL COURT DOCUMENT ADMISSION');
     expect(html).toContain('U.S. v. HOLMES');
+    expect(html).toContain('Trial Exh. 7403');
   });
 
   it('renders clean audio header without download button', () => {

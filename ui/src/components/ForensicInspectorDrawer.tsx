@@ -18,6 +18,7 @@ import {
   Newspaper,
   Camera,
   Info,
+  Loader2,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
@@ -39,6 +40,7 @@ interface ForensicInspectorDrawerProps {
   data: SelectedInspectorData | null;
   onClose: () => void;
   blobBaseUrl?: string;
+  isLoadingDetail?: boolean;
 }
 
 const TRACK_META: Record<
@@ -79,6 +81,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   data,
   onClose,
   blobBaseUrl = DEFAULT_BLOB_BASE_URL,
+  isLoadingDetail = false,
 }) => {
   const [audioError, setAudioError] = useState(false);
 
@@ -134,7 +137,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     Boolean(data.attachment);
 
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
-  const hasTranscriptPdf = isAudioExhibit && Boolean(data.exhibit.includes('1348') || data.exhibit.includes('1349'));
   const isDeliberationReplay = isAudioExhibit && (data.exhibit.startsWith('Trial Exh. 1348-') || data.exhibit === 'Trial Exh. 1349-1');
 
   const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
@@ -379,7 +381,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               </div>
 
               {/* Structured Verbatim Transcript with Speaker Turns */}
-              {transcriptTurns.length > 0 && (
+              {transcriptTurns.length > 0 ? (
                 <div className="space-y-2.5 pt-1">
                   <div className="flex items-center justify-between text-xs font-semibold mono text-slate-700 dark:text-zinc-300 pb-1.5 border-b border-slate-200/70 dark:border-zinc-800">
                     <span className="flex items-center gap-1.5">
@@ -423,7 +425,18 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     })}
                   </div>
                 </div>
-              )}
+              ) : isAudioExhibit ? (
+                isLoadingDetail ? (
+                  <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-800/70 flex items-center justify-center gap-2.5 text-xs mono text-purple-700 dark:text-purple-300">
+                    <Loader2 className="w-4 h-4 animate-spin text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span>Loading complete court verbatim transcript...</span>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400 italic">
+                    Verbatim transcript turns are not available for this recording.
+                  </div>
+                )
+              ) : null}
             </div>
           ) : isPhotoExhibit ? (
             /* 2. COURTROOM PHOTOGRAPH / PDF WITH IMAGE VIEW */
@@ -780,17 +793,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>OPEN RAW AUDIO</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                {hasTranscriptPdf && (
-                  <a
-                    href={blobPdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 dark:border-zinc-700 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors border"
-                  >
-                    <span>OPEN TRANSCRIPT PDF</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
                 <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
                   Exhibit URL: {blobAudioUrl}
                 </p>
