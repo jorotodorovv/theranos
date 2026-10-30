@@ -25,3 +25,4 @@ node_modules/
 ui/db/*.db
 *.db-wal
 *.db-shm
+.ai_cache/

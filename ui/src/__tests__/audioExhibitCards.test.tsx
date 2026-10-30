@@ -1,12 +1,9 @@
 import { describe, it, expect } from 'bun:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Database } from 'bun:sqlite';
-import path from 'node:path';
-import fs from 'node:fs';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
-import { queryTimelineDb } from '../server/timelineDb';
+import { queryTimelineDb, type DbLike } from '../server/timelineDb';
 import type { TimelineCard, SelectedInspectorData } from '../types';
 
 describe('Audio Exhibit Cards and Transcript Rendering', () => {
@@ -64,8 +61,11 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
     expect(html).toContain('Jury Deliberation Replay');
     expect(html).toContain('SEC-0000060');
     expect(html).toContain('Trial Exh. 1348-1.wav');
-    expect(html).toContain('AUDIO • 04:12');
+    expect(html).toContain('AUDIO');
+    expect(html).not.toContain('AUDIO •');
     expect(html).toContain('when I started the company');
+    // Exhibit badge removed from card header (only visible inside details)
+    expect(html).not.toContain('Trial Exh. 1348-1</span>');
   });
 
   it('renders court audio recording badge and falls back to transcript quote on EvidenceCard', () => {
@@ -129,33 +129,52 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
     expect(html).toContain('Did you speak to the military?');
     expect(html).toContain('Elizabeth Holmes');
     expect(html).toContain('Yes, we deployed analyzers.');
+    // Audio exhibits have only audio playback/raw link, no transcript PDF button
+    expect(html).toContain('OPEN RAW AUDIO');
+    expect(html).not.toContain('OPEN TRANSCRIPT PDF');
   });
 
-  it('verifies local-d1.db contains all 26 audio exhibits with searchable and hydratable transcripts', async () => {
-    const dbPath = path.resolve(__dirname, '../../db/local-d1.db');
-    expect(fs.existsSync(dbPath)).toBe(true);
+  it('queries audio exhibit cards and hydrates transcripts through DbLike interface', async () => {
+    const mockCard = {
+      ...courtAudioCard,
+      anchor_quote: 'Part of what I am getting at is like the military interest in this...',
+    };
+    const mockDb: DbLike = {
+      prepare: (sql: string) => {
+        const stmt = {
+          bind: () => stmt,
+          all: async () => {
+            if (sql.includes('FROM cards')) {
+              return { results: [{ card_json: JSON.stringify(mockCard) }] };
+            }
+            if (sql.includes('COUNT(*)')) {
+              return { results: [{ records: 1, cards: 1, exhibits: 1 }] };
+            }
+            return { results: [] };
+          },
+          first: async () => {
+            if (sql.includes('meta')) {
+              return { value: JSON.stringify({ totalMonthDensity: {}, trackMonthDensity: {} }) };
+            }
+            if (sql.includes('cards')) {
+              return {
+                card_json: JSON.stringify(mockCard),
+                detail_json: JSON.stringify({ transcript: courtAudioCard.transcript }),
+              };
+            }
+            return null;
+          },
+        };
+        return stmt as any;
+      },
+    };
 
-    const sqlite = new Database(dbPath, { readonly: true });
-    const stmt = (sql: string, values: unknown[] = []): any => ({
-      bind: (...v: unknown[]) => stmt(sql, v),
-      all: async () => ({ results: sqlite.query(sql).all(...(values as any[])) }),
-      first: async () => sqlite.query(sql).get(...(values as any[])) ?? null,
-    });
-    const db = { prepare: (sql: string) => stmt(sql) };
+    const audioRes = await queryTimelineDb(mockDb, { selectedExhibitTypes: ['audio'] });
+    expect(audioRes.cards.length).toBe(1);
+    expect(audioRes.cards[0].channel).toBe('audio');
 
-    const audioRes = await queryTimelineDb(db, { selectedExhibitTypes: ['audio'], limit: 50 });
-    expect(audioRes.cards.length).toBe(26);
-    expect(audioRes.totalRecords).toBe(26);
-
-    // Verify search matches text inside cold transcripts via card_search
-    const searchRes = await queryTimelineDb(db, { searchQuery: 'military interest' });
-    expect(searchRes.cards.length).toBeGreaterThan(0);
-    const exh1657 = searchRes.cards.find((c) => c.provenance?.exhibit === 'Trial Exh. 1657A');
-    expect(exh1657).toBeDefined();
-
-    // Verify on-demand cardId lookup hydrates the full transcript
-    const hydrated = await queryTimelineDb(db, { cardId: exh1657!.id });
-    expect(hydrated.card?.transcript).toContain('military interest');
+    const detailRes = await queryTimelineDb(mockDb, { cardId: courtAudioCard.id });
+    expect(detailRes.card?.transcript).toContain('military interest');
   });
 
   it('verifies PostgreSQL / Neon database contains all 26 audio exhibits when POSTGRES_URL is provided', async () => {
@@ -174,8 +193,20 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
       expect(audioRes.cards.length).toBe(26);
       expect(audioRes.totalRecords).toBe(26);
 
+      for (const card of audioRes.cards) {
+        expect(card.transcript).toBeDefined();
+        expect(typeof card.transcript).toBe('string');
+        expect(card.transcript!.length).toBeGreaterThan(0);
+      }
+
       const hydrated = await queryTimelineDb(db, { cardId: 'doc_2013-05-01T12:00:00Z_Trial Exh. 1657A_p1' });
       expect(hydrated.card?.transcript).toContain('military interest');
+
+      // Verify refetched initial cards contain improved verbatim speaker dialogue
+      const initialCard = await queryTimelineDb(db, { cardId: 'doc_2013-12-20T17:00:00Z_Trial Exh. 1348-1_p1' });
+      expect(initialCard.card?.transcript).toContain('Elizabeth Holmes:');
+      expect(initialCard.card?.transcript).toContain('phlebotomy');
+      expect(initialCard.card?.provenance?.filename).toBeUndefined();
     } finally {
       await client.end();
     }

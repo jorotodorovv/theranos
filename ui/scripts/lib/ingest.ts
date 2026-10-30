@@ -164,7 +164,10 @@ export function splitCardPayload(card: TimelineCard): {
   }
   if (card.transcript) {
     detail.transcript = card.transcript;
-    delete summaryCard.transcript;
+    // Keep verbatim transcript on audio cards so it is always present in card_json
+    if (card.channel !== 'audio') {
+      delete summaryCard.transcript;
+    }
     hasDetail = true;
   }
   if (card.body) {

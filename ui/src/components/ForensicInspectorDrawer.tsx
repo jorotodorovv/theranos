@@ -137,7 +137,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     Boolean(data.attachment);
 
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
-  const hasTranscriptPdf = isAudioExhibit && Boolean(data.exhibit.includes('1348') || data.exhibit.includes('1349'));
   const isDeliberationReplay = isAudioExhibit && (data.exhibit.startsWith('Trial Exh. 1348-') || data.exhibit === 'Trial Exh. 1349-1');
 
   const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
@@ -794,17 +793,6 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <span>OPEN RAW AUDIO</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                {hasTranscriptPdf && (
-                  <a
-                    href={blobPdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 text-xs mono font-medium flex items-center justify-center gap-2 hover:bg-slate-200 transition-colors border border-slate-200"
-                  >
-                    <span>OPEN TRANSCRIPT PDF</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
                 <p className="text-[10px] text-slate-400 mono text-center mt-2 truncate">
                   Exhibit URL: {blobAudioUrl}
                 </p>

@@ -86,11 +86,6 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     ? 'hover:border-violet-500/60'
     : 'hover:border-rose-500/60';
 
-  const badgeBgClass = isPublic
-    ? 'bg-teal-50/80 border-teal-200/70 text-teal-700'
-    : isRegulatory
-    ? 'bg-violet-50/80 border-violet-200/70 text-violet-700'
-    : 'bg-rose-50/80 border-rose-200/70 text-rose-700';
 
   const isSpreadsheet =
     card.attachment?.type === 'xls' ||
@@ -131,7 +126,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
           {isAudio && (
             <span className="px-2 py-0.5 rounded-full bg-purple-50/90 border border-purple-200/80 text-purple-700 font-semibold text-[10px] flex items-center gap-1">
               <Headphones className="w-2.5 h-2.5" />
-              {card.audio_duration ? `AUDIO • ${card.audio_duration}` : 'AUDIO'}
+              AUDIO
             </span>
           )}
           {isPhoto && (
@@ -174,11 +169,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
               <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
-          <span
-            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${badgeBgClass}`}
-          >
-            <Highlight text={card.provenance.exhibit} query={searchQuery} />
-          </span>
+
         </div>
       </div>
 
