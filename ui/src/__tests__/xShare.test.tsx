@@ -205,7 +205,7 @@ describe('EvidenceCard X Sharing UI', () => {
     messages: [],
   };
 
-  it('renders X POST button in card header next to download button', () => {
+  it('renders X POST button in card header next to exhibit badge', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
