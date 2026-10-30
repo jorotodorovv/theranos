@@ -52,7 +52,7 @@ function getPreviewMessages(card: TimelineCard): SessionMessage[] {
   return msgs.slice(0, 2);
 }
 
-export const EvidenceCard: React.FC<EvidenceCardProps> = ({
+const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   card,
   onSelect,
   selectedActors = [],
@@ -116,7 +116,7 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden transition-all ios-font group ${trackBorderClass}`}
+      className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden ios-font group ${trackBorderClass}`}
     >
       {/* Top Header Row */}
       <div className="flex items-start sm:items-center justify-between text-xs mono text-slate-400 dark:text-zinc-500 mb-2 gap-2">
@@ -392,3 +392,6 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
     </div>
   );
 };
+
+// Cards are re-rendered by the deck on every scroll-window change; skip the ones whose props are unchanged
+export const EvidenceCard = React.memo(EvidenceCardImpl);

@@ -1,10 +1,18 @@
 /* View Transitions API theme transition styling */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
   overflow: hidden;
   backface-visibility: hidden;
+  contain: layout style paint;
 }
 
 ::view-transition-old(root) {
@@ -13,12 +21,13 @@
 
 ::view-transition-new(root) {
   z-index: 9999;
-  animation: reveal-circle 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: clip-path;
+  animation: reveal-circle var(--vt-duration, 0.35s) var(--vt-easing, cubic-bezier(0.4, 0, 0.2, 1)) both;
 }
 
 @keyframes reveal-circle {
   from {
-    clip-path: circle(0% at var(--x, 100%) var(--y, 0%));
+    clip-path: circle(0px at var(--x, 100%) var(--y, 0%));
   }
   to {
     clip-path: circle(var(--r, 150%) at var(--x, 100%) var(--y, 0%));

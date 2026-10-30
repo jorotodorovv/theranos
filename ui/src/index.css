@@ -49,21 +49,23 @@ html.lenis body {
 
 .glass-card {
   background: rgba(255, 255, 255, 0.52);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  /* No backdrop-filter here: dozens of cards each re-blurring the page behind them on every scroll
+     frame is what tanked the frame rate. The background is nudged more opaque to compensate. */
+  background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .glass-card {
-  background: rgba(28, 28, 31, 0.72);
+  background: rgba(28, 28, 31, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .glass-card:hover {
-  background: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
@@ -76,14 +78,19 @@ html.lenis body {
 .ambient-orb {
   position: fixed;
   border-radius: 50%;
-  filter: blur(100px);
+  /* Radial mask produces the same soft ambient glow as filter: blur(100px) without rasterizing
+     three massive Gaussian blur surfaces on scroll or when theme colors change. */
+  -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
   z-index: -1;
-  opacity: 0.38;
+  opacity: 0.42;
   pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .dark .ambient-orb {
-  opacity: 0.18;
+  opacity: 0.2;
 }
 
 /* Evidence Chat Bubble Styles for Deck & Inspector Drawer */
@@ -197,6 +204,16 @@ mark.search-hit {
   box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.3);
 }
 
+/* Suppress per-element CSS transitions while switching themes so thousands of nodes do not
+   simultaneously interpolate background-color, border-color, color, and box-shadow, and so
+   View Transitions capture the final target theme state immediately. */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
 /* View Transitions API theme transition styling from ui-catalog */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -204,6 +221,7 @@ mark.search-hit {
   mix-blend-mode: normal;
   overflow: hidden;
   backface-visibility: hidden;
+  contain: layout style paint;
 }
 
 ::view-transition-old(root) {
@@ -212,12 +230,13 @@ mark.search-hit {
 
 ::view-transition-new(root) {
   z-index: 9999;
-  animation: reveal-circle 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: clip-path;
+  animation: reveal-circle var(--vt-duration, 0.35s) var(--vt-easing, cubic-bezier(0.4, 0, 0.2, 1)) both;
 }
 
 @keyframes reveal-circle {
   from {
-    clip-path: circle(0% at var(--x, 100%) var(--y, 0%));
+    clip-path: circle(0px at var(--x, 100%) var(--y, 0%));
   }
   to {
     clip-path: circle(var(--r, 150%) at var(--x, 100%) var(--y, 0%));
