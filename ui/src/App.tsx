@@ -65,19 +65,31 @@ function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
   };
 }
 
+// In-memory cache for full hydrated card details (cold inspector payload)
+const cardDetailCache = new Map<string, TimelineCard>();
+
 function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  // Immediate UI filter state keeps UI (checkboxes, pills, dropdowns) at 60fps
   const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
   const [selectedActors, setSelectedActors] = useState<string[]>([]);
   const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<TimelineTrack>('all');
 
+  // Debounced filter state passed to query engine to batch rapid filter changes into 1 request
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    dateRange: selectedDateRange,
+    actors: selectedActors,
+    exhibitTypes: selectedExhibitTypes,
+    track: selectedTrack,
+  });
+
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
-  // Debounce search input so typing a phrase fires 1 database query instead of 1 per keystroke
+  // Debounce search input (350ms) so typing phrases fires 1 database query instead of 1 per keystroke
   useEffect(() => {
     if (!searchQuery.trim()) {
       setDebouncedSearchQuery('');
@@ -85,9 +97,44 @@ function TimelineApp() {
     }
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
-    }, 250);
+    }, 350);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  const handleImmediateSearch = useCallback((query: string) => {
+    setSearchQuery(query);
+    setDebouncedSearchQuery(query);
+  }, []);
+
+  // Debounce rapid filter adjustments (e.g. multi-selecting actors or exhibit types) by 200ms
+  useEffect(() => {
+    const isCleared =
+      !selectedDateRange &&
+      selectedActors.length === 0 &&
+      selectedExhibitTypes.length === 0 &&
+      selectedTrack === 'all';
+
+    if (isCleared) {
+      setDebouncedFilters({
+        dateRange: null,
+        actors: [],
+        exhibitTypes: [],
+        track: 'all',
+      });
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setDebouncedFilters({
+        dateRange: selectedDateRange,
+        actors: selectedActors,
+        exhibitTypes: selectedExhibitTypes,
+        track: selectedTrack,
+      });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [selectedDateRange, selectedActors, selectedExhibitTypes, selectedTrack]);
 
   // Initialize luxurious smooth scrolling with an amplified, elongated slide glide and viscous drag
   const lenisRef = useSmoothScroll({
@@ -113,10 +160,10 @@ function TimelineApp() {
     fetchNextPage,
   } = useTimelineDeck({
     searchQuery: debouncedSearchQuery,
-    selectedDateRange,
-    selectedActors,
-    selectedExhibitTypes,
-    selectedTrack,
+    selectedDateRange: debouncedFilters.dateRange,
+    selectedActors: debouncedFilters.actors,
+    selectedExhibitTypes: debouncedFilters.exhibitTypes,
+    selectedTrack: debouncedFilters.track,
   });
 
   // Keep smooth scroll boundaries updated when cards load or filter sets change
@@ -129,20 +176,27 @@ function TimelineApp() {
     }
   }, [cards.length, loading, lenisRef]);
 
-  // Preload exhibit card pages ahead of viewport scroll for zero-lag smooth infinite streaming
+  // Preload exhibit card pages ahead of viewport scroll with animation-frame throttle
   useEffect(() => {
     if (!hasNextPage || isFetchingNextPage || loading) return;
 
+    let scheduled = false;
     const handlePreloadAhead = () => {
-      const scrollY = window.scrollY;
-      const viewportHeight = window.innerHeight;
-      const totalDocHeight = document.documentElement.scrollHeight;
-      const distanceToBottom = totalDocHeight - (scrollY + viewportHeight);
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        if (!hasNextPage || isFetchingNextPage || loading) return;
+        const scrollY = window.scrollY;
+        const viewportHeight = window.innerHeight;
+        const totalDocHeight = document.documentElement.scrollHeight;
+        const distanceToBottom = totalDocHeight - (scrollY + viewportHeight);
 
-      // Preload threshold: within 1400px of bottom triggers next page ahead of scroll
-      if (distanceToBottom <= 1400) {
-        fetchNextPage();
-      }
+        // Preload threshold: within 1400px of bottom triggers next page ahead of scroll
+        if (distanceToBottom <= 1400) {
+          fetchNextPage();
+        }
+      });
     };
 
     window.addEventListener('scroll', handlePreloadAhead, { passive: true });
@@ -173,7 +227,14 @@ function TimelineApp() {
     setSelectedExhibitTypes([]);
   };
 
-  const handleSelectCard = async (card: TimelineCard) => {
+  const handleSelectCard = useCallback(async (card: TimelineCard) => {
+    // If full hydrated details were previously loaded, use immediate cache (0 API / 0 DB requests)
+    const cachedCard = cardDetailCache.get(card.id);
+    if (cachedCard) {
+      setInspectorData(cardToInspectorData(cachedCard));
+      return;
+    }
+
     setInspectorData(cardToInspectorData(card));
 
     const needsColdDetail =
@@ -189,6 +250,7 @@ function TimelineApp() {
       if (!res.ok) return;
       const payload = (await res.json()) as TimelineApiResponse;
       if (payload.card && payload.card.id === card.id) {
+        cardDetailCache.set(card.id, payload.card);
         setInspectorData(cardToInspectorData(payload.card));
       }
     } catch {
@@ -196,14 +258,28 @@ function TimelineApp() {
     } finally {
       setIsLoadingDetail(false);
     }
-  };
+  }, []);
+
+  const handleResetAll = useCallback(() => {
+    setSelectedDateRange(null);
+    setSelectedActors([]);
+    setSelectedExhibitTypes([]);
+    setSelectedTrack('all');
+    setDebouncedFilters({
+      dateRange: null,
+      actors: [],
+      exhibitTypes: [],
+      track: 'all',
+    });
+    scrollToTop();
+  }, []);
 
   return (
-    <div className="relative min-h-screen text-slate-900 bg-[#f8fafc]">
+    <div className="relative min-h-screen text-slate-900 dark:text-zinc-100 bg-[#f8fafc] dark:bg-gradient-to-b dark:from-[#141416] dark:via-[#0d0d0f] dark:to-[#070708]">
       {/* Ambient Cleanroom Glass Glow Orbs */}
-      <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 -top-32 -left-32"></div>
-      <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 top-1/3 -right-24"></div>
-      <div className="ambient-orb w-[360px] h-[360px] sm:w-[750px] sm:h-[750px] bg-rose-100/35 -bottom-48 left-1/4"></div>
+      <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 dark:bg-zinc-800/35 -top-32 -left-32"></div>
+      <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 dark:bg-zinc-700/25 top-1/3 -right-24"></div>
+      <div className="ambient-orb w-[360px] h-[360px] sm:w-[750px] sm:h-[750px] bg-rose-100/35 dark:bg-neutral-800/30 -bottom-48 left-1/4"></div>
 
       {/* Navigation Bar */}
       <Navbar
@@ -218,11 +294,8 @@ function TimelineApp() {
         selectedTrack={selectedTrack}
         setSelectedTrack={setSelectedTrack}
         trackTotals={trackTotals}
-        onResetAll={() => {
-          setSelectedDateRange(null);
-          setSelectedTrack('all');
-          scrollToTop();
-        }}
+        onSearchSubmit={handleImmediateSearch}
+        onResetAll={handleResetAll}
         actorProfiles={actorProfiles}
         totals={totals}
         actorScopeRecords={actorScopeRecords}
@@ -236,28 +309,28 @@ function TimelineApp() {
       <main className="max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-10 pb-20">
         {loading && cards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 sm:py-32 space-y-3 text-center px-4">
-            <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
-            <span className="text-xs mono text-slate-500">
+            <Loader2 className="w-8 h-8 animate-spin text-slate-400 dark:text-zinc-500" />
+            <span className="text-xs mono text-slate-500 dark:text-zinc-400">
               Loading trial exhibits into client memory...
             </span>
           </div>
         ) : error ? (
-          <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center border-rose-300 break-words">
-            <h3 className="font-semibold text-rose-700 text-sm mb-1">
+          <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center border-rose-300 dark:border-rose-900/60 dark:bg-rose-950/20 break-words">
+            <h3 className="font-semibold text-rose-700 dark:text-rose-400 text-sm mb-1">
               Failed to load exhibits
             </h3>
-            <p className="text-xs text-slate-600 mono">{error}</p>
+            <p className="text-xs text-slate-600 dark:text-zinc-400 mono">{error}</p>
           </div>
         ) : (
           <>
             {/* Active Filter Pills (Actors, Timeline Track & Date Range) */}
             {(selectedActors.length > 0 || selectedTrack !== 'all' || selectedDateRange) && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
-                <span className="text-xs mono text-slate-500 font-semibold mr-1">
+                <span className="text-xs mono text-slate-500 dark:text-zinc-400 font-semibold mr-1">
                   Filtering by:
                 </span>
                 {selectedDateRange && (
-                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60">
                     <Calendar className="w-3 h-3 text-emerald-400" />
                     <span>
                       {selectedDateRange[0] <= '2005-12' && selectedDateRange[1] <= '2005-12'
@@ -279,7 +352,7 @@ function TimelineApp() {
                   </span>
                 )}
                 {selectedTrack !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm">
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60">
                     <span
                       className={`w-2 h-2 rounded-full ${
                         selectedTrack === 'public_representation'
@@ -311,7 +384,7 @@ function TimelineApp() {
                   return (
                     <span
                       key={actor}
-                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-medium shadow-sm"
+                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60"
                     >
                       <span>{prof.shortName}</span>
                       <button
@@ -332,7 +405,7 @@ function TimelineApp() {
                     setSelectedTrack('all');
                     setSelectedDateRange(null);
                   }}
-                  className="text-xs text-rose-600 hover:text-rose-800 font-medium underline ml-2 cursor-pointer"
+                  className="text-xs text-rose-600 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300 font-medium underline ml-2 cursor-pointer"
                 >
                   Clear all
                 </button>

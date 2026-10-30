@@ -24,14 +24,63 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+/**
+ * Builds a deterministic canonical cache URL by sorting multi-value parameters and
+ * omitting redundant default values so cache keys hit consistently.
+ */
+export function buildCanonicalCacheUrl(requestUrl: string): URL {
+  const url = new URL(requestUrl);
+  const searchParams = url.searchParams;
+
+  const cardId = searchParams.get('cardId')?.trim();
+  if (cardId) {
+    const canonical = new URL(url.origin + url.pathname);
+    canonical.searchParams.set('cardId', cardId);
+    return canonical;
+  }
+
+  const params = parseTimelineQueryParams(searchParams);
+  const canonical = new URL(url.origin + url.pathname);
+
+  if (params.cursor) canonical.searchParams.set('cursor', params.cursor);
+  if (params.limit && params.limit !== 30) canonical.searchParams.set('limit', String(params.limit));
+  if (params.searchQuery) canonical.searchParams.set('search', params.searchQuery.toLowerCase());
+  if (params.selectedYear) canonical.searchParams.set('year', String(params.selectedYear));
+  if (params.selectedDateRange) {
+    canonical.searchParams.set('startMonth', params.selectedDateRange[0]);
+    canonical.searchParams.set('endMonth', params.selectedDateRange[1]);
+  }
+  if (params.selectedTrack && params.selectedTrack !== 'all') {
+    canonical.searchParams.set('track', params.selectedTrack);
+  }
+  if (params.selectedTag) canonical.searchParams.set('tag', params.selectedTag);
+  for (const t of [...(params.selectedExhibitTypes || [])].sort()) {
+    canonical.searchParams.append('type', t);
+  }
+  const actors =
+    params.selectedActors && params.selectedActors.length > 0
+      ? params.selectedActors
+      : params.selectedActor
+      ? [params.selectedActor]
+      : [];
+  for (const a of [...actors].sort()) {
+    canonical.searchParams.append('actor', a);
+  }
+  if (searchParams.has('includeMetadata')) {
+    canonical.searchParams.set('includeMetadata', String(params.includeMetadata));
+  }
+
+  return canonical;
+}
+
 export const onRequestOptions = async (): Promise<Response> =>
   new Response(null, { status: 204, headers: CORS });
 
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
   // Identical page requests are answered from Cloudflare's edge cache so database queries stay low.
-  // The TTL is short so freshly synced data shows up quickly.
   const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
-  const cacheKey = new Request(request.url, { method: 'GET' });
+  const canonicalUrl = buildCanonicalCacheUrl(request.url);
+  const cacheKey = new Request(canonicalUrl.toString(), { method: 'GET' });
   const hit = await cache?.match(cacheKey);
   if (hit) return hit;
 
@@ -46,12 +95,15 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
       if (pgConnStr.includes('neon.tech')) {
         const { neon } = await import('@neondatabase/serverless');
         const sql = neon(pgConnStr);
-        activeDb = createPostgresDb({
-          query: async (queryText: string, params: unknown[] = []) => {
-            const rows = await sql.query(queryText, params as any[]);
-            return { rows: rows as any[] };
+        activeDb = createPostgresDb(
+          {
+            query: async (queryText: string, params: unknown[] = []) => {
+              const rows = await sql.query(queryText, params as any[]);
+              return { rows: rows as any[] };
+            },
           },
-        });
+          { concurrent: true }
+        );
       } else {
         const { Client, types } = await import('pg');
         types.setTypeParser(20, (val) => parseInt(val, 10));
@@ -69,11 +121,16 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
     }
 
     const body = await queryTimelineDb(activeDb, params);
+    const isSingleCard = Boolean(params.cardId);
+    const cacheControl = isSingleCard
+      ? 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400, immutable'
+      : 'public, max-age=60, s-maxage=300, stale-while-revalidate=60';
+
     const response = new Response(JSON.stringify(body), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60',
+        'Cache-Control': cacheControl,
         ...CORS,
       },
     });

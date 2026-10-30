@@ -73,15 +73,15 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
         tabIndex={0}
         aria-expanded={false}
         aria-label="Expand Involved Custodians & Witnesses"
-        className={`glass-card rounded-2xl border border-white/90 p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 shadow-xs group select-none ${className}`}
+        className={`glass-card rounded-2xl border border-white/90 dark:border-zinc-800 p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 dark:hover:border-zinc-700 shadow-xs group select-none ${className}`}
       >
         {/* Header Row */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs mono text-slate-500 uppercase tracking-wider font-bold truncate">
+            <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
               INVOLVED CUSTODIANS & WITNESSES
             </span>
-            <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
+            <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700 shrink-0">
               {totalCount}
             </span>
           </div>
@@ -97,46 +97,46 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                 />
               ))}
               {uniqueActors.length > 3 && (
-                <span className="w-6 h-6 rounded-full bg-slate-800 text-[10px] text-white flex items-center justify-center font-bold ring-2 ring-white shrink-0">
+                <span className="w-6 h-6 rounded-full bg-slate-800 text-[10px] text-white flex items-center justify-center font-bold ring-2 ring-white dark:ring-zinc-900 shrink-0">
                   {`+${uniqueActors.length - 3}`}
                 </span>
               )}
             </div>
-            <span className="text-[11px] mono text-slate-500 group-hover:text-slate-800 flex items-center gap-1 font-semibold transition-colors">
+            <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 group-hover:text-slate-800 dark:group-hover:text-zinc-200 flex items-center gap-1 font-semibold transition-colors">
               <span className="hidden sm:inline">EXPAND</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-transform duration-200" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-transform duration-200" />
             </span>
           </div>
         </div>
 
         {/* Compact Summary Row */}
-        <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+        <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 truncate">
-            <span className="text-[10px] mono text-slate-400 font-semibold shrink-0 uppercase">
+            <span className="text-[10px] mono text-slate-400 dark:text-zinc-500 font-semibold shrink-0 uppercase">
               FROM:
             </span>
-            <span className="font-semibold text-slate-800 truncate">
+            <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate">
               {senderProfile.name}
             </span>
             {cleanRecipients.length > 0 ? (
               <>
-                <span className="text-slate-300 shrink-0">•</span>
-                <span className="text-[10px] mono text-slate-400 font-semibold shrink-0 uppercase">
+                <span className="text-slate-300 dark:text-zinc-600 shrink-0">•</span>
+                <span className="text-[10px] mono text-slate-400 dark:text-zinc-500 font-semibold shrink-0 uppercase">
                   {`TO (${cleanRecipients.length}):`}
                 </span>
-                <span className="truncate text-slate-600">
+                <span className="truncate text-slate-600 dark:text-zinc-400">
                   {cleanRecipients
                     .map((r) => getActorProfile(r).name)
                     .join(', ')}
                 </span>
               </>
             ) : (
-              <span className="text-[11px] mono text-slate-400 truncate">
+              <span className="text-[11px] mono text-slate-400 dark:text-zinc-500 truncate">
                 ({senderProfile.role})
               </span>
             )}
           </div>
-          <span className="text-[11px] mono text-indigo-600 group-hover:text-indigo-800 font-medium shrink-0">
+          <span className="text-[11px] mono text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-800 dark:group-hover:text-indigo-300 font-medium shrink-0">
             Show cards &rarr;
           </span>
         </div>
@@ -150,7 +150,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
       data-testid="involved-custodians-opened"
       role="region"
       aria-label="Involved Custodians & Witnesses"
-      className={`glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90 shadow-xs transition-all ${className}`}
+      className={`glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90 dark:border-zinc-800 shadow-xs transition-all ${className}`}
     >
       {/* Header Row with Collapse Button */}
       <button
@@ -161,35 +161,35 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
         aria-label="Collapse Involved Custodians & Witnesses"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs mono text-slate-500 uppercase tracking-wider font-bold truncate">
+          <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
             INVOLVED CUSTODIANS & WITNESSES
           </span>
-          <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
+          <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700 shrink-0">
             {totalCount}
           </span>
         </div>
 
         <span className="text-[11px] mono text-slate-500 group-hover:text-slate-800 flex items-center gap-1 font-semibold shrink-0 transition-colors">
           <span className="hidden sm:inline">COLLAPSE</span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-transform duration-200 rotate-180" />
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-transform duration-200 rotate-180" />
         </span>
       </button>
 
       {/* Sender / Primary Author Card */}
       <div className="space-y-1.5">
-        <span className="text-[11px] mono text-slate-500 font-semibold">
+        <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 font-semibold">
           FROM / PRIMARY:
         </span>
-        <div className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
+        <div className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-sm">
           <ActorAvatar name={from} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+            <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
               {senderProfile.name}
             </div>
-            <div className="text-xs font-medium text-slate-700 leading-snug mt-0.5">
+            <div className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug mt-0.5">
               {senderProfile.role}
             </div>
-            <div className="text-[11px] mono text-slate-500 leading-none mt-1">
+            <div className="text-[11px] mono text-slate-500 dark:text-zinc-400 leading-none mt-1">
               {senderProfile.organization}
             </div>
           </div>
@@ -199,7 +199,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
       {/* Recipients Profile Cards */}
       {cleanRecipients.length > 0 && (
         <div className="space-y-1.5 pt-1">
-          <span className="text-[11px] mono text-slate-500 font-semibold">
+          <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 font-semibold">
             {`TO / PARTICIPANTS (${cleanRecipients.length}):`}
           </span>
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
@@ -208,17 +208,17 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
               return (
                 <div
                   key={`${rec}_${idx}`}
-                  className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:border-slate-300 transition-colors"
+                  className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm hover:border-slate-300 dark:hover:border-zinc-700 transition-colors"
                 >
                   <ActorAvatar name={rec} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-slate-900 leading-tight">
+                    <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight">
                       {prof.name}
                     </div>
-                    <div className="text-xs font-medium text-slate-600 leading-snug mt-0.5">
+                    <div className="text-xs font-medium text-slate-600 dark:text-zinc-300 leading-snug mt-0.5">
                       {prof.role}
                     </div>
-                    <div className="text-[11px] mono text-slate-400 leading-none mt-1">
+                    <div className="text-[11px] mono text-slate-400 dark:text-zinc-500 leading-none mt-1">
                       {prof.organization}
                     </div>
                   </div>

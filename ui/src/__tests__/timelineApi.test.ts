@@ -112,6 +112,7 @@ async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
 }
 
 beforeAll(async () => {
+  invalidateCatalogCache();
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asDb(sqlite);
@@ -446,6 +447,16 @@ describe('request parsing and Pages Function', () => {
     expect(res.results.length).toBe(1);
     expect(executed[0].sql).toBe('SELECT * FROM cards WHERE id = $1 AND track = $2');
     expect(executed[0].params).toEqual(['card-1', 'regulatory']);
+  });
+
+  it('canonicalizes edge cache URLs for deterministic cache hits across equivalent queries', async () => {
+    const { buildCanonicalCacheUrl } = await import('../../functions/api/timeline');
+    const u1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Sunny+Balwani&actor=Elizabeth+Holmes&track=all&limit=30');
+    const u2 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Elizabeth+Holmes&actor=Sunny+Balwani');
+    expect(u1.toString()).toBe(u2.toString());
+
+    const c1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?cardId=card-123&track=regulatory');
+    expect(c1.search).toBe('?cardId=card-123');
   });
 
   it('answers OPTIONS preflight', async () => {

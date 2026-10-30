@@ -60,7 +60,8 @@ const EMPTY_ACTORS_LIST: string[] = [];
 async function fetchTimelinePage(
   options: DeckFilterOptions,
   cursor: string | null,
-  pageSize: number
+  pageSize: number,
+  signal?: AbortSignal
 ): Promise<TimelineApiResponse> {
   const params = new URLSearchParams();
   if (cursor) params.set('cursor', cursor);
@@ -82,7 +83,7 @@ async function fetchTimelinePage(
   if (options.selectedTag) {
     params.set('tag', options.selectedTag);
   }
-  for (const t of options.selectedExhibitTypes ?? []) {
+  for (const t of [...(options.selectedExhibitTypes ?? [])].sort()) {
     params.append('type', t);
   }
 
@@ -92,11 +93,11 @@ async function fetchTimelinePage(
       : options.selectedActor
       ? [options.selectedActor]
       : [];
-  for (const a of actors) {
+  for (const a of [...actors].sort()) {
     params.append('actor', a);
   }
 
-  const res = await fetch(`/api/timeline?${params.toString()}`);
+  const res = await fetch(`/api/timeline?${params.toString()}`, { signal });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -186,7 +187,7 @@ export function useTimelineDeck(
 
   const query = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam }) => fetchTimelinePage(options, pageParam, pageSize),
+    queryFn: ({ pageParam, signal }) => fetchTimelinePage(options, pageParam, pageSize, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
     staleTime: 1000 * 60 * 5, // 5 minutes cache

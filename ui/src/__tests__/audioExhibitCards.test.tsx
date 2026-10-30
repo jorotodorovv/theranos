@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
-import { queryTimelineDb, type DbLike } from '../server/timelineDb';
+import { queryTimelineDb, invalidateCatalogCache, type DbLike } from '../server/timelineDb';
 import type { TimelineCard, SelectedInspectorData } from '../types';
 
 describe('Audio Exhibit Cards and Transcript Rendering', () => {
@@ -175,6 +175,7 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
 
     const detailRes = await queryTimelineDb(mockDb, { cardId: courtAudioCard.id });
     expect(detailRes.card?.transcript).toContain('military interest');
+    invalidateCatalogCache();
   });
 
   it('verifies PostgreSQL / Neon database contains all 26 audio exhibits when POSTGRES_URL is provided', async () => {
