@@ -8,8 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "bun test",
-    "db:sync": "bun scripts/pg-sync.ts",
-    "featured:check": "bun scripts/featured-check.ts"
+    "db:sync": "bun scripts/pg-sync.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",

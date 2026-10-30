@@ -17,12 +17,7 @@ import { hydrateErasFromDb, type EraInfo } from '../utils/eras';
 import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
 import type { CountSummary } from '../utils/counts';
-import {
-  FEATURED_RECORDS,
-  pickFeaturedCards,
-  toFeaturedInfo,
-  type FeaturedCandidate,
-} from '../utils/featuredRecords';
+import { REASON_LABELS } from '../utils/notability';
 
 /** Database interface for executing prepared SQL queries against PostgreSQL. */
 export interface DbLike {
@@ -525,55 +520,31 @@ function emptyMonthMaps() {
 const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
 
 /**
- * Resolves the curated shortlist (`FEATURED_RECORDS`) against the current data. Each entry is found by
- * its exhibit plus a phrase from the record's text (title, quote or search text) rather than by card id, so it keeps working after
- * the exhibits are re-extracted and re-synced. Cards come back in timeline order with their editorial
- * framing attached; `missing` lists the indexes of entries that no longer match any card.
+ * Loads the notable-record ranking built at sync time (`featured_cards`, see `utils/notability.ts`),
+ * in timeline order with the reasons each card was picked. Returns nothing if the table is missing or
+ * empty (e.g. a database synced before this feature), so callers can fall back to the regular timeline.
  */
-export async function resolveFeaturedCards(
-  db: DbLike
-): Promise<{ cards: TimelineCard[]; missing: number[] }> {
-  if (FEATURED_RECORDS.length === 0) return { cards: [], missing: [] };
-
-  const selects = FEATURED_RECORDS.map(
-    () =>
-      'SELECT CAST(? AS INTEGER) AS k, c.id AS id, c.start_time_utc AS start_time_utc, c.card_json AS card_json ' +
-      'FROM cards c LEFT JOIN card_search cs ON cs.card_id = c.id WHERE c.exhibit = ? ' +
-      'AND (instr(lower(c.card_json), ?) > 0 OR instr(COALESCE(cs.search_text, \'\'), ?) > 0)'
-  );
-  // `card_json` always carries the title and quote; `card_search` can be thin for some cards (e.g. audio).
-  const binds = FEATURED_RECORDS.flatMap((r, k) => {
-    const phrase = r.match.toLowerCase();
-    return [k, r.exhibit, phrase, phrase];
-  });
-  const { results } = await db
-    .prepare(selects.join(' UNION ALL '))
-    .bind(...binds)
-    .all<{ k: number; id: string; start_time_utc: string; card_json: string }>();
-
-  const parsed = new Map<string, TimelineCard>();
-  const candidates: FeaturedCandidate[] = results.map((r) => {
-    const card = JSON.parse(r.card_json) as TimelineCard;
-    parsed.set(r.id, card);
+export async function loadFeaturedCards(db: DbLike): Promise<TimelineCard[]> {
+  let results: Array<{ card_json: string; rank: number; reasons: string }> = [];
+  try {
+    ({ results } = await db
+      .prepare(
+        'SELECT c.card_json AS card_json, f.rank AS rank, f.reasons AS reasons FROM featured_cards f JOIN cards c ON c.id = f.card_id ORDER BY f.rank'
+      )
+      .all<{ card_json: string; rank: number; reasons: string }>());
+  } catch {
+    return [];
+  }
+  return results.map((r) => {
+    const ids = JSON.parse(r.reasons) as string[];
     return {
-      k: Number(r.k),
-      id: r.id,
-      start_time_utc: r.start_time_utc,
-      title: card.title,
-      anchor_quote: card.anchor_quote,
+      ...(JSON.parse(r.card_json) as TimelineCard),
+      featured: {
+        rank: Number(r.rank),
+        reasons: ids.map((id) => ({ id, label: REASON_LABELS[id] ?? id })),
+      },
     };
   });
-
-  const picked = pickFeaturedCards(candidates);
-  const missing = FEATURED_RECORDS.map((_, k) => k).filter((k) => !picked.has(k));
-  const cards = [...picked]
-    .map(([k, c]) => ({ ...parsed.get(c.id)!, featured: toFeaturedInfo(k) }))
-    .sort((a, b) => a.start_time_utc.localeCompare(b.start_time_utc) || a.id.localeCompare(b.id));
-  return { cards, missing };
-}
-
-async function loadFeaturedCards(db: DbLike): Promise<TimelineCard[]> {
-  return (await resolveFeaturedCards(db)).cards;
 }
 
 async function executeTimelineQuery(

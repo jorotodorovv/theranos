@@ -178,12 +178,15 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
       </div>
 
       {card.featured && (
-        <div className="mb-3 -mx-1 px-3 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200/70">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 mb-1">
-            <Sparkles className="w-3 h-3" /> Why it matters
+        <div className="mb-3 -mx-1 px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200/70">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700">
+            <Sparkles className="w-3 h-3 flex-shrink-0" />
+            <span className="truncate">
+              {card.featured.reasons.length > 0
+                ? card.featured.reasons.map((r) => r.label).join(' · ')
+                : 'Notable record'}
+            </span>
           </div>
-          <div className="text-xs font-semibold text-slate-900 leading-snug">{card.featured.headline}</div>
-          <p className="text-[11px] text-slate-600 leading-relaxed mt-1">{card.featured.why}</p>
         </div>
       )}
 

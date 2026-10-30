@@ -19,11 +19,11 @@ The UI streams paginated cards from `/api/timeline` (`ui/functions/api/timeline.
 
 ### Featured records (front page)
 
-First-time visitors land on a curated shortlist instead of the raw chronological firehose. The list lives in code at `ui/src/utils/featuredRecords.ts`. Each entry is an `exhibit`, a short lowercase `match` phrase from the record's own text, and an editorial `headline` and `why`. Entries are deliberately **not** keyed by card id: ids embed the extracted timestamp and page, which change when exhibits are re-extracted. Whichever card in that exhibit currently contains the phrase is the one featured, so the list survives a refetch. Titles, quotes and dates always come from the database.
+First-time visitors land on a notable-records view instead of the raw chronological firehose. Rather than maintaining a hardcoded list of exhibits or quotes, the pipeline ranks the corpus directly from the data at ingest/sync time (`ui/src/utils/notability.ts`) and stores the result in `featured_cards` (`card_id`, `rank`, `score`, `reasons`).
 
-The API serves the list with `GET /api/timeline?featured=true` and attaches the framing to each card as `card.featured`. Searching, filtering or clicking "Browse all records" switches to the normal timeline. If no entry resolves, the API falls back to the regular timeline.
+Each card is scored from what the record itself says (internal admissions, instructions to conceal or alter results, regulator enforcement findings, claims at odds with data, press/whistleblower threats, governance control, and investor sums), amplified by conflict tags (`whistleblower`, `qc-failure`, `accuracy-issues`, `fingerstick-claims`, `jury_requested`), corpus-wide tag rarity (information content in bits), and principal/channel signals, while filtering out boilerplate and selecting at most one card per exhibit spread across months and tracks.
 
-After refetching and re-syncing, `bun run db:sync` ends with a check that reports any entry that no longer resolves (also runnable alone: `cd ui && POSTGRES_URL=... bun run featured:check`, which exits non-zero on a miss). Fix a miss by updating that entry's `match` phrase. To add a record, append `{ exhibit, match, headline, why }` to `FEATURED_RECORDS`.
+The API serves the ranking with `GET /api/timeline?featured=true` and attaches `{ rank, reasons }` to each card as `card.featured`. Searching, filtering or clicking "Browse all records" switches to the normal timeline. Re-extracting or re-syncing (`bun run db:sync`) automatically recomputes `featured_cards` with no static list to maintain.
 
 ### Glossary: record vs. card vs. exhibit
 

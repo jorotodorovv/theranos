@@ -89,7 +89,7 @@ export function parseCardDateTime(card: TimelineCard): ParsedCardDateTime {
 }
 
 export function estimateCardHeight(card: TimelineCard): number {
-  return estimateBaseCardHeight(card) + (card.featured ? 110 : 0);
+  return estimateBaseCardHeight(card) + (card.featured ? 34 : 0);
 }
 
 function estimateBaseCardHeight(card: TimelineCard): number {

@@ -52,12 +52,11 @@ export interface SessionMessage {
   exhibit?: string;
 }
 
-/** Editorial framing for a curated front-page record (see `utils/featuredRecords.ts`). */
+/** Why a record was picked for the front page (ranked from the data, see `utils/notability.ts`). */
 export interface FeaturedInfo {
-  headline: string;
-  why: string;
-  /** 1-based position in the curated list. */
+  /** 1-based chronological position among the featured records. */
   rank: number;
+  reasons: Array<{ id: string; label: string }>;
 }
 
 export interface TimelineCard {

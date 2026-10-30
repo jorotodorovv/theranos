@@ -696,6 +696,12 @@ class ExhibitIngestor:
                 );
                 CREATE INDEX IF NOT EXISTS idx_cards_time ON cards (start_time_utc, id, track, channel, exhibit_type, message_count, exhibit);
                 CREATE INDEX IF NOT EXISTS idx_cards_exhibit ON cards (exhibit);
+                CREATE TABLE IF NOT EXISTS featured_cards (
+                  card_id TEXT PRIMARY KEY,
+                  rank INTEGER NOT NULL,
+                  score INTEGER NOT NULL,
+                  reasons TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS card_details (
                   card_id TEXT PRIMARY KEY,
                   detail_json TEXT NOT NULL
