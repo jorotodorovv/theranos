@@ -17,7 +17,7 @@ import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop, scrollToElement } from './utils/scroll';
 import { getCardIdFromUrl, updateUrlCardParam } from './utils/xShare';
-import { Loader2, X, Calendar, Sparkles, ArrowRight } from 'lucide-react';
+import { Loader2, X, Calendar, ArrowRight } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
 const defaultFallbackQueryClient = new QueryClient({
@@ -70,6 +70,33 @@ function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
 // In-memory cache for full hydrated card details (cold inspector payload)
 const cardDetailCache = new Map<string, TimelineCard>();
 
+export const BROWSE_ALL_STORAGE_KEY = 'theranos-browse-all';
+
+export function getInitialBrowseAll(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(BROWSE_ALL_STORAGE_KEY) === 'true';
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return false;
+}
+
+export function setStoredBrowseAll(value: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (value) {
+        localStorage.setItem(BROWSE_ALL_STORAGE_KEY, 'true');
+      } else {
+        localStorage.removeItem(BROWSE_ALL_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -87,8 +114,13 @@ function TimelineApp() {
     track: selectedTrack,
   });
 
-  // The front page opens on the curated shortlist; it stays until the user filters, searches, or opts out.
-  const [browseAll, setBrowseAll] = useState(false);
+  // The front page opens on the curated shortlist; once the user clicks "Browse all", remember it across reloads.
+  const [browseAll, setBrowseAllState] = useState<boolean>(getInitialBrowseAll);
+
+  const setBrowseAll = useCallback((value: boolean) => {
+    setBrowseAllState(value);
+    setStoredBrowseAll(value);
+  }, []);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -361,7 +393,6 @@ function TimelineApp() {
   }, [cards]);
 
   const handleResetAll = useCallback(() => {
-    setBrowseAll(false);
     setSelectedDateRange(null);
     setSelectedActors([]);
     setSelectedExhibitTypes([]);
@@ -515,49 +546,43 @@ function TimelineApp() {
 
             {/* Curated front-page banner */}
             {isFeatured && showFeatured && (
-              <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 sm:py-7 mb-6 border border-amber-300/80 dark:border-amber-500/40 shadow-[0_12px_36px_rgba(245,158,11,0.12)] dark:shadow-[0_12px_40px_rgba(245,158,11,0.08)] bg-gradient-to-br from-amber-500/[0.08] via-white/80 to-amber-500/[0.03] dark:from-amber-500/[0.14] dark:via-zinc-900/90 dark:to-zinc-900/60 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6 animate-in fade-in duration-200">
-                <div className="absolute -top-16 -right-16 w-56 h-56 bg-amber-400/15 dark:bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
-
-                <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 relative z-10">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/30 flex items-center justify-center shrink-0 ring-4 ring-amber-100/80 dark:ring-amber-950/60">
-                    <Sparkles className="w-5 h-5 text-white" />
+              <section
+                aria-label="Curated records overview"
+                className="mb-6 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-none px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    </span>
+                    <span className="mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 dark:text-zinc-500">
+                      Curated Index / {cards.length} of {totals.records.toLocaleString()} records
+                    </span>
                   </div>
-                  <div className="min-w-0">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 mono text-[10px] font-bold tracking-wider uppercase border border-amber-200/80 dark:border-amber-700/60 mb-2">
-                      <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                      <span>Curated Chronicle</span>
-                    </div>
-                    <h2 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
-                      Start here:{' '}
-                      <span className="bg-gradient-to-r from-amber-600 to-amber-500 dark:from-amber-400 dark:to-amber-300 bg-clip-text text-transparent font-extrabold">
-                        {cards.length} records
-                      </span>{' '}
-                      that tell the story
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 mt-1 sm:mt-1.5 leading-relaxed max-w-2xl font-normal">
-                      A hand-picked path through the{' '}
-                      <span className="font-semibold text-slate-800 dark:text-zinc-100">
-                        {totals.records.toLocaleString()} records
-                      </span>{' '}
-                      in the trial repository, in date order. Select any card to open the source exhibit.
-                    </p>
-                  </div>
+                  <h2 className="text-lg sm:text-[20px] font-semibold text-slate-900 dark:text-zinc-100 tracking-[-0.02em] leading-snug">
+                    Start here: {cards.length} records that tell the story
+                  </h2>
+                  <p className="text-xs sm:text-[13px] text-slate-500 dark:text-zinc-400 leading-relaxed max-w-2xl">
+                    Key trial exhibits arranged chronologically across public claims, regulatory filings, and internal records.
+                  </p>
                 </div>
 
-                <div className="relative z-10 shrink-0 sm:self-center">
+                <div className="shrink-0 sm:self-center">
                   <button
                     type="button"
                     onClick={() => {
                       setBrowseAll(true);
                       scrollToTop();
                     }}
-                    className="group inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold shadow-md shadow-slate-900/15 dark:shadow-white/10 hover:shadow-xl hover:bg-slate-800 dark:hover:bg-zinc-100 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                    className="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer"
                   >
-                    <span>Browse all records</span>
-                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    <span>Browse all {totals.records.toLocaleString()} records</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white dark:group-hover:text-zinc-900" />
                   </button>
                 </div>
-              </div>
+              </section>
             )}
 
             {/* Timeline Scrubber (desktop view; revealed when browsing records) */}
