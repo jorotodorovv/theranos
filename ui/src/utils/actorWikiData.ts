@@ -950,6 +950,28 @@ export const ACTOR_WIKI_CATALOG: Record<string, ActorWikiEntry> = {
   },
 };
 
+const runtimeWikiCatalog = new Map<string, ActorWikiEntry>();
+
+/**
+ * Hydrates runtime wiki catalog from database rows.
+ * Database entries take precedence over the built-in catalog.
+ */
+export function hydrateActorWikiFromDb(entries: ActorWikiEntry[]): void {
+  for (const entry of entries) {
+    if (!entry || !entry.slug) continue;
+    runtimeWikiCatalog.set(entry.slug.toLowerCase(), entry);
+    if (entry.name) runtimeWikiCatalog.set(entry.name.toLowerCase(), entry);
+    if (entry.canonicalName) runtimeWikiCatalog.set(entry.canonicalName.toLowerCase(), entry);
+    for (const alias of entry.aliases || []) {
+      runtimeWikiCatalog.set(alias.toLowerCase(), entry);
+    }
+  }
+}
+
+export function resetActorWikiRuntimeCatalog(): void {
+  runtimeWikiCatalog.clear();
+}
+
 /**
  * Normalizes input name and finds the matching wiki entry, or builds a rich dynamic fallback entry.
  */
@@ -957,95 +979,104 @@ export function getActorWikiData(rawName: string): ActorWikiEntry {
   const clean = cleanActorName(rawName).trim();
   const lower = clean.toLowerCase();
 
+  // 0. Runtime DB cache direct check
+  if (runtimeWikiCatalog.has(lower)) {
+    return runtimeWikiCatalog.get(lower)!;
+  }
+
+  const resolveEntry = (entry: ActorWikiEntry): ActorWikiEntry => {
+    return runtimeWikiCatalog.get(entry.slug.toLowerCase()) || entry;
+  };
+
   // 1. Direct slug match
   if (ACTOR_WIKI_CATALOG[lower]) {
-    return ACTOR_WIKI_CATALOG[lower];
+    return resolveEntry(ACTOR_WIKI_CATALOG[lower]);
   }
 
   // 2. Direct name or alias match
   for (const entry of Object.values(ACTOR_WIKI_CATALOG)) {
     if (entry.canonicalName.toLowerCase() === lower || entry.name.toLowerCase() === lower) {
-      return entry;
+      return resolveEntry(entry);
     }
     for (const alias of entry.aliases) {
       if (alias.toLowerCase() === lower) {
-        return entry;
+        return resolveEntry(entry);
       }
     }
   }
 
   // 3. Partial / word boundary match for known figures
   if (lower.includes('elizabeth') || lower.includes('holmes')) {
-    if (!lower.includes('christian')) return ACTOR_WIKI_CATALOG['elizabeth-holmes'];
+    if (!lower.includes('christian')) return resolveEntry(ACTOR_WIKI_CATALOG['elizabeth-holmes']);
   }
   if (lower.includes('sunny') || lower.includes('balwani') || lower.includes('ramesh')) {
-    return ACTOR_WIKI_CATALOG['sunny-balwani'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['sunny-balwani']);
   }
   if (lower.includes('tyler') || (lower.includes('shultz') && !lower.includes('george'))) {
-    return ACTOR_WIKI_CATALOG['tyler-shultz'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['tyler-shultz']);
   }
   if (lower.includes('george') && lower.includes('shultz')) {
-    return ACTOR_WIKI_CATALOG['george-shultz'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['george-shultz']);
   }
   if (lower.includes('mattis')) {
-    return ACTOR_WIKI_CATALOG['james-mattis'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['james-mattis']);
   }
   if (lower.includes('cheung') || lower.includes('erika')) {
-    return ACTOR_WIKI_CATALOG['erika-cheung'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['erika-cheung']);
   }
   if (lower.includes('boies')) {
-    return ACTOR_WIKI_CATALOG['david-boies'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['david-boies']);
   }
   if (lower.includes('kissinger')) {
-    return ACTOR_WIKI_CATALOG['henry-kissinger'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['henry-kissinger']);
   }
   if (lower.includes('perry')) {
-    return ACTOR_WIKI_CATALOG['william-perry'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['william-perry']);
   }
   if (lower.includes('nunn')) {
-    return ACTOR_WIKI_CATALOG['sam-nunn'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['sam-nunn']);
   }
   if (lower.includes('foege')) {
-    return ACTOR_WIKI_CATALOG['william-foege'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['william-foege']);
   }
   if (lower.includes('robertson') || lower.includes('channing')) {
-    return ACTOR_WIKI_CATALOG['channing-robertson'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['channing-robertson']);
   }
   if (lower.includes('carreyrou')) {
-    return ACTOR_WIKI_CATALOG['john-carreyrou'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['john-carreyrou']);
   }
   if (lower.includes('gibbons')) {
-    return ACTOR_WIKI_CATALOG['ian-gibbons'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['ian-gibbons']);
   }
   if (lower.includes('rosendorff')) {
-    return ACTOR_WIKI_CATALOG['adam-rosendorff'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['adam-rosendorff']);
   }
   if (lower.includes('burd')) {
-    return ACTOR_WIKI_CATALOG['steve-burd'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['steve-burd']);
   }
   if (lower.includes('kovacevich')) {
-    return ACTOR_WIKI_CATALOG['dick-kovacevich'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['dick-kovacevich']);
   }
   if (lower.includes('bechtel')) {
-    return ACTOR_WIKI_CATALOG['riley-bechtel'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['riley-bechtel']);
   }
   if (lower.includes('roughead')) {
-    return ACTOR_WIKI_CATALOG['gary-roughead'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['gary-roughead']);
   }
   if (lower.includes('das') || lower.includes('kingshuk')) {
-    return ACTOR_WIKI_CATALOG['kingshuk-das'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['kingshuk-das']);
   }
   if (lower.includes('edlin')) {
-    return ACTOR_WIKI_CATALOG['daniel-edlin'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['daniel-edlin']);
   }
   if (lower.includes('yam')) {
-    return ACTOR_WIKI_CATALOG['danise-yam'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['danise-yam']);
   }
   if (lower.includes('christian') && lower.includes('holmes')) {
-    return ACTOR_WIKI_CATALOG['christian-holmes'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['christian-holmes']);
   }
   if (lower.includes('heather') && lower.includes('king')) {
-    return ACTOR_WIKI_CATALOG['heather-king'];
+    return resolveEntry(ACTOR_WIKI_CATALOG['heather-king']);
   }
 
   // 4. Dynamic graceful fallback using existing profile metadata

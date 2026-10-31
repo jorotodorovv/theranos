@@ -14,6 +14,7 @@ import {
 import { cleanActorName, hydrateFormattersFromDb } from '../utils/formatters';
 import { hydrateActorProfilesFromDb } from '../utils/actorProfiles';
 import { hydrateErasFromDb, type EraInfo } from '../utils/eras';
+import { getActorWikiData, hydrateActorWikiFromDb, type ActorWikiEntry } from '../utils/actorWikiData';
 import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
 import type { CountSummary } from '../utils/counts';
@@ -114,6 +115,7 @@ interface StaticMeta {
     recordCount?: number;
   }>;
   actorsList: string[];
+  actorDossiers?: ActorWikiEntry[];
 }
 
 interface StoredCardDetail {
@@ -284,6 +286,47 @@ function mapDbActorRow(r: DbActorRow): ActorAccountSummary {
   };
 }
 
+function mapDbDossierRow(row: any): ActorWikiEntry {
+  let base: Partial<ActorWikiEntry> = {};
+  if (row.dossier_json) {
+    try {
+      base = JSON.parse(row.dossier_json);
+    } catch {
+      base = {};
+    }
+  }
+  return {
+    ...base,
+    slug: row.slug || base.slug || '',
+    name: row.name || base.name || '',
+    canonicalName: row.canonical_name || base.canonicalName || row.name || '',
+    aliases: row.aliases_json ? JSON.parse(row.aliases_json) : base.aliases || [],
+    role: row.role || base.role || '',
+    organization: row.organization || base.organization || '',
+    category: row.category || base.category || 'Executive',
+    photo: row.photo !== undefined ? (row.photo || undefined) : base.photo,
+    gradient: row.gradient !== undefined ? (row.gradient || undefined) : base.gradient,
+    initials: row.initials || base.initials || '',
+    born: row.born !== undefined ? (row.born || undefined) : base.born,
+    died: row.died !== undefined ? (row.died || undefined) : base.died,
+    education: row.education !== undefined ? (row.education || undefined) : base.education,
+    tenure: row.tenure !== undefined ? (row.tenure || undefined) : base.tenure,
+    trialStatus: row.trial_status !== undefined ? (row.trial_status || undefined) : base.trialStatus,
+    courtCase: row.court_case !== undefined ? (row.court_case || undefined) : base.courtCase,
+    criminalVerdict: row.criminal_verdict !== undefined ? (row.criminal_verdict || undefined) : base.criminalVerdict,
+    sentence: row.sentence !== undefined ? (row.sentence || undefined) : base.sentence,
+    currentStatus: row.current_status !== undefined ? (row.current_status || undefined) : base.currentStatus,
+    summary: row.summary || base.summary || '',
+    biography: row.biography || base.biography || '',
+    theranosHistory: row.theranos_history || base.theranosHistory || '',
+    downfallAndScandal: row.downfall_and_scandal !== undefined ? (row.downfall_and_scandal || undefined) : base.downfallAndScandal,
+    trialAndLegal: row.trial_and_legal !== undefined ? (row.trial_and_legal || undefined) : base.trialAndLegal,
+    keyAchievements: row.key_achievements_json ? JSON.parse(row.key_achievements_json) : base.keyAchievements || [],
+    famousQuotes: row.famous_quotes_json ? JSON.parse(row.famous_quotes_json) : base.famousQuotes || [],
+    keyExhibits: row.key_exhibits_json ? JSON.parse(row.key_exhibits_json) : base.keyExhibits || [],
+  };
+}
+
 async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
   const now = Date.now();
   if (sharedStaticMeta && sharedStaticMeta.expiresAt > now) {
@@ -295,7 +338,7 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
 
   const promise = (async (): Promise<StaticMeta | null> => {
     try {
-      const [actorRes, aliasRes, eraRes, tagRes, trackRes, typeRes, monthRes] = await Promise.all([
+      const [actorRes, aliasRes, eraRes, tagRes, trackRes, typeRes, monthRes, dossierRes] = await Promise.all([
         db
           .prepare(
             'SELECT actor_key, name, short_name, initials, role, organization, photo, importance, gradient, ring_color, accent_color, is_featured, total_count, sent_count, received_count, public_representation_count, regulatory_count, private_reality_count FROM actors ORDER BY is_featured DESC, (photo IS NOT NULL) DESC, importance ASC, total_count DESC'
@@ -369,6 +412,10 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
             public_representation_count: number;
             regulatory_count: number;
           }>(),
+        db
+          .prepare('SELECT * FROM actor_dossiers ORDER BY name ASC')
+          .all<Record<string, any>>()
+          .catch(() => ({ results: [] })),
       ]);
 
       if (actorRes.results.length > 0 && eraRes.results.length > 0) {
@@ -452,11 +499,16 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
           }
         }
 
+        const actorDossiers: ActorWikiEntry[] = (dossierRes?.results || []).map(mapDbDossierRow);
+
         hydrateFormattersFromDb({ aliases: actorAliases, tags });
         hydrateActorProfilesFromDb(actorCatalog);
         hydrateErasFromDb(eras);
         hydrateTracksFromDb(tracks);
         hydrateExhibitTypesFromDb(exhibitTypes);
+        if (actorDossiers.length > 0) {
+          hydrateActorWikiFromDb(actorDossiers);
+        }
 
         const result: StaticMeta = {
           totalRecords,
@@ -471,6 +523,7 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
           tracks,
           exhibitTypes,
           actorsList: actorProfiles.map((p) => p.name),
+          ...(actorDossiers.length > 0 ? { actorDossiers } : {}),
         };
         sharedStaticMeta = {
           data: result,
@@ -487,6 +540,9 @@ async function loadStaticMeta(db: DbLike): Promise<StaticMeta | null> {
     .first<{ value: string }>();
   const fallback = row ? (JSON.parse(row.value) as StaticMeta) : null;
   if (fallback) {
+    if (fallback.actorDossiers && fallback.actorDossiers.length > 0) {
+      hydrateActorWikiFromDb(fallback.actorDossiers);
+    }
     sharedStaticMeta = {
       data: fallback,
       expiresAt: Date.now() + STATIC_META_CACHE_TTL_MS,
@@ -551,6 +607,42 @@ async function executeTimelineQuery(
   activeDb: DbLike,
   params: TimelineQueryParams
 ): Promise<TimelineApiResponse> {
+  // Fast single-actor wiki dossier lookup
+  if (params.actorWiki) {
+    const queryStr = params.actorWiki.trim().toLowerCase();
+    const slugQuery = queryStr.replace(/\s+/g, '-');
+    const aliasPattern = `%"${queryStr}"%`;
+    let row: Record<string, any> | null = null;
+    try {
+      row = await activeDb
+        .prepare(
+          'SELECT * FROM actor_dossiers WHERE slug = ? OR actor_key = ? OR lower(name) = ? OR lower(canonical_name) = ? OR lower(aliases_json) LIKE ?'
+        )
+        .bind(slugQuery, queryStr, queryStr, queryStr, aliasPattern)
+        .first<Record<string, any>>();
+
+      if (!row) {
+        const fallbackSlug = getActorWikiData(params.actorWiki)?.slug;
+        if (fallbackSlug) {
+          row = await activeDb
+            .prepare('SELECT * FROM actor_dossiers WHERE slug = ?')
+            .bind(fallbackSlug)
+            .first<Record<string, any>>();
+        }
+      }
+    } catch {
+      row = null;
+    }
+    const fullDossier = row ? mapDbDossierRow(row) : null;
+    return {
+      cards: [],
+      actorDossier: fullDossier,
+      nextCursor: null,
+      hasMore: false,
+      totalRecords: fullDossier ? 1 : 0,
+    };
+  }
+
   // Fast single-card detail lookup for ForensicInspectorDrawer (1 primary-key lookup)
   if (params.cardId) {
     const row = await activeDb
@@ -694,6 +786,7 @@ async function executeTimelineQuery(
     if (meta.tags) response.tags = meta.tags;
     if (meta.tracks) response.tracks = meta.tracks;
     if (meta.exhibitTypes) response.exhibitTypes = meta.exhibitTypes;
+    if (meta.actorDossiers) response.actorDossiers = meta.actorDossiers;
   }
 
   const trackTotals: Record<string, CountSummary> = {};

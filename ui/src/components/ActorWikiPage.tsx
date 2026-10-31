@@ -18,7 +18,8 @@ import {
   History,
   Info,
 } from 'lucide-react';
-import { getActorWikiData, type ActorWikiEntry } from '../utils/actorWikiData';
+import { getActorWikiData, hydrateActorWikiFromDb, type ActorWikiEntry } from '../utils/actorWikiData';
+import type { TimelineApiResponse } from '../utils/timelineApi';
 import { resolveBlobUrl } from '../utils/blob';
 
 interface ActorWikiPageProps {
@@ -34,10 +35,33 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 }) => {
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [imgError, setImgError] = useState<boolean>(false);
+  const [dbEntry, setDbEntry] = useState<ActorWikiEntry | null>(null);
+
+  // Fetch authoritative actor dossier from DB endpoint /api/timeline?actorWiki=...
+  useEffect(() => {
+    let cancelled = false;
+    async function loadFromDb() {
+      try {
+        const res = await fetch(`/api/timeline?actorWiki=${encodeURIComponent(actorName)}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as TimelineApiResponse;
+        if (!cancelled && data?.actorDossier) {
+          setDbEntry(data.actorDossier);
+          hydrateActorWikiFromDb([data.actorDossier]);
+        }
+      } catch {
+        // Gracefully fall back to local/hydrated memory catalog
+      }
+    }
+    loadFromDb();
+    return () => {
+      cancelled = true;
+    };
+  }, [actorName]);
 
   const entry: ActorWikiEntry = useMemo(
-    () => getActorWikiData(actorName),
-    [actorName]
+    () => dbEntry || getActorWikiData(actorName),
+    [actorName, dbEntry]
   );
 
   // Close with Escape key

@@ -8,6 +8,7 @@ import type {
   TrackCatalogItem,
 } from '../types';
 import type { EraInfo } from './eras';
+import type { ActorWikiEntry } from './actorWikiData';
 
 export interface TimelineQueryParams extends DeckFilterOptions {
   /** Opaque keyset cursor (`<start_time_utc>|<card id>`) of the last card already received. */
@@ -18,12 +19,18 @@ export interface TimelineQueryParams extends DeckFilterOptions {
   featured?: boolean;
   /** Optional single card ID to fetch with full cold inspector details (`card_details`). */
   cardId?: string | null;
+  /** Optional actor name or slug to fetch their wiki dossier record. */
+  actorWiki?: string | null;
 }
 
 export interface TimelineApiResponse {
   cards: TimelineCard[];
   /** Present when `cardId` was requested: the full hydrated card with cold inspector fields. */
   card?: TimelineCard | null;
+  /** Present when `actorWiki` was requested: the full actor wiki dossier record. */
+  actorDossier?: ActorWikiEntry | null;
+  /** Normalized actor wiki dossiers catalogue present on initial metadata. */
+  actorDossiers?: ActorWikiEntry[];
   nextCursor: string | null;
   hasMore: boolean;
   /** True when `cards` is the curated shortlist (all of it, in one page) rather than a filtered page. */
@@ -80,6 +87,7 @@ export function parseTimelineQueryParams(
 
   const cursor = getParam('cursor')?.trim() || null;
   const cardId = getParam('cardId')?.trim() || null;
+  const actorWiki = (getParam('actorWiki') ?? getParam('actor_wiki') ?? getParam('dossier'))?.trim() || null;
 
   const limitStr = getParam('limit');
   let limit = 30;
@@ -135,11 +143,11 @@ export function parseTimelineQueryParams(
     )
   );
 
-  const featured = getParam('featured') === 'true' && !cursor && !cardId;
+  const featured = getParam('featured') === 'true' && !cursor && !cardId && !actorWiki;
 
   const includeMetadataParam = getParam('includeMetadata');
   const includeMetadata =
-    includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null && !cardId;
+    includeMetadataParam !== null ? includeMetadataParam === 'true' : cursor === null && !cardId && !actorWiki;
 
   return {
     cursor,
@@ -155,5 +163,6 @@ export function parseTimelineQueryParams(
     includeMetadata,
     ...(featured ? { featured } : {}),
     ...(cardId ? { cardId } : {}),
+    ...(actorWiki ? { actorWiki } : {}),
   };
 }

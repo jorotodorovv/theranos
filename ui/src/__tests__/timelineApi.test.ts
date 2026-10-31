@@ -17,6 +17,7 @@ import {
 import { getActorProfile } from '../utils/actorProfiles';
 import { cleanActorName, formatTagLabel } from '../utils/formatters';
 import { getEraForYear } from '../utils/eras';
+import { getActorWikiData, resetActorWikiRuntimeCatalog } from '../utils/actorWikiData';
 import {
   buildCardRows,
   buildFeaturedRows,
@@ -560,6 +561,57 @@ describe('request parsing and Pages Function', () => {
       )
       .all() as Array<{ detail: string }>;
     expect(monthPlan.some((p) => p.detail.includes('COVERING INDEX idx_cards_ym_track'))).toBe(true);
+  });
+
+  it('stores actor wiki dossiers in normalized actor_dossiers table and queries / hydrates from DB', async () => {
+    const dossierCount = sqlite.query('SELECT COUNT(*) AS n FROM actor_dossiers').get() as { n: number };
+    expect(dossierCount.n).toBeGreaterThanOrEqual(20);
+
+    // Initial page metadata includes full actor dossiers catalog
+    const pageMeta = await queryTimelineDb(db, { limit: 1 });
+    expect(pageMeta.actorDossiers?.length).toBeGreaterThanOrEqual(20);
+
+    // Dedicated single-actor query by slug
+    const holmesDossier = await queryTimelineDb(db, { actorWiki: 'elizabeth-holmes' });
+    expect(holmesDossier.actorDossier).toBeDefined();
+    expect(holmesDossier.actorDossier?.name).toBe('Elizabeth Holmes');
+    expect(holmesDossier.actorDossier?.category).toBe('Executive');
+    expect(holmesDossier.actorDossier?.sentence).toContain('135 months');
+
+    // Dedicated single-actor query by natural name
+    const mattisDossier = await queryTimelineDb(db, { actorWiki: 'Gen. James Mattis' });
+    expect(mattisDossier.actorDossier).toBeDefined();
+    expect(mattisDossier.actorDossier?.name).toContain('Mattis');
+    expect(mattisDossier.actorDossier?.category).toBe('Board Member');
+
+    // Canonical cache URL canonicalizes actorWiki
+    const cUrl = buildCanonicalCacheUrl('https://example.com/api/timeline?actorWiki=Elizabeth+Holmes');
+    expect(cUrl.searchParams.get('actorWiki')).toBe('elizabeth holmes');
+
+    // Mutate DB row and verify queryTimelineDb & getActorWikiData reflect DB update
+    sqlite.run(
+      "UPDATE actor_dossiers SET role = 'Founder & Former Convicted CEO (DB Live Update)', summary = 'Live updated DB summary' WHERE slug = 'elizabeth-holmes'"
+    );
+    invalidateCatalogCache(db);
+    resetActorWikiRuntimeCatalog();
+
+    try {
+      const liveQuery = await queryTimelineDb(db, { actorWiki: 'elizabeth-holmes' });
+      expect(liveQuery.actorDossier?.role).toBe('Founder & Former Convicted CEO (DB Live Update)');
+      expect(liveQuery.actorDossier?.summary).toBe('Live updated DB summary');
+
+      // Hydrate via metadata load
+      await queryTimelineDb(db, { limit: 1 });
+      const localWiki = getActorWikiData('Elizabeth Holmes');
+      expect(localWiki.role).toBe('Founder & Former Convicted CEO (DB Live Update)');
+    } finally {
+      sqlite.run(
+        "UPDATE actor_dossiers SET role = 'Founder & Chief Executive Officer', summary = 'Elizabeth Holmes founded Theranos in 2003 as a 19-year-old Stanford University chemical engineering dropout. She served as the company’s Chief Executive Officer and public face throughout its operational history.' WHERE slug = 'elizabeth-holmes'"
+      );
+      invalidateCatalogCache(db);
+      resetActorWikiRuntimeCatalog();
+      await queryTimelineDb(db, { limit: 1 });
+    }
   });
 
   it('stores actor profiles, aliases, eras, tags, tracks, and exhibit types in normalized DB tables and hydrates from DB', async () => {
