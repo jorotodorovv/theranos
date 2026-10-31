@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
 import {
   Sparkles,
@@ -12,15 +12,12 @@ import {
   Camera,
   FileText,
   MessageSquare,
-  Copy,
-  Check,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote, resolveBlobUrls } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
-import { XIcon } from './XIcon';
-import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText } from '../utils/xShare';
+
 
 interface EvidenceCardProps {
   card: TimelineCard;
@@ -114,13 +111,6 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
     return getPreviewMessages(card);
   }, [isChat, card]);
 
-  const [copied, setCopied] = useState(false);
-  const xShareUrl = useMemo(() => getCardShareUrl(card.id), [card.id]);
-  const xIntentUrl = useMemo(
-    () => buildXIntentUrl(formatCardForXPost(card, xShareUrl).text, xShareUrl),
-    [card, xShareUrl]
-  );
-
   const uniqueParticipants = useMemo(() => {
     return Array.from(new Set(card.participants));
   }, [card.participants]);
@@ -182,40 +172,6 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
               <FileText className="w-2.5 h-2.5" /> DOC
             </span>
           )}
-          <a
-            href={xIntentUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-            title="Share on X"
-            aria-label="Share on X"
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-slate-200/90 dark:border-zinc-700/90 bg-white/90 dark:bg-zinc-800/90 hover:bg-slate-900 hover:text-white dark:hover:bg-zinc-100 dark:hover:text-zinc-900 hover:border-slate-900 dark:hover:border-zinc-100 text-slate-700 dark:text-zinc-300 text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs group/x shrink-0"
-          >
-            <XIcon className="w-2.5 h-2.5 transition-transform group-hover/x:scale-115 shrink-0" />
-            <span>POST</span>
-          </a>
-          <button
-            type="button"
-            onClick={async (e) => {
-              e.stopPropagation();
-              const ok = await copyCardShareText(card, xShareUrl);
-              if (ok) {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }
-            }}
-            title={copied ? "Copied to clipboard" : "Copy post text to clipboard"}
-            aria-label="Copy post text to clipboard"
-            className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-          >
-            {copied ? (
-              <Check className="w-3 h-3 text-emerald-500" />
-            ) : (
-              <Copy className="w-3 h-3" />
-            )}
-          </button>
         </div>
       </div>
 
@@ -251,7 +207,6 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
               {isDeliberationReplay
                 ? `Jury Deliberation Replay • ${card.provenance.bates || 'SEC-0000060'}`
                 : `Court Audio Recording • ${card.provenance.bates || card.provenance.exhibit}`}
-              {card.audio_duration ? ` • ${card.audio_duration}` : ''}
             </div>
           </div>
         </div>
