@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from 'bun:test';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { ActorWikiPage } from '../components/ActorWikiPage';
-import { getActorWikiData } from '../utils/actorWikiData';
+import { getActorWikiData, hasSpecificActorWiki } from '../utils/actorWikiData';
 import { InvolvedCustodiansCard } from '../components/InvolvedCustodiansCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
 import type { SelectedInspectorData } from '../types';
@@ -164,6 +164,46 @@ describe('Profile picture clicks in card details view', () => {
     expect(openedHtml).toContain('title="View Elizabeth Holmes&#x27;s history &amp; trial wiki"');
     expect(openedHtml).toContain('title="View Sunny Balwani&#x27;s history &amp; trial wiki"');
     expect(openedHtml).toContain('Wiki →');
+  });
+
+  it('discriminates known catalog figures from generic fallback actors using hasSpecificActorWiki', () => {
+    expect(hasSpecificActorWiki('Elizabeth Holmes')).toBe(true);
+    expect(hasSpecificActorWiki('Sunny Balwani')).toBe(true);
+    expect(hasSpecificActorWiki('Gen. James Mattis')).toBe(true);
+    expect(hasSpecificActorWiki('Tyler Shultz')).toBe(true);
+    expect(hasSpecificActorWiki('Erika Cheung')).toBe(true);
+    expect(hasSpecificActorWiki('Henry Kissinger')).toBe(true);
+
+    // Unknown or generic names should return false
+    expect(hasSpecificActorWiki('Unknown Lab Technician')).toBe(false);
+    expect(hasSpecificActorWiki('Random Staff Member')).toBe(false);
+    expect(hasSpecificActorWiki('SEC Investigator #4')).toBe(false);
+    expect(hasSpecificActorWiki('')).toBe(false);
+  });
+
+  it('highlights the entire profile section for actors with specific wiki data and suppresses hyperlinks for generic actors', () => {
+    let clickedActor = '';
+    const handleOpenWiki = (actor: string) => {
+      clickedActor = actor;
+    };
+
+    const html = renderToString(
+      <InvolvedCustodiansCard
+        from="Elizabeth Holmes"
+        recipients={['Unknown Lab Tech']}
+        defaultOpen={true}
+        onOpenActorWiki={handleOpenWiki}
+      />
+    );
+
+    // Elizabeth Holmes has specific wiki data: whole profile section is interactive with button role and Wiki link
+    expect(html).toContain('aria-label="View Elizabeth Holmes&#x27;s historical dossier &amp; trial wiki"');
+    expect(html).toContain('group/profile-card');
+    expect(html).toContain('Wiki →');
+
+    // Unknown Lab Tech has no specific wiki data: NO hyperlink, NO button role, NO Wiki link
+    expect(html).not.toContain('aria-label="View Unknown Lab Tech&#x27;s historical dossier &amp; trial wiki"');
+    expect(html).not.toContain('title="View Unknown Lab Tech&#x27;s historical dossier &amp; trial wiki"');
   });
 
   it('wires onOpenActorWiki from ForensicInspectorDrawer to custodians card and transcript turns', () => {

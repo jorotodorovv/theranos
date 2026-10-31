@@ -973,6 +973,117 @@ export function resetActorWikiRuntimeCatalog(): void {
 }
 
 /**
+ * Returns true only if there is specific historical wiki data for this actor
+ * (either from the database runtime catalog or static catalog), rather than a generic fallback.
+ */
+export function hasSpecificActorWiki(rawName: string): boolean {
+  if (!rawName || !rawName.trim()) return false;
+  const clean = cleanActorName(rawName).trim();
+  const lower = clean.toLowerCase();
+
+  // 0. Runtime DB cache direct check
+  if (runtimeWikiCatalog.has(lower)) {
+    return true;
+  }
+
+  // 1. Direct slug match
+  if (ACTOR_WIKI_CATALOG[lower]) {
+    return true;
+  }
+
+  // 2. Direct name or alias match
+  for (const entry of Object.values(ACTOR_WIKI_CATALOG)) {
+    if (entry.canonicalName.toLowerCase() === lower || entry.name.toLowerCase() === lower) {
+      return true;
+    }
+    for (const alias of entry.aliases) {
+      if (alias.toLowerCase() === lower) {
+        return true;
+      }
+    }
+  }
+
+  // 3. Partial / word boundary match for known figures
+  if (lower.includes('elizabeth') || lower.includes('holmes')) {
+    if (!lower.includes('christian')) return true;
+  }
+  if (lower.includes('sunny') || lower.includes('balwani') || lower.includes('ramesh')) {
+    return true;
+  }
+  if (lower.includes('tyler') || (lower.includes('shultz') && !lower.includes('george'))) {
+    return true;
+  }
+  if (lower.includes('george') && lower.includes('shultz')) {
+    return true;
+  }
+  if (lower.includes('mattis')) {
+    return true;
+  }
+  if (lower.includes('cheung') || lower.includes('erika')) {
+    return true;
+  }
+  if (lower.includes('boies')) {
+    return true;
+  }
+  if (lower.includes('kissinger')) {
+    return true;
+  }
+  if (lower.includes('perry')) {
+    return true;
+  }
+  if (lower.includes('nunn')) {
+    return true;
+  }
+  if (lower.includes('foege')) {
+    return true;
+  }
+  if (lower.includes('robertson') || lower.includes('channing')) {
+    return true;
+  }
+  if (lower.includes('carreyrou')) {
+    return true;
+  }
+  if (lower.includes('gibbons')) {
+    return true;
+  }
+  if (lower.includes('rosendorff')) {
+    return true;
+  }
+  if (lower.includes('burd')) {
+    return true;
+  }
+  if (lower.includes('kovacevich')) {
+    return true;
+  }
+  if (lower.includes('bechtel')) {
+    return true;
+  }
+  if (lower.includes('roughead')) {
+    return true;
+  }
+  if (lower.includes('das') || lower.includes('kingshuk')) {
+    return true;
+  }
+  if (lower.includes('edlin')) {
+    return true;
+  }
+  if (lower.includes('yam')) {
+    return true;
+  }
+  if (lower.includes('christian') && lower.includes('holmes')) {
+    return true;
+  }
+  if (lower.includes('heather') && lower.includes('king')) {
+    return true;
+  }
+
+  return false;
+}
+
+export const hasActorWikiData = hasSpecificActorWiki;
+
+
+/**
  * Normalizes input name and finds the matching wiki entry, or builds a rich dynamic fallback entry.
  */
 export function getActorWikiData(rawName: string): ActorWikiEntry {

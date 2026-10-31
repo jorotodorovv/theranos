@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
+import { hasSpecificActorWiki } from '../utils/actorWikiData';
 
 export interface InvolvedCustodiansCardProps {
   from: string;
@@ -91,22 +92,25 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             <div className="flex items-center -space-x-1.5 shrink-0">
-              {uniqueActors.slice(0, 3).map((actor, idx) => (
-                <ActorAvatar
-                  key={`${actor}_${idx}`}
-                  name={actor}
-                  size="xs"
-                  active={false}
-                  onClick={
-                    onOpenActorWiki
-                      ? (e) => {
-                          e.stopPropagation();
-                          onOpenActorWiki(actor);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+              {uniqueActors.slice(0, 3).map((actor, idx) => {
+                const canOpenWiki = Boolean(onOpenActorWiki && hasSpecificActorWiki(actor));
+                return (
+                  <ActorAvatar
+                    key={`${actor}_${idx}`}
+                    name={actor}
+                    size="xs"
+                    active={false}
+                    onClick={
+                      canOpenWiki
+                        ? (e) => {
+                            e.stopPropagation();
+                            onOpenActorWiki?.(actor);
+                          }
+                        : undefined
+                    }
+                  />
+                );
+              })}
               {uniqueActors.length > 3 && (
                 <span className="w-6 h-6 rounded-full bg-slate-800 text-[10px] text-white flex items-center justify-center font-bold ring-2 ring-white dark:ring-zinc-900 shrink-0">
                   {`+${uniqueActors.length - 3}`}
@@ -191,46 +195,63 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
         <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 font-semibold">
           FROM / PRIMARY:
         </span>
-        <div className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-sm">
-          <ActorAvatar
-            name={from}
-            size="lg"
-            onClick={
-              onOpenActorWiki
-                ? (e) => {
-                    e.stopPropagation();
-                    onOpenActorWiki(from);
+        {(() => {
+          const canOpenSenderWiki = Boolean(onOpenActorWiki && hasSpecificActorWiki(from));
+          return (
+            <div
+              {...(canOpenSenderWiki
+                ? {
+                    role: 'button',
+                    tabIndex: 0,
+                    onClick: () => onOpenActorWiki?.(from),
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenActorWiki?.(from);
+                      }
+                    },
+                    'aria-label': `View ${senderProfile.name}'s historical dossier & trial wiki`,
+                    title: `View ${senderProfile.name}'s historical dossier & trial wiki`,
                   }
-                : undefined
-            }
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
-                {senderProfile.name}
+                : {})}
+              className={`flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xs transition-all duration-150 ${
+                canOpenSenderWiki
+                  ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600/70 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-indigo-950/25 group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500'
+                  : 'cursor-default'
+              }`}
+            >
+              <ActorAvatar
+                name={from}
+                size="lg"
+                clickable={canOpenSenderWiki}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    className={`text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight transition-colors ${
+                      canOpenSenderWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-indigo-400' : ''
+                    }`}
+                  >
+                    {senderProfile.name}
+                  </div>
+                  {canOpenSenderWiki && (
+                    <span
+                      className="text-[10px] mono text-indigo-600 dark:text-indigo-400 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 transition-colors"
+                    >
+                      Wiki &rarr;
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug mt-0.5">
+                  {senderProfile.role}
+                </div>
+                <div className="text-[11px] mono text-slate-500 dark:text-zinc-400 leading-none mt-1">
+                  {senderProfile.organization}
+                </div>
               </div>
-              {onOpenActorWiki && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenActorWiki(from);
-                  }}
-                  className="text-[10px] mono text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 cursor-pointer"
-                  title={`View ${senderProfile.name}'s wiki page`}
-                >
-                  Wiki &rarr;
-                </button>
-              )}
             </div>
-            <div className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug mt-0.5">
-              {senderProfile.role}
-            </div>
-            <div className="text-[11px] mono text-slate-500 dark:text-zinc-400 leading-none mt-1">
-              {senderProfile.organization}
-            </div>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* Recipients Profile Cards */}
@@ -242,40 +263,51 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
             {cleanRecipients.map((rec, idx) => {
               const prof = getActorProfile(rec);
+              const canOpenRecWiki = Boolean(onOpenActorWiki && hasSpecificActorWiki(rec));
               return (
                 <div
                   key={`${rec}_${idx}`}
-                  className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm hover:border-slate-300 dark:hover:border-zinc-700 transition-colors"
+                  {...(canOpenRecWiki
+                    ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        onClick: () => onOpenActorWiki?.(rec),
+                        onKeyDown: (e: React.KeyboardEvent) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onOpenActorWiki?.(rec);
+                          }
+                        },
+                        'aria-label': `View ${prof.name}'s historical dossier & trial wiki`,
+                        title: `View ${prof.name}'s historical dossier & trial wiki`,
+                      }
+                    : {})}
+                  className={`flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs transition-all duration-150 ${
+                    canOpenRecWiki
+                      ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600/70 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-indigo-950/25 group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500'
+                      : 'cursor-default'
+                  }`}
                 >
                   <ActorAvatar
                     name={rec}
                     size="md"
-                    onClick={
-                      onOpenActorWiki
-                        ? (e) => {
-                            e.stopPropagation();
-                            onOpenActorWiki(rec);
-                          }
-                        : undefined
-                    }
+                    clickable={canOpenRecWiki}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight">
+                      <div
+                        className={`text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight transition-colors ${
+                          canOpenRecWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-indigo-400' : ''
+                        }`}
+                      >
                         {prof.name}
                       </div>
-                      {onOpenActorWiki && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenActorWiki(rec);
-                          }}
-                          className="text-[10px] mono text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 cursor-pointer"
-                          title={`View ${prof.name}'s wiki page`}
+                      {canOpenRecWiki && (
+                        <span
+                          className="text-[10px] mono text-indigo-600 dark:text-indigo-400 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 transition-colors"
                         >
                           Wiki &rarr;
-                        </button>
+                        </span>
                       )}
                     </div>
                     <div className="text-xs font-medium text-slate-600 dark:text-zinc-300 leading-snug mt-0.5">

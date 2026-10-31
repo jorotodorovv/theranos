@@ -105,7 +105,7 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
           active
             ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-zinc-950 shadow-md scale-105 z-10'
             : isInteractive
-            ? `${sz.ring} shadow-sm group-hover/avatar:scale-110 group-hover/avatar:ring-2 group-hover/avatar:ring-indigo-500 group-hover/avatar:shadow-md`
+            ? `${sz.ring} shadow-sm group-hover/avatar:scale-110 group-hover/avatar:ring-2 group-hover/avatar:ring-indigo-500 group-hover/avatar:shadow-md group-hover/profile-card:scale-105 group-hover/profile-card:ring-2 group-hover/profile-card:ring-indigo-500 group-hover/speaker:ring-2 group-hover/speaker:ring-indigo-500 group-hover/chat-header:ring-2 group-hover/chat-header:ring-indigo-500`
             : `${sz.ring} shadow-sm hover:scale-105`
         } ${hasPhoto ? 'bg-slate-100 dark:bg-zinc-800' : `bg-gradient-to-br ${profile.gradient}`}`}
       >
