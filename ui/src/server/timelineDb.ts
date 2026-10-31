@@ -17,6 +17,7 @@ import { hydrateErasFromDb, type EraInfo } from '../utils/eras';
 import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
 import type { CountSummary } from '../utils/counts';
+import { REASON_LABELS } from '../utils/notability';
 
 /** Database interface for executing prepared SQL queries against PostgreSQL. */
 export interface DbLike {
@@ -518,6 +519,34 @@ function emptyMonthMaps() {
 
 const whereSql = (where: string[]) => (where.length ? ` WHERE ${where.join(' AND ')}` : '');
 
+/**
+ * Loads the notable-record ranking built at sync time (`featured_cards`, see `utils/notability.ts`),
+ * in timeline order with the reasons each card was picked. Returns nothing if the table is missing or
+ * empty (e.g. a database synced before this feature), so callers can fall back to the regular timeline.
+ */
+export async function loadFeaturedCards(db: DbLike): Promise<TimelineCard[]> {
+  let results: Array<{ card_json: string; rank: number; reasons: string }> = [];
+  try {
+    ({ results } = await db
+      .prepare(
+        'SELECT c.card_json AS card_json, f.rank AS rank, f.reasons AS reasons FROM featured_cards f JOIN cards c ON c.id = f.card_id ORDER BY f.rank'
+      )
+      .all<{ card_json: string; rank: number; reasons: string }>());
+  } catch {
+    return [];
+  }
+  return results.map((r) => {
+    const ids = JSON.parse(r.reasons) as string[];
+    return {
+      ...(JSON.parse(r.card_json) as TimelineCard),
+      featured: {
+        rank: Number(r.rank),
+        reasons: ids.map((id) => ({ id, label: REASON_LABELS[id] ?? id })),
+      },
+    };
+  });
+}
+
 async function executeTimelineQuery(
   activeDb: DbLike,
   params: TimelineQueryParams
@@ -543,6 +572,10 @@ async function executeTimelineQuery(
   const limit = Math.max(1, Math.min(100, params.limit ?? 30));
   const { where, binds } = buildFilters(params, { date: true, actors: true });
 
+  // Curated front page: the whole shortlist in one chronological page. If none of the listed cards
+  // exist in this database, fall through to the regular timeline so the site is never empty.
+  const featuredCards = params.featured ? await loadFeaturedCards(activeDb) : [];
+
   const cursor = parseCursor(params.cursor);
   if (cursor) {
     where.push('(c.start_time_utc, c.id) > (?, ?)');
@@ -554,21 +587,26 @@ async function executeTimelineQuery(
     whereSql(where) +
     ' ORDER BY c.start_time_utc, c.id LIMIT ?';
 
-  const { results } = await activeDb
-    .prepare(sql)
-    .bind(...binds, limit + 1)
-    .all<{ card_json: string; start_time_utc: string; id: string }>();
+  let response: TimelineApiResponse;
+  if (featuredCards.length > 0) {
+    response = { cards: featuredCards, nextCursor: null, hasMore: false, isFeatured: true, totalRecords: 0 };
+  } else {
+    const { results } = await activeDb
+      .prepare(sql)
+      .bind(...binds, limit + 1)
+      .all<{ card_json: string; start_time_utc: string; id: string }>();
 
-  const hasMore = results.length > limit;
-  const pageRows = hasMore ? results.slice(0, limit) : results;
-  const last = pageRows[pageRows.length - 1];
+    const hasMore = results.length > limit;
+    const pageRows = hasMore ? results.slice(0, limit) : results;
+    const last = pageRows[pageRows.length - 1];
 
-  const response: TimelineApiResponse = {
-    cards: pageRows.map((r) => JSON.parse(r.card_json) as TimelineCard),
-    nextCursor: hasMore && last ? `${last.start_time_utc}|${last.id}` : null,
-    hasMore,
-    totalRecords: 0,
-  };
+    response = {
+      cards: pageRows.map((r) => JSON.parse(r.card_json) as TimelineCard),
+      nextCursor: hasMore && last ? `${last.start_time_utc}|${last.id}` : null,
+      hasMore,
+      totalRecords: 0,
+    };
+  }
 
   const includeMetadata = params.includeMetadata ?? !params.cursor;
   if (!includeMetadata) return response;

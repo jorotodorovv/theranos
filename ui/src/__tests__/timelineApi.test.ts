@@ -10,6 +10,7 @@ import {
   createPostgresD1,
   invalidateCatalogCache,
   queryTimelineDb,
+  loadFeaturedCards,
   toSearchTokens,
   type DbLike,
 } from '../server/timelineDb';
@@ -18,13 +19,15 @@ import { cleanActorName, formatTagLabel } from '../utils/formatters';
 import { getEraForYear } from '../utils/eras';
 import {
   buildCardRows,
+  buildFeaturedRows,
   buildStaticMeta,
   cardsToRawItems,
   planSync,
   syncItemsToCards,
   type SqliteAdapter,
 } from '../../scripts/lib/ingest';
-import { onRequestGet, onRequestOptions } from '../../functions/api/timeline';
+import { onRequestGet, onRequestOptions, buildCanonicalCacheUrl } from '../../functions/api/timeline';
+import { scoreCard, selectFeatured, tagFrequencies } from '../utils/notability';
 
 const root = path.resolve(__dirname, '../..');
 
@@ -621,5 +624,161 @@ describe('request parsing and Pages Function', () => {
       invalidateCatalogCache(db);
       await queryTimelineDb(db, { limit: 1 });
     }
+  });
+});
+
+describe('data-driven featured records', () => {
+  function item(over: Partial<RawEvidenceItem> & { exhibit: string; page?: number }): RawEvidenceItem {
+    const { exhibit, page = 1, ...rest } = over;
+    return {
+      timestamp_utc: '2014-02-10T12:00:00Z',
+      display_time: 'x',
+      channel: 'email',
+      track: 'private_reality',
+      actors: { from: 'Elizabeth Holmes', to: ['Sunny Balwani'] },
+      title: 'Routine scheduling note',
+      quote: 'Can we move the weekly sync to Thursday afternoon so everyone can attend?',
+      provenance: { exhibit, page },
+      tags: ['email'],
+      ...rest,
+    };
+  }
+
+  const alarming = (exhibit: string, ts: string, quote: string, over: Partial<RawEvidenceItem> = {}) =>
+    item({ exhibit, timestamp_utc: ts, title: 'Instruction on results', quote, ...over });
+
+  function seed(items: RawEvidenceItem[]) {
+    const mem = new Database(':memory:');
+    mem.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
+    syncItemsToCards(wrapSqlite(mem), items);
+    return mem;
+  }
+
+  const corpus = () => [
+    ...Array.from({ length: 12 }, (_, i) =>
+      item({ exhibit: `Trial Exh. ${100 + i}`, timestamp_utc: `2013-0${(i % 9) + 1}-15T12:00:00Z`, title: `Note ${i}` })
+    ),
+    alarming('Trial Exh. 901', '2013-08-03T12:00:00Z', 'Please do not put any comment on the result report if CO2 values are voided.', {
+      tags: ['email', 'whistleblower'],
+    }),
+    alarming('Trial Exh. 902', '2013-11-10T12:00:00Z', 'As of today we are in violation of this standard, we have not established the upper end.', {
+      tags: ['email', 'whistleblower'],
+    }),
+    alarming('Trial Exh. 903', '2014-04-01T12:00:00Z', 'Your facility poses immediate jeopardy to patient health and safety.', {
+      track: 'regulatory',
+      tags: ['cms'],
+    }),
+  ];
+
+  it('scores records from their own text, not from names or ids', () => {
+    const freq = tagFrequencies([]);
+    const base = {
+      id: 'x', track: 'private_reality' as const, channel: 'email' as const, title: 't', anchor_actor: 'A',
+      tags: [], start_time_utc: '2014-01-01T00:00:00Z', message_count: 1, provenance: { exhibit: 'E' },
+    };
+    const bland = scoreCard({ ...base, anchor_quote: 'Can we move the weekly sync to Thursday afternoon so everyone attends?' }, freq);
+    const damning = scoreCard({ ...base, anchor_quote: 'Please do not put any comment on the result report if CO2 values are voided.' }, freq);
+    expect(bland.eligible).toBe(false);
+    expect(damning.eligible).toBe(true);
+    expect(damning.reasons).toContain('concealment');
+    expect(damning.score).toBeGreaterThan(bland.score);
+  });
+
+  it('tags alone never qualify a record, but amplify one that qualifies on its words', () => {
+    const freq = tagFrequencies([]);
+    const base = {
+      id: 'x', track: 'private_reality' as const, channel: 'email' as const, title: 't', anchor_actor: 'A',
+      start_time_utc: '2014-01-01T00:00:00Z', message_count: 1, provenance: { exhibit: 'E' },
+    };
+    const q = 'Routine quality control schedule for the green devices on Monday and Thursday this week.';
+    expect(scoreCard({ ...base, anchor_quote: q, tags: ['qc-failure', 'whistleblower'] }, freq).eligible).toBe(false);
+    const words = 'We are in violation of this standard because we have not established the upper end.';
+    const plain = scoreCard({ ...base, anchor_quote: words, tags: [] }, freq);
+    const tagged = scoreCard({ ...base, anchor_quote: words, tags: ['whistleblower'] }, freq);
+    expect(tagged.score).toBeGreaterThan(plain.score);
+  });
+
+  it('selects at most one card per exhibit and spreads across months and tracks', () => {
+    const mk = (id: string, exhibit: string, month: string, track: string, score: number): any => ({
+      id, exhibit, track, start_time_utc: `${month}-10T00:00:00Z`, score, reasons: ['admission'], eligible: true,
+    });
+    const scored = [
+      mk('a', 'E1', '2014-01', 'private_reality', 30),
+      mk('b', 'E1', '2014-02', 'private_reality', 29), // same exhibit as a
+      mk('c', 'E2', '2014-01', 'private_reality', 28),
+      mk('d', 'E3', '2014-01', 'private_reality', 27),
+      mk('e', 'E4', '2014-01', 'private_reality', 26),
+      mk('f', 'E5', '2014-01', 'private_reality', 25), // 4th in the month
+      mk('g', 'E6', '2015-01', 'regulatory', 12),
+      mk('h', 'E7', '2015-02', 'private_reality', 5), // below minScore
+    ];
+    const ranks = selectFeatured(scored, { perMonth: 3 });
+    expect([...ranks.keys()].sort()).toEqual(['a', 'c', 'd', 'g']);
+    expect(ranks.get('g')).toBe(4); // chronological rank, not score rank
+  });
+
+  it('writes the ranking into featured_cards during sync and serves it with reasons', async () => {
+    const mem = seed(corpus());
+    const stored = mem.query('SELECT card_id, rank, reasons FROM featured_cards ORDER BY rank').all() as any[];
+    expect(stored.length).toBe(3);
+    const res = await queryTimelineDb(asDb(mem), { featured: true, includeMetadata: false });
+    expect(res.isFeatured).toBe(true);
+    expect(res.hasMore).toBe(false);
+    expect(res.cards.map((c) => c.provenance.exhibit)).toEqual(['Trial Exh. 901', 'Trial Exh. 902', 'Trial Exh. 903']);
+    expect(res.cards.map((c) => c.featured?.rank)).toEqual([1, 2, 3]);
+    expect(res.cards[0].featured?.reasons.map((r) => r.label)).toContain('Concealment');
+    expect(res.cards[2].featured?.reasons.map((r) => r.label)).toContain('Regulator action');
+  });
+
+  it('re-ranks on refetch with no list to maintain: new exhibits join, replaced ones leave', async () => {
+    const mem = seed(corpus());
+    const adapter = wrapSqlite(mem);
+    // Re-extraction: same exhibits come back with different timestamps/pages, plus one new damning record.
+    syncItemsToCards(adapter, [
+      alarming('Trial Exh. 901', '2013-08-03T15:45:00Z', 'Please do not put any comment on the result report if CO2 values are voided.', { page: 4, tags: ['email', 'whistleblower'] }),
+      alarming('Trial Exh. 904', '2014-06-01T12:00:00Z', 'We repeat and delete rather than repeat and add. Use a new BSA buffer and delete the outlier point so QC passes.'),
+    ], { replaceExhibits: ['Trial Exh. 901'] });
+    const res = await queryTimelineDb(asDb(mem), { featured: true, includeMetadata: false });
+    const exhibits = res.cards.map((c) => c.provenance.exhibit);
+    expect(exhibits).toContain('Trial Exh. 901');
+    expect(exhibits).toContain('Trial Exh. 904');
+    expect(res.cards.map((c) => c.featured?.rank)).toEqual(res.cards.map((_, i) => i + 1));
+    expect(new Set(res.cards.map((c) => c.id)).size).toBe(res.cards.length);
+    // Ranking never keeps stale rows for cards that no longer exist.
+    const orphans = mem.query('SELECT COUNT(*) AS n FROM featured_cards f LEFT JOIN cards c ON c.id = f.card_id WHERE c.id IS NULL').get() as any;
+    expect(orphans.n).toBe(0);
+  });
+
+  it('is deterministic: syncing the same data twice yields the same ranking', () => {
+    const a = buildFeaturedRows(buildCardRows(corpus()));
+    const b = buildFeaturedRows(buildCardRows(corpus().reverse()));
+    expect(a).toEqual(b);
+  });
+
+  it('falls back to the regular timeline when the ranking is empty or the table is missing', async () => {
+    const empty = await queryTimelineDb(db, { featured: true, limit: 5, includeMetadata: false });
+    expect(empty.isFeatured).toBeUndefined();
+    expect(empty.cards.length).toBe(5);
+
+    const legacy = new Database(':memory:');
+    legacy.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8').replace(/CREATE TABLE IF NOT EXISTS featured_cards[\s\S]*?\);/, ''));
+    expect(await loadFeaturedCards(asDb(legacy))).toEqual([]);
+    expect((await queryTimelineDb(asDb(legacy), { featured: true, includeMetadata: false })).isFeatured).toBeUndefined();
+    // A first sync into such a database creates the table and builds the ranking.
+    syncItemsToCards(wrapSqlite(legacy), corpus());
+    expect((await loadFeaturedCards(asDb(legacy))).length).toBe(3);
+  });
+
+  it('parses the featured flag and ignores it on paginated or single-card requests', () => {
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true')).featured).toBe(true);
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true&cursor=a|b')).featured).toBeUndefined();
+    expect(parseTimelineQueryParams(new URLSearchParams('featured=true&cardId=x')).featured).toBeUndefined();
+    expect(parseTimelineQueryParams(new URLSearchParams('')).featured).toBeUndefined();
+  });
+
+  it('keys the edge cache separately for the featured view', () => {
+    expect(buildCanonicalCacheUrl('https://x.test/api/timeline?featured=true').toString()).not.toBe(
+      buildCanonicalCacheUrl('https://x.test/api/timeline').toString()
+    );
   });
 });

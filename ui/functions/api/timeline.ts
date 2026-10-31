@@ -66,6 +66,7 @@ export function buildCanonicalCacheUrl(requestUrl: string): URL {
   for (const a of [...actors].sort()) {
     canonical.searchParams.append('actor', a);
   }
+  if (params.featured) canonical.searchParams.set('featured', 'true');
   if (searchParams.has('includeMetadata')) {
     canonical.searchParams.set('includeMetadata', String(params.includeMetadata));
   }

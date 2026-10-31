@@ -30,6 +30,7 @@ import {
   getInitials,
 } from '../../src/utils/actorProfiles';
 import { ERA_DETAILS } from '../../src/utils/eras';
+import { rankFeatured, type ScorableCard } from '../../src/utils/notability';
 
 export interface CardDetailPayload {
   messages?: SessionMessage[];
@@ -78,6 +79,39 @@ export interface StaticMeta {
       privateRealityCount: number;
     }
   >;
+}
+
+export interface FeaturedRow {
+  card_id: string;
+  rank: number;
+  score: number;
+  reasons: string[];
+}
+
+/** Ranks the corpus by notability. Pure function of the card rows, so every sync recomputes it. */
+export function buildFeaturedRows(rows: CardRow[]): FeaturedRow[] {
+  const cards = rows.map((r) => JSON.parse(r.card_json) as ScorableCard);
+  return [...rankFeatured(cards)].map(([card_id, v]) => ({ card_id, rank: v.rank, score: v.score, reasons: v.reasons }));
+}
+
+/** Replaces the whole featured set. The ranking is global, so it is never patched row by row. */
+export function buildFeaturedSyncSql(rows: CardRow[]): string[] {
+  // Created here too: local databases made by the Python pipeline's inline schema predate this table.
+  const sql = [
+    'CREATE TABLE IF NOT EXISTS featured_cards (card_id TEXT PRIMARY KEY, rank INTEGER NOT NULL, score INTEGER NOT NULL, reasons TEXT NOT NULL);',
+    'DELETE FROM featured_cards;',
+  ];
+  for (const f of buildFeaturedRows(rows)) {
+    sql.push(
+      `INSERT INTO featured_cards (card_id, rank, score, reasons) VALUES (${[
+        f.card_id,
+        f.rank,
+        f.score,
+        JSON.stringify(f.reasons),
+      ].map(q).join(', ')});`
+    );
+  }
+  return sql;
 }
 
 export interface SqliteAdapter {
@@ -774,10 +808,11 @@ export function planSync(
   rows: CardRow[],
   existing: Map<string, string>,
   meta: StaticMeta,
-  options: { forceCatalogSync?: boolean } = {}
+  options: { forceCatalogSync?: boolean; hadFeatured?: boolean } = {}
 ): SyncPlan {
   const sql: string[] = [];
   let added = 0, updated = 0, unchanged = 0;
+  const hadFeatured = options.hadFeatured ?? true;
   const seen = new Set<string>();
 
   for (const row of rows) {
@@ -807,6 +842,11 @@ export function planSync(
   if (added + updated + removed > 0 || existing.size === 0 || options.forceCatalogSync) {
     sql.push(...buildExhibitSyncSql(rows));
     sql.push(...buildCatalogSyncSql(rows, meta));
+  }
+
+  // Notability is relative to the whole corpus, so refresh it whenever any card changed (or it was never built).
+  if (added + updated + removed > 0 || existing.size === 0 || options.forceCatalogSync || !hadFeatured) {
+    sql.push(...buildFeaturedSyncSql(rows));
   }
 
   sql.push(
@@ -865,7 +905,11 @@ export function syncItemsToCards(
   );
   const actorCountRow = db.queryAll<{ n: number }>('SELECT COUNT(*) AS n FROM actors')[0];
   const forceCatalogSync = !actorCountRow || Number(actorCountRow.n) === 0;
-  const plan = planSync(rows, existing, meta, { forceCatalogSync });
+  const hasFeaturedTable =
+    db.queryAll<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='featured_cards'").length > 0;
+  const hadFeatured =
+    hasFeaturedTable && Number(db.queryAll<{ n: number }>('SELECT COUNT(*) AS n FROM featured_cards')[0]?.n ?? 0) > 0;
+  const plan = planSync(rows, existing, meta, { forceCatalogSync, hadFeatured });
 
   db.exec('BEGIN');
   try {

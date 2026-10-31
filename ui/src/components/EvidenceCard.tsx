@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
 import {
+  Sparkles,
   ExternalLink,
   Headphones,
   Volume2,
@@ -217,6 +218,19 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
           </button>
         </div>
       </div>
+
+      {card.featured && (
+        <div className="mb-3 -mx-1 px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200/70 dark:bg-amber-950/40 dark:border-amber-800/60">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+            <Sparkles className="w-3 h-3 flex-shrink-0" />
+            <span className="truncate">
+              {card.featured.reasons.length > 0
+                ? card.featured.reasons.map((r) => r.label).join(' · ')
+                : 'Notable record'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Main Title */}
       <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm leading-snug mb-2 line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">

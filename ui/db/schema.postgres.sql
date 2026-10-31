@@ -146,6 +146,14 @@ CREATE TABLE IF NOT EXISTS card_tags (
 
 CREATE INDEX IF NOT EXISTS idx_card_tags_card ON card_tags (card_id, tag);
 
+-- Derived ranking of the most notable cards (see src/utils/notability.ts). Rebuilt on every sync.
+CREATE TABLE IF NOT EXISTS featured_cards (
+  card_id TEXT PRIMARY KEY,
+  rank INTEGER NOT NULL,
+  score INTEGER NOT NULL,
+  reasons TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

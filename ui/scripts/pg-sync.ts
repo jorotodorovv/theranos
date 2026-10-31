@@ -3,7 +3,7 @@
  * Operates purely on PostgreSQL with zero SQLite dependencies.
  *
  * Usage:
- *   bun scripts/pg-sync.ts [--postgres-url <url>] [--import-json <path>] [--export-json <path>] [--replace-exhibits <ex1,ex2>] [--clean]
+ *   bun scripts/pg-sync.ts [--postgres-url <url>] [--import-json <path>] [--export-json <path>] [--replace-exhibits <ex1,ex2>] [--clean] [--re-rank]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +20,7 @@ import {
   type StaticMeta,
 } from './lib/ingest';
 import { EXHIBIT_TYPES, cardMatchesExhibitType } from '../src/utils/exhibitTypes';
+import { rankFeatured, type ScorableCard } from '../src/utils/notability';
 
 // Parse int8 (bigint) as JS numbers
 types.setTypeParser(20, (val) => parseInt(val, 10));
@@ -52,6 +53,7 @@ function opt(name: string, fallback = ''): string {
 }
 
 const clean = args.includes('--clean') || args.includes('--truncate');
+const reRankOnly = args.includes('--re-rank') || args.includes('--re-rank-only');
 const importJsonArg = opt('--import-json', '');
 const exportJsonArg = opt('--export-json', '');
 const replaceExhibitsArg = opt('--replace-exhibits', '');
@@ -118,6 +120,24 @@ async function batchInsert(
   }
 }
 
+async function syncFeaturedCards(client: Client, cards: ScorableCard[]): Promise<number> {
+  const featured = [...rankFeatured(cards)];
+  await client.query('DELETE FROM featured_cards');
+  await batchInsert(
+    client,
+    'featured_cards',
+    ['card_id', 'rank', 'score', 'reasons'],
+    featured.map(([card_id, v]) => ({
+      card_id,
+      rank: v.rank,
+      score: v.score,
+      reasons: JSON.stringify(v.reasons),
+    })),
+    'card_id'
+  );
+  return featured.length;
+}
+
 async function loadExistingCardsFromPg(client: Client): Promise<TimelineCard[]> {
   const res = await client.query<{ card_json: string; detail_json: string | null }>(
     'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id ORDER BY c.start_time_utc, c.id'
@@ -125,7 +145,25 @@ async function loadExistingCardsFromPg(client: Client): Promise<TimelineCard[]> 
   return res.rows.map((r) => mergeCardDetail(JSON.parse(r.card_json) as TimelineCard, r.detail_json));
 }
 
-// 1. Export JSON directly from PostgreSQL
+// 1. Re-rank only directly from PostgreSQL cards
+if (reRankOnly) {
+  console.log('Re-ranking notable cards directly from PostgreSQL...');
+  const cardRows = (await pg.query<{ card_json: string }>('SELECT card_json FROM cards')).rows;
+  if (cardRows.length === 0) {
+    console.warn('No cards found in PostgreSQL to rank.');
+    await pg.end();
+    process.exit(0);
+  }
+  const count = await syncFeaturedCards(
+    pg,
+    cardRows.map((r) => JSON.parse(r.card_json) as ScorableCard)
+  );
+  console.log(`✓ featured_cards: ranked ${count} notable card(s) directly from PostgreSQL.`);
+  await pg.end();
+  process.exit(0);
+}
+
+// 2. Export JSON directly from PostgreSQL
 if (exportJsonArg) {
   console.log(`Exporting timeline records directly from PostgreSQL...`);
   const cards = await loadExistingCardsFromPg(pg);
@@ -138,7 +176,7 @@ if (exportJsonArg) {
   process.exit(0);
 }
 
-// 2. Import JSON / Sync directly into PostgreSQL
+// 3. Import JSON / Sync directly into PostgreSQL
 if (importJsonArg || clean) {
   const inPath = importJsonArg ? path.resolve(process.cwd(), importJsonArg) : '';
   const incomingItems: RawEvidenceItem[] = inPath && fs.existsSync(inPath)
@@ -156,7 +194,7 @@ if (importJsonArg || clean) {
       const tableNames = [
         'cards', 'card_details', 'card_search', 'actors', 'actor_aliases', 'eras',
         'tags', 'tracks', 'exhibit_types', 'month_density', 'exhibits', 'card_actors',
-        'card_tags', 'meta'
+        'card_tags', 'featured_cards', 'meta'
       ];
       for (const tbl of tableNames) {
         await pg.query(`TRUNCATE TABLE ${tbl} RESTART IDENTITY CASCADE`);
@@ -311,8 +349,15 @@ if (importJsonArg || clean) {
       [JSON.stringify(meta)]
     );
 
+    // Notability is derived from the whole corpus, so it is rebuilt from scratch on every sync.
+    const featuredCount = await syncFeaturedCards(
+      pg,
+      cardRows.map((r) => JSON.parse(r.card_json) as ScorableCard)
+    );
+    console.log(`  ✓ featured_cards: ranked ${featuredCount} notable card(s)`);
+
     await pg.query('COMMIT');
-    console.log(`✓ PostgreSQL sync successful: ${cardRows.length} cards, ${detailRows.length} details, ${exhMap.size} exhibits.`);
+    console.log(`✓ PostgreSQL sync successful: ${cardRows.length} cards, ${detailRows.length} details, ${exhMap.size} exhibits, ${featuredCount} featured.`);
   } catch (err) {
     await pg.query('ROLLBACK');
     console.error('PostgreSQL sync failed, rolled back:', err);
@@ -323,17 +368,19 @@ if (importJsonArg || clean) {
   process.exit(0);
 }
 
-// 3. Status check when run without arguments
+// 4. Status check when run without arguments
 const cardsCount = (await pg.query<{ c: number }>('SELECT count(*) as c FROM cards')).rows[0].c;
 const audioCount = (await pg.query<{ c: number }>("SELECT count(*) as c FROM cards WHERE channel = 'audio'")).rows[0].c;
 const detailsCount = (await pg.query<{ c: number }>('SELECT count(*) as c FROM card_details')).rows[0].c;
 const exhibitsCount = (await pg.query<{ c: number }>('SELECT count(*) as c FROM exhibits')).rows[0].c;
+const featuredCount = (await pg.query<{ c: number }>('SELECT count(*) as c FROM featured_cards')).rows[0].c;
 
 console.log('=== PostgreSQL (Neon) Status ===');
 console.log(`Total Cards:        ${cardsCount}`);
 console.log(`Audio Cards:        ${audioCount}`);
 console.log(`Cold Details:       ${detailsCount}`);
 console.log(`Tracked Exhibits:   ${exhibitsCount}`);
+console.log(`Featured Cards:     ${featuredCount}`);
 console.log('PostgreSQL database is connected and schema is verified.');
 
 await pg.end();

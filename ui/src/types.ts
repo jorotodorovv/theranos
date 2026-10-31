@@ -52,6 +52,13 @@ export interface SessionMessage {
   exhibit?: string;
 }
 
+/** Why a record was picked for the front page (ranked from the data, see `utils/notability.ts`). */
+export interface FeaturedInfo {
+  /** 1-based chronological position among the featured records. */
+  rank: number;
+  reasons: Array<{ id: string; label: string }>;
+}
+
 export interface TimelineCard {
   id: string;
   track: 'private_reality' | 'public_representation' | 'regulatory';
@@ -71,6 +78,8 @@ export interface TimelineCard {
   filename?: string | null;
   tags: string[];
   messages: SessionMessage[];
+  /** Present only on cards served through the curated front-page view. */
+  featured?: FeaturedInfo;
   audio_file?: string | null;
   audio_url?: string | null;
   audio_duration?: string | null;
@@ -168,4 +177,6 @@ export interface DeckFilterOptions {
   selectedTag?: string | null;
   selectedExhibitTypes?: string[];
   inactivityThresholdHours?: number;
+  /** Request the curated front-page shortlist instead of the filtered timeline. */
+  featured?: boolean;
 }
