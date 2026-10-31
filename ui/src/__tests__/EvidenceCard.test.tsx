@@ -91,3 +91,67 @@ describe('ForensicInspectorDrawer Clean Header', () => {
     expect(html).toContain('OFFICIAL AUDIO RECORDING (JURY EXHIBIT)');
   });
 });
+
+describe('Photo Exhibits and PDF Inspection', () => {
+  const photoCard: TimelineCard = {
+    id: 'test-photo-card-7746',
+    track: 'private_reality',
+    channel: 'document',
+    is_session: false,
+    start_time_utc: '2014-01-01T12:00:00Z',
+    end_time_utc: '2014-01-01T12:00:00Z',
+    display_time: 'Jan 01, 2014 • 04:00 AM',
+    title: 'Edison device internal hardware',
+    anchor_quote: 'Internal view of the Theranos Edison blood testing device hardware.',
+    anchor_actor: 'Theranos',
+    participants: ['Theranos', 'Theranos Investors'],
+    message_count: 1,
+    image: 'assets/exhibits/exhibit_7746_edison_internal.png',
+    filename: 'Trial Exh. 7746 Photo.pdf',
+    provenance: {
+      exhibit: 'Trial Exh. 7746',
+      page: 1,
+      filename: 'Trial Exh. 7746 Photo.pdf',
+      bates: 'ONEILL-000019440',
+    },
+    tags: ['edison', 'photo'],
+    messages: [],
+  };
+
+  const photoInspectorData: SelectedInspectorData = {
+    exhibit: 'Trial Exh. 7746',
+    page: 1,
+    title: 'Edison device internal hardware',
+    text: 'Internal view of the Theranos Edison blood testing device hardware.',
+    from: 'Theranos',
+    to: 'Theranos Investors',
+    channel: 'document',
+    track: 'private_reality',
+    filename: 'Trial Exh. 7746 Photo.pdf',
+    image: 'assets/exhibits/exhibit_7746_edison_internal.png',
+  };
+
+  it('renders photo badge and direct PDF inspect link on EvidenceCard', () => {
+    const html = renderToString(
+      <EvidenceCard card={photoCard} onSelect={() => {}} />
+    );
+
+    expect(html).toContain('PHOTO');
+    expect(html).toContain('Court Photo Evidence');
+    expect(html).toContain('PDF');
+    expect(html).toContain('Trial%20Exh.%207746.pdf#page=1');
+  });
+
+  it('renders photo inspector drawer with image and court exhibit PDF inspect links', () => {
+    const html = renderToString(
+      <ForensicInspectorDrawer data={photoInspectorData} onClose={() => {}} />
+    );
+
+    expect(html).toContain('PHOTO EXHIBIT INSPECTOR');
+    expect(html).toContain('ADMITTED COURT PHOTOGRAPH');
+    expect(html).toContain('INSPECT COURT EXHIBIT PDF');
+    expect(html).toContain('OPEN RAW EXHIBIT PDF IN BLOB STORAGE');
+    expect(html).toContain('Trial%20Exh.%207746.pdf#page=1');
+    expect(html).toContain('assets/exhibits/exhibit_7746_edison_internal.png');
+  });
+});

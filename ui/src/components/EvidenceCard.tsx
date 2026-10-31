@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
-import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
+import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote, resolveBlobUrls } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 import { XIcon } from './XIcon';
 import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText } from '../utils/xShare';
@@ -380,6 +380,23 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
           <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs flex items-center gap-1">
             <Camera className="w-3 h-3" /> Court Photo Evidence
           </span>
+          <a
+            href={
+              resolveBlobUrls({
+                exhibit: card.provenance.exhibit,
+                page: card.provenance.page,
+                filename: card.filename || card.provenance.filename,
+              }).blobPdfUrl
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-2 right-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-xs flex items-center gap-1 transition-colors cursor-pointer"
+            title="Inspect Court Exhibit PDF"
+          >
+            <FileText className="w-2.5 h-2.5" /> PDF
+            <ExternalLink className="w-2.5 h-2.5" />
+          </a>
         </div>
       )}
 
