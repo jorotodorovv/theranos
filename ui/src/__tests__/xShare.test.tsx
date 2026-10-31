@@ -228,20 +228,17 @@ describe('EvidenceCard X Sharing UI', () => {
     messages: [],
   };
 
-  it('renders X POST and COPY buttons in card header', () => {
+  it('omits X POST and COPY buttons from main card header', () => {
     const html = renderToString(
       <EvidenceCard card={sampleCard} onSelect={() => {}} />
     );
 
-    expect(html).toContain('POST');
-    expect(html).toContain('aria-label="Share on X"');
-    expect(html).toContain('title="Share on X"');
-    expect(html).toContain('https://x.com/intent/post?');
-    expect(html).toContain(encodeURIComponent('card=px-1348'));
-
-    // Copy action as subtle icon button
-    expect(html).toContain('aria-label="Copy post text to clipboard"');
-    expect(html).toContain('title="Copy post text to clipboard"');
+    expect(html).not.toContain('POST');
+    expect(html).not.toContain('aria-label="Share on X"');
+    expect(html).not.toContain('title="Share on X"');
+    expect(html).not.toContain('https://x.com/intent/post?');
+    expect(html).not.toContain('aria-label="Copy post text to clipboard"');
+    expect(html).not.toContain('title="Copy post text to clipboard"');
   });
 });
 

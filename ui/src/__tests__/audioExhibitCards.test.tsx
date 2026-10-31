@@ -63,6 +63,7 @@ describe('Audio Exhibit Cards and Transcript Rendering', () => {
     expect(html).toContain('Trial Exh. 1348-1.wav');
     expect(html).toContain('AUDIO');
     expect(html).not.toContain('AUDIO •');
+    expect(html).not.toContain('04:12');
     expect(html).toContain('when I started the company');
     // Exhibit badge removed from card header (only visible inside details)
     expect(html).not.toContain('Trial Exh. 1348-1</span>');
