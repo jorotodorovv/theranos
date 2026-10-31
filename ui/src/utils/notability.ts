@@ -207,6 +207,8 @@ export interface Scored extends Notability {
   start_time_utc: string;
   /** Normalized title + opening of the quote; equal fingerprints are the same record. */
   fingerprint?: string;
+  /** Normalized opening of the quote; guards against identical messages filed under different exhibits. */
+  quoteFingerprint?: string;
 }
 
 /**
@@ -223,6 +225,7 @@ export function selectFeatured(scored: readonly Scored[], options: SelectOptions
   const chosen: Scored[] = [];
   const exhibits = new Set<string>();
   const seen = new Set<string>();
+  const seenQuotes = new Set<string>();
   const months = new Map<string, number>();
   const tracks = new Map<string, number>();
   const trackCap = Math.max(1, Math.floor(o.count * o.maxTrackShare));
@@ -233,11 +236,13 @@ export function selectFeatured(scored: readonly Scored[], options: SelectOptions
     if (s.exhibit && exhibits.has(s.exhibit)) continue;
     // Same message filed under several exhibits, or the same title repeated across a chat series.
     if (s.fingerprint && seen.has(s.fingerprint)) continue;
+    if (s.quoteFingerprint && seenQuotes.has(s.quoteFingerprint)) continue;
     if ((months.get(month) ?? 0) >= o.perMonth) continue;
     if ((tracks.get(s.track) ?? 0) >= trackCap) continue;
     chosen.push(s);
     if (s.exhibit) exhibits.add(s.exhibit);
     if (s.fingerprint) seen.add(s.fingerprint);
+    if (s.quoteFingerprint) seenQuotes.add(s.quoteFingerprint);
     months.set(month, (months.get(month) ?? 0) + 1);
     tracks.set(s.track, (tracks.get(s.track) ?? 0) + 1);
   }
@@ -248,6 +253,11 @@ export function selectFeatured(scored: readonly Scored[], options: SelectOptions
 
 const fingerprint = (c: ScorableCard): string =>
   `${c.title}|${(c.anchor_quote ?? '').slice(0, 60)}`.toLowerCase().replace(/[^a-z0-9|]+/g, ' ').trim();
+
+const quoteFingerprint = (c: ScorableCard): string | undefined => {
+  const q = (c.anchor_quote ?? '').slice(0, 70).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return q.length >= 30 ? q : undefined;
+};
 
 /** Scores a whole corpus; returns, for each featured card id, its chronological rank and reasons. */
 export function rankFeatured(
@@ -262,6 +272,7 @@ export function rankFeatured(
     track: c.track,
     start_time_utc: c.start_time_utc,
     fingerprint: fingerprint(c),
+    quoteFingerprint: quoteFingerprint(c),
   }));
   const ranks = selectFeatured(scored, options);
   const byId = new Map(scored.map((s) => [s.id, s]));

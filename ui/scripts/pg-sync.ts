@@ -29,13 +29,6 @@ if (!pgUrl) {
   process.exit(1);
 }
 
-const sqlitePath = opt('--sqlite', defaultSqlitePath);
-
-if (!fs.existsSync(sqlitePath)) {
-  console.error(`SQLite file not found at ${sqlitePath}`);
-  process.exit(1);
-}
-
 console.log(`Connecting to PostgreSQL...`);
 const pg = new Client({ connectionString: pgUrl });
 await pg.connect();
@@ -44,8 +37,23 @@ console.log(`Applying PostgreSQL schema from db/schema.postgres.sql...`);
 const schemaSql = fs.readFileSync(path.join(root, 'db/schema.postgres.sql'), 'utf-8');
 await pg.query(schemaSql);
 
-console.log(`Reading source SQLite database: ${sqlitePath}`);
-const sqlite = new Database(sqlitePath, { readonly: true });
+const reRankOnly = args.includes('--re-rank') || args.includes('--re-rank-only');
+const sqlitePath = opt('--sqlite', defaultSqlitePath);
+const hasSqlite = fs.existsSync(sqlitePath);
+
+if (!hasSqlite && !reRankOnly) {
+  const pgCardCount = Number((await pg.query('SELECT COUNT(*)::int AS n FROM cards')).rows[0]?.n ?? 0);
+  if (pgCardCount > 0) {
+    console.log(`No local SQLite file found at ${sqlitePath}, but PostgreSQL has ${pgCardCount} cards.`);
+    console.log(`Running notable-records ranking directly on PostgreSQL cards...`);
+  } else {
+    console.error(`SQLite file not found at ${sqlitePath} and PostgreSQL has no cards to sync.`);
+    await pg.end();
+    process.exit(1);
+  }
+}
+
+const sqlite = (hasSqlite && !reRankOnly) ? new Database(sqlitePath, { readonly: true }) : null;
 
 async function batchInsert(
   table: string,
@@ -102,13 +110,19 @@ const tables = [
 console.log('Starting sync...');
 await pg.query('BEGIN');
 try {
-  for (const t of tables) {
-    const rows = sqlite.query(`SELECT ${t.cols.join(', ')} FROM ${t.name}`).all() as Record<string, unknown>[];
-    await batchInsert(t.name, t.cols, rows, t.conflict);
-    console.log(`  ✓ ${t.name}: synced ${rows.length} row(s)`);
+  if (sqlite) {
+    for (const t of tables) {
+      const rows = sqlite.query(`SELECT ${t.cols.join(', ')} FROM ${t.name}`).all() as Record<string, unknown>[];
+      await batchInsert(t.name, t.cols, rows, t.conflict);
+      console.log(`  ✓ ${t.name}: synced ${rows.length} row(s)`);
+    }
   }
+
   // Notability is derived from the whole corpus, so it is rebuilt from scratch on every sync.
-  const cardRows = sqlite.query('SELECT card_json FROM cards').all() as Array<{ card_json: string }>;
+  const cardRows = sqlite
+    ? (sqlite.query('SELECT card_json FROM cards').all() as Array<{ card_json: string }>)
+    : ((await pg.query('SELECT card_json FROM cards')).rows as Array<{ card_json: string }>);
+
   const featured = [...rankFeatured(cardRows.map((r) => JSON.parse(r.card_json) as ScorableCard))];
   await pg.query('DELETE FROM featured_cards');
   await batchInsert(
@@ -125,6 +139,6 @@ try {
   console.error('Sync failed, rolled back:', err);
   throw err;
 } finally {
-  sqlite.close();
+  if (sqlite) sqlite.close();
   await pg.end();
 }
