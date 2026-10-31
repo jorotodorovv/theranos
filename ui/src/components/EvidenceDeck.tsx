@@ -355,7 +355,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         {/* Track 1: Public Representation */}
         <div
           onClick={() => onSelectTrack?.(selectedTrack === 'public_representation' ? 'all' : 'public_representation')}
-          className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
+          className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'public_representation'
               ? 'bg-white dark:bg-zinc-900 border-teal-300 dark:border-teal-500/80 ring-2 ring-teal-500/60 shadow-md'
               : selectedTrack !== 'all'
@@ -365,15 +365,15 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           title={selectedTrack === 'public_representation' ? 'Click to show all paths' : 'Click to filter to Public Representation'}
         >
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-teal-500 via-teal-400 to-transparent" />
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1.5 lg:gap-3 h-full">
-            <div className="flex items-start lg:items-center gap-1.5 lg:gap-2.5 min-w-0 w-full lg:w-auto">
-              <span className="relative flex h-2.5 w-2.5 shrink-0 mt-[3px] lg:mt-0">
+          <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
+            <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-30"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500 shadow-[0_0_8px_rgba(20,184,166,0.7)]"></span>
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] xl:text-xs font-bold tracking-tight xl:tracking-wide leading-tight text-slate-800 dark:text-zinc-100 uppercase mono whitespace-nowrap">
                     Public Representation
                   </h2>
                   {selectedTrack === 'public_representation' && (
@@ -385,7 +385,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+            <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
               <span>{trackBadge('public_representation', publicCards).label}</span>
             </span>
           </div>
@@ -394,7 +394,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         {/* Track 2: Regulatory & Audits */}
         <div
           onClick={() => onSelectTrack?.(selectedTrack === 'regulatory' ? 'all' : 'regulatory')}
-          className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
+          className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'regulatory'
               ? 'bg-white dark:bg-zinc-900 border-violet-300 dark:border-violet-500/80 ring-2 ring-violet-500/60 shadow-md'
               : selectedTrack !== 'all'
@@ -404,15 +404,15 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           title={selectedTrack === 'regulatory' ? 'Click to show all paths' : 'Click to filter to Regulatory & Audits'}
         >
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-violet-400 to-transparent" />
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1.5 lg:gap-3 h-full">
-            <div className="flex items-start lg:items-center gap-1.5 lg:gap-2.5 min-w-0 w-full lg:w-auto">
-              <span className="relative flex h-2.5 w-2.5 shrink-0 mt-[3px] lg:mt-0">
+          <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
+            <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-30"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.7)]"></span>
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] xl:text-xs font-bold tracking-tight xl:tracking-wide leading-tight text-slate-800 dark:text-zinc-100 uppercase mono whitespace-nowrap">
                     Regulatory & Audits
                   </h2>
                   {selectedTrack === 'regulatory' && (
@@ -424,7 +424,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+            <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
               <span>{trackBadge('regulatory', regulatoryCards).label}</span>
             </span>
           </div>
@@ -433,7 +433,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         {/* Track 3: Private Reality */}
         <div
           onClick={() => onSelectTrack?.(selectedTrack === 'private_reality' ? 'all' : 'private_reality')}
-          className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
+          className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'private_reality'
               ? 'bg-white dark:bg-zinc-900 border-rose-300 dark:border-rose-500/80 ring-2 ring-rose-500/60 shadow-md'
               : selectedTrack !== 'all'
@@ -443,15 +443,15 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           title={selectedTrack === 'private_reality' ? 'Click to show all paths' : 'Click to filter to Private Reality'}
         >
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-rose-500 via-rose-400 to-transparent" />
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1.5 lg:gap-3 h-full">
-            <div className="flex items-start lg:items-center gap-1.5 lg:gap-2.5 min-w-0 w-full lg:w-auto">
-              <span className="relative flex h-2.5 w-2.5 shrink-0 mt-[3px] lg:mt-0">
+          <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
+            <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-30"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]"></span>
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] xl:text-xs font-bold tracking-tight xl:tracking-wide leading-tight text-slate-800 dark:text-zinc-100 uppercase mono whitespace-nowrap">
                     Private Reality
                   </h2>
                   {selectedTrack === 'private_reality' && (
@@ -463,7 +463,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+            <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
               <span>{trackBadge('private_reality', privateCards).label}</span>
             </span>
           </div>
@@ -508,7 +508,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
               <div
                 style={{ position: 'sticky', top: `${stickyDockTop}px` }}
-                className="flex items-center justify-center pointer-events-none px-4"
+                className="flex items-center justify-center pointer-events-none px-4 transition-[top] duration-200"
               >
                 <div
                   className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.5)] border border-slate-200/90 dark:border-zinc-800 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.7)] hover:border-slate-300 dark:hover:border-zinc-700 hover:scale-[1.01]"
@@ -822,7 +822,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
                     style={{ top: `${stickyDockTop}px` }}
-                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24"
+                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24 transition-[top] duration-200"
                     title={era.summary}
                   >
                     <span

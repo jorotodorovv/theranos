@@ -94,6 +94,8 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain("234 records");
     // Track headers are hidden on mobile using hidden lg:grid
     expect(html).toContain("hidden lg:grid grid-cols-3");
+    // Track headers align with the 32px timeline column cards gutter
+    expect(html).toContain("glass-card relative overflow-hidden rounded-2xl ml-8");
     expect(html).not.toContain("234 recs");
   });
 
@@ -165,4 +167,5 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain('-ml-10 sm:-ml-14 -mr-3 sm:-mr-6');
     expect(html).toContain('bg-white/95');
     expect(html).toContain('border-b');
+    expect(html).toContain('transition-[top] duration-200');
   });

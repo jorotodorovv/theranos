@@ -78,6 +78,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [filtersOpen]);
 
+  // Notify sticky listeners (like EvidenceDeck era markers) whenever the filters panel toggles
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event('resize'));
+    const frameId = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [filtersOpen]);
+
   const activeFilterCount =
     selectedActors.length +
     selectedExhibitTypes.length +
@@ -100,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       ref={headerRef}
       className="sticky top-0 z-40 glass-panel border-b border-white/70 dark:border-white/10 px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
     >
-      <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
+      <div className="max-w-[1700px] mx-auto flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
         {/* Brand & Identity */}
         <div className="flex items-center gap-3 shrink-0">
           <div
@@ -123,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Search & Account Switcher Bar */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 xl:max-w-4xl">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 xl:max-w-4xl max-xl:contents">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-zinc-500" />
             <input
@@ -177,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Filters: a drop-down panel below lg, inline in the bar at lg+ */}
           <div
-            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:absolute max-xl:left-0 max-xl:right-0 max-xl:top-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:px-3 sm:max-xl:px-6 max-xl:py-3 max-xl:bg-white/95 dark:max-xl:bg-zinc-900/95 max-xl:border-b max-xl:border-slate-200 dark:max-xl:border-zinc-800 max-xl:shadow-lg`}
+            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:w-full max-xl:basis-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:pt-2.5 max-xl:mt-1 max-xl:border-t max-xl:border-slate-200/60 dark:max-xl:border-zinc-800/60`}
           >
             {/* Timeline Year Filter (on mobile behind the filter icon) */}
             <TimelineYearFilter
