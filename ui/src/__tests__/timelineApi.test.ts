@@ -115,6 +115,7 @@ async function drain(params: Parameters<typeof queryTimelineDb>[1]) {
 }
 
 beforeAll(async () => {
+  invalidateCatalogCache();
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asDb(sqlite);
@@ -518,7 +519,7 @@ describe('request parsing and Pages Function', () => {
     const audioCard = page.cards.find((c) => c.channel === 'audio')!;
     expect(chatCard.message_count).toBe(4);
     expect(chatCard.messages.length).toBe(2);
-    expect(audioCard.transcript).toBeUndefined();
+    expect(audioCard.transcript).toBeDefined();
 
     // Full-text search still matches text inside the cold transcript via card_search
     const searchRes = await queryTimelineDb(splitDb, { searchQuery: 'verbatim', limit: 10 });

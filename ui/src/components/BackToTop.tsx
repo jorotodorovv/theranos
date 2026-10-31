@@ -35,16 +35,16 @@ export const BackToTop: React.FC = () => {
       onClick={() => scrollToTop()}
       aria-label="Back to top"
       title="Back to top of timeline"
-      className={`fixed bottom-4 right-4 sm:bottom-7 sm:right-7 z-40 group flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white border border-slate-200/90 shadow-lg hover:shadow-xl hover:border-slate-300 text-slate-700 hover:text-slate-900 backdrop-blur-xl transition-all duration-300 cursor-pointer active:scale-95 ${
+      className={`fixed bottom-4 right-4 sm:bottom-7 sm:right-7 z-40 group flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 dark:bg-zinc-900/95 hover:bg-white dark:hover:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-lg hover:shadow-xl hover:border-slate-300 dark:hover:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white backdrop-blur-xl transition-all duration-300 cursor-pointer active:scale-95 ${
         isVisible
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >
-      <div className="w-5 h-5 rounded-full bg-slate-100 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
+      <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-zinc-800 group-hover:bg-slate-900 dark:group-hover:bg-zinc-100 group-hover:text-white dark:group-hover:text-zinc-900 flex items-center justify-center transition-colors">
         <ArrowUp className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-y-0.5" />
       </div>
-      <span className="mono text-[11px] font-semibold text-slate-800 tracking-tight">
+      <span className="mono text-[11px] font-semibold text-slate-800 dark:text-zinc-200 tracking-tight">
         Top
       </span>
     </button>

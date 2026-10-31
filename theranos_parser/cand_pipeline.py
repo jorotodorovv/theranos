@@ -28,7 +28,6 @@ import json
 import os
 import shutil
 import re
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -651,148 +650,22 @@ class ExhibitIngestor:
     """
     Parses downloaded files using EvidencePipeline and stores deduplicated timeline cards
     directly in Cloudflare D1 (`cards` + `card_actors`, `card_tags`, `meta`), or an optional
-    local SQLite `db_path` for offline tests.
+    PostgreSQL (Neon) database.
     """
 
     def __init__(
         self,
-        db_path: Optional[Path] = None,
-        timeline_path: Optional[Path] = None,
         d1_storage: Optional[CloudflareD1Storage] = None,
         enable_ocr: bool = True,
         pipeline: Optional[Any] = None,
+        **kwargs: Any,
     ):
         from theranos_parser.pipeline import EvidencePipeline
 
-        resolved_path = timeline_path if timeline_path is not None else db_path
-        self.db_path = Path(resolved_path) if resolved_path is not None else None
-        self.timeline_path = self.db_path
         self.d1 = d1_storage or CloudflareD1Storage()
         self.enable_ocr = enable_ocr
         self.pipeline = pipeline or EvidencePipeline()
 
-    def _ensure_local_schema(self) -> None:
-        if self.db_path is None:
-            return
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self.db_path) as conn:
-            conn.executescript(
-                """
-                DROP TABLE IF EXISTS raw_evidence;
-                DROP TABLE IF EXISTS cards_fts;
-                CREATE TABLE IF NOT EXISTS cards (
-                  seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                  id TEXT NOT NULL UNIQUE,
-                  exhibit TEXT NOT NULL DEFAULT '',
-                  year_month TEXT NOT NULL DEFAULT '',
-                  start_time_utc TEXT NOT NULL,
-                  end_time_utc TEXT NOT NULL,
-                  track TEXT NOT NULL,
-                  channel TEXT NOT NULL,
-                  exhibit_type TEXT NOT NULL DEFAULT 'document',
-                  message_count INTEGER NOT NULL,
-                  hash TEXT NOT NULL,
-                  card_json TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_cards_time ON cards (start_time_utc, id, track, channel, exhibit_type, message_count, exhibit);
-                CREATE INDEX IF NOT EXISTS idx_cards_exhibit ON cards (exhibit);
-                CREATE TABLE IF NOT EXISTS featured_cards (
-                  card_id TEXT PRIMARY KEY,
-                  rank INTEGER NOT NULL,
-                  score INTEGER NOT NULL,
-                  reasons TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS card_details (
-                  card_id TEXT PRIMARY KEY,
-                  detail_json TEXT NOT NULL
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS card_search (
-                  card_id TEXT PRIMARY KEY,
-                  search_text TEXT NOT NULL
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS actors (
-                  actor_key TEXT PRIMARY KEY,
-                  name TEXT NOT NULL,
-                  short_name TEXT NOT NULL,
-                  initials TEXT NOT NULL,
-                  role TEXT NOT NULL,
-                  organization TEXT NOT NULL,
-                  photo TEXT,
-                  importance INTEGER NOT NULL DEFAULT 99,
-                  gradient TEXT NOT NULL,
-                  ring_color TEXT NOT NULL DEFAULT 'ring-slate-900',
-                  accent_color TEXT NOT NULL DEFAULT '#0f172a',
-                  is_featured INTEGER NOT NULL DEFAULT 0,
-                  total_count INTEGER NOT NULL DEFAULT 0,
-                  sent_count INTEGER NOT NULL DEFAULT 0,
-                  received_count INTEGER NOT NULL DEFAULT 0,
-                  public_representation_count INTEGER NOT NULL DEFAULT 0,
-                  regulatory_count INTEGER NOT NULL DEFAULT 0,
-                  private_reality_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS actor_aliases (
-                  alias_key TEXT PRIMARY KEY,
-                  actor_key TEXT NOT NULL,
-                  canonical_name TEXT NOT NULL
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS eras (
-                  year INTEGER PRIMARY KEY,
-                  name TEXT NOT NULL,
-                  milestone TEXT NOT NULL,
-                  color TEXT NOT NULL,
-                  dot_color TEXT NOT NULL,
-                  badge_bg TEXT NOT NULL,
-                  badge_border TEXT NOT NULL,
-                  badge_text TEXT NOT NULL,
-                  summary TEXT NOT NULL,
-                  record_count INTEGER NOT NULL DEFAULT 0
-                );
-                CREATE TABLE IF NOT EXISTS tags (
-                  tag TEXT PRIMARY KEY,
-                  label TEXT NOT NULL,
-                  is_hidden INTEGER NOT NULL DEFAULT 0,
-                  card_count INTEGER NOT NULL DEFAULT 0,
-                  record_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS tracks (
-                  id TEXT PRIMARY KEY,
-                  label TEXT NOT NULL,
-                  short_label TEXT NOT NULL,
-                  badge_class TEXT NOT NULL,
-                  card_badge_class TEXT NOT NULL,
-                  hover_border_class TEXT NOT NULL,
-                  bar_color TEXT NOT NULL,
-                  sort_order INTEGER NOT NULL DEFAULT 0,
-                  card_count INTEGER NOT NULL DEFAULT 0,
-                  record_count INTEGER NOT NULL DEFAULT 0,
-                  exhibit_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS exhibit_types (
-                  id TEXT PRIMARY KEY,
-                  label TEXT NOT NULL,
-                  description TEXT NOT NULL,
-                  sort_order INTEGER NOT NULL DEFAULT 0,
-                  card_count INTEGER NOT NULL DEFAULT 0,
-                  record_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS month_density (
-                  year_month TEXT PRIMARY KEY,
-                  total_count INTEGER NOT NULL DEFAULT 0,
-                  private_reality_count INTEGER NOT NULL DEFAULT 0,
-                  public_representation_count INTEGER NOT NULL DEFAULT 0,
-                  regulatory_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS exhibits (
-                  exhibit TEXT PRIMARY KEY,
-                  filename TEXT,
-                  pdf_filename TEXT,
-                  audio_filename TEXT,
-                  bates TEXT,
-                  card_count INTEGER NOT NULL DEFAULT 0,
-                  record_count INTEGER NOT NULL DEFAULT 0
-                ) WITHOUT ROWID;
-                """
-            )
 
     @staticmethod
     def _item_signature(item: Dict[str, Any]) -> str:
@@ -887,42 +760,6 @@ class ExhibitIngestor:
         if not items:
             return 0
 
-        if self.db_path is not None:
-            self._ensure_local_schema()
-            added_count = 0
-            with sqlite3.connect(self.db_path) as conn:
-                for rec in items:
-                    sig = self._item_signature(rec)
-                    card = self._item_to_card_dict(rec)
-                    exhibit = card["provenance"].get("exhibit") or ""
-                    ts = card["start_time_utc"]
-                    search_text = f"{card["title"]} {card.get("anchor_quote") or ""} {exhibit}".lower()
-                    card_json = json.dumps(card, ensure_ascii=False)
-                    cur = conn.execute(
-                        "INSERT OR IGNORE INTO cards (id, exhibit, year_month, start_time_utc, end_time_utc, track, channel, exhibit_type, message_count, hash, card_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            sig,
-                            exhibit,
-                            ts[:7],
-                            ts,
-                            ts,
-                            card["track"],
-                            card["channel"],
-                            "document",
-                            1,
-                            sig,
-                            card_json,
-                        ),
-                    )
-                    if cur.rowcount > 0:
-                        conn.execute(
-                            "INSERT OR REPLACE INTO card_search (card_id, search_text) VALUES (?, ?)",
-                            (sig, search_text),
-                        )
-                        added_count += cur.rowcount
-                conn.commit()
-            return added_count
-
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
             json.dump(items, tmp, ensure_ascii=False)
             tmp_path = Path(tmp.name)
@@ -934,18 +771,17 @@ class ExhibitIngestor:
                 tmp_path.unlink()
 
     def load_raw_items(self) -> List[Dict[str, Any]]:
-        if self.db_path is not None:
-            if not self.db_path.exists():
-                return []
-            self._ensure_local_schema()
-            with sqlite3.connect(self.db_path) as conn:
-                rows = conn.execute(
-                    "SELECT card_json FROM cards ORDER BY start_time_utc, id, seq"
-                ).fetchall()
-                items: List[Dict[str, Any]] = []
-                for (c_json,) in rows:
-                    items.extend(self._card_to_raw_items(json.loads(c_json)))
-                return items
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            tmp_path = Path(tmp.name)
+        try:
+            ui_dir = Path(__file__).resolve().parent.parent / "ui"
+            res = subprocess.run(["bun", "scripts/pg-sync.ts", "--export-json", str(tmp_path)], cwd=str(ui_dir))
+            if res.returncode == 0 and tmp_path.exists():
+                with open(tmp_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
 
         rows = self.d1.query("SELECT card_json FROM cards ORDER BY start_time_utc, id, seq")
         items = []
@@ -961,20 +797,6 @@ class ExhibitIngestor:
         self.insert_raw_items(items)
 
     def get_timeline_stats(self) -> Tuple[int, Set[str], int]:
-        if self.db_path is not None:
-            if not self.db_path.exists():
-                return 0, set(), 0
-            self._ensure_local_schema()
-            with sqlite3.connect(self.db_path) as conn:
-                row = conn.execute(
-                    "SELECT COALESCE(SUM(message_count), 0), COUNT(*) FROM cards"
-                ).fetchone()
-                raw_count, cards_count = int(row[0]), int(row[1])
-                exh_rows = conn.execute(
-                    "SELECT DISTINCT exhibit FROM cards WHERE exhibit IS NOT NULL AND exhibit != ''"
-                ).fetchall()
-                exhibit_ids = {normalize_exhibit_name(r[0]) for r in exh_rows if r[0]}
-                return raw_count, exhibit_ids, cards_count
 
         counts = self.d1.query(
             "SELECT COALESCE(SUM(message_count), 0) AS raw_count, COUNT(*) AS card_count FROM cards"
@@ -1010,12 +832,12 @@ class ExhibitIngestor:
         replace_exhibits: Optional[List[str]] = None,
     ) -> bool:
         ui_dir = Path(__file__).resolve().parent.parent / "ui"
-        script_path = ui_dir / "scripts" / "db-sync.ts"
+        script_path = ui_dir / "scripts" / "pg-sync.ts"
         if not script_path.exists():
             print(f"Warning: {script_path} not found, skipping card compilation.", file=sys.stderr)
             return False
 
-        cmd = ["bun", "scripts/db-sync.ts", "--remote" if remote else "--local"]
+        cmd = ["bun", "scripts/pg-sync.ts"]
         if import_json and import_json.exists():
             cmd.extend(["--import-json", str(import_json.resolve())])
         if replace_exhibits:
@@ -1053,14 +875,7 @@ class ExhibitIngestor:
         new_records = self.extract_exhibit_items(exhibit_id, files)
         if not new_records:
             return 0
-        if self.db_path is not None:
-            if replace_existing and self.db_path.exists():
-                self._ensure_local_schema()
-                norm_id = normalize_exhibit_name(exhibit_id)
-                with sqlite3.connect(self.db_path) as conn:
-                    conn.execute("DELETE FROM cards WHERE exhibit = ?", (norm_id,))
-                    conn.commit()
-            return self.insert_raw_items(new_records)
+
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
             json.dump(new_records, tmp, ensure_ascii=False)
@@ -1208,8 +1023,6 @@ def handle_status(args: argparse.Namespace) -> None:
 
     blob = get_blob_storage_from_args(args)
     d1 = get_d1_storage_from_args(args)
-    db_arg = getattr(args, "db", None)
-    db_path = Path(db_arg) if db_arg else None
 
     existing_timeline_count = 0
     compiled_cards_count = 0
@@ -1218,7 +1031,7 @@ def handle_status(args: argparse.Namespace) -> None:
 
     if db_path is not None or d1.is_configured():
         try:
-            ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
+            ingestor = ExhibitIngestor(d1_storage=d1, enable_ocr=False)
             existing_timeline_count, timeline_exhibit_ids, compiled_cards_count = ingestor.get_timeline_stats()
             d1_connected = True
         except Exception as e:
@@ -1387,13 +1200,10 @@ def handle_upload_file(args: argparse.Namespace) -> None:
 
 
 def handle_ingest(args: argparse.Namespace) -> None:
-    db_arg = getattr(args, "db", None)
-    db_path = Path(db_arg) if db_arg else None
     d1 = get_d1_storage_from_args(args)
     blob = get_blob_storage_from_args(args)
 
     ingestor = ExhibitIngestor(
-        db_path=db_path,
         d1_storage=d1,
         enable_ocr=not args.no_ocr,
     )
@@ -1413,8 +1223,8 @@ def handle_ingest(args: argparse.Namespace) -> None:
 
     staged_dir = Path(args.dest)
     downloader = BatchDownloader(staged_dir=staged_dir, blob_storage=blob)
-    should_upload_blob = db_path is None and blob.is_configured()
-    target_desc = str(db_path) if db_path else f"Cloudflare D1 ({d1.database_id})"
+    should_upload_blob = blob.is_configured()
+    target_desc = "PostgreSQL (Neon)"
     print(f"Ingesting {len(batch)} exhibits into timeline cards ({target_desc})...")
     batch_records: List[Dict[str, Any]] = []
     replaced_exhibits: List[str] = []
@@ -1465,10 +1275,8 @@ def handle_ingest(args: argparse.Namespace) -> None:
 
 
 def handle_compile(args: argparse.Namespace) -> None:
-    db_arg = getattr(args, "db", None)
-    db_path = Path(db_arg) if db_arg else None
     d1 = get_d1_storage_from_args(args)
-    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
+    ingestor = ExhibitIngestor(d1_storage=d1, enable_ocr=False)
     import_json = Path(args.import_json) if getattr(args, "import_json", None) else None
     ok = ingestor.compile_cards(
         remote=not getattr(args, "local_d1", False),
@@ -1479,10 +1287,8 @@ def handle_compile(args: argparse.Namespace) -> None:
 
 
 def handle_export_json(args: argparse.Namespace) -> None:
-    db_arg = getattr(args, "db", None)
-    db_path = Path(db_arg) if db_arg else None
     d1 = get_d1_storage_from_args(args)
-    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
+    ingestor = ExhibitIngestor(d1_storage=d1, enable_ocr=False)
     out_path = Path(args.file)
     count = ingestor.export_json_file(out_path)
     print(f"Exported {count} raw evidence item(s) -> {out_path}")
@@ -1493,10 +1299,8 @@ def handle_import_json(args: argparse.Namespace) -> None:
     if not in_path.exists():
         print(f"Error: JSON file not found: {in_path}", file=sys.stderr)
         sys.exit(1)
-    db_arg = getattr(args, "db", None)
-    db_path = Path(db_arg) if db_arg else None
     d1 = get_d1_storage_from_args(args)
-    ingestor = ExhibitIngestor(db_path=db_path, d1_storage=d1, enable_ocr=False)
+    ingestor = ExhibitIngestor(d1_storage=d1, enable_ocr=False)
     ok = ingestor.compile_cards(
         remote=not getattr(args, "local_d1", False),
         import_json=in_path,
@@ -1538,7 +1342,6 @@ def main() -> None:
     )
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST_PATH), help="Path to cand_manifest.json")
     parser.add_argument("--dest", default=str(DEFAULT_STAGED_DIR), help="Staging folder for exhibits")
-    parser.add_argument("--db", default=None, help="Optional local SQLite database path override (for offline tests)")
 
     # Cloudflare R2 & D1 credentials
     parser.add_argument(

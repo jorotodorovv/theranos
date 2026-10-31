@@ -17,6 +17,11 @@ import { Loader2 } from 'lucide-react';
 export type { ParsedCardDateTime, TimelineLayoutResult, EraMarkerLayout };
 export { calculateTimelineLayout, parseCardDateTime, estimateCardHeight, SAME_COLUMN_GAP };
 
+/** Pixels of cards kept mounted behind / ahead of the viewport, and the granularity the window moves in. */
+const WINDOW_BEHIND = 1200;
+const WINDOW_AHEAD = 2000;
+const WINDOW_STEP = 400;
+
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface EvidenceDeckProps {
@@ -55,10 +60,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  // Viewport scroll window with generous pre-buffering (2000px above, 2500px below)
+  // Viewport scroll window with pre-buffering above and below. Snapped to coarse steps so scrolling only
+  // re-renders the deck when the set of mounted cards can actually change, not on every frame.
   const [viewportWindow, setViewportWindow] = useState<{ top: number; bottom: number }>({
-    top: -2000,
-    bottom: 5000,
+    top: -WINDOW_BEHIND,
+    bottom: WINDOW_AHEAD + 1000,
   });
 
   useEffect(() => {
@@ -77,10 +83,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
         const relativeTop = scrollY - deckTop;
         const relativeBottom = relativeTop + viewH;
 
-        setViewportWindow({
-          top: relativeTop - 2000,
-          bottom: relativeBottom + 2500,
-        });
+        const top = Math.floor((relativeTop - WINDOW_BEHIND) / WINDOW_STEP) * WINDOW_STEP;
+        const bottom = Math.ceil((relativeBottom + WINDOW_AHEAD) / WINDOW_STEP) * WINDOW_STEP;
+        setViewportWindow((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
       });
     };
 
@@ -166,7 +171,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     measureAllCards();
   }, [cards, measureAllCards]);
 
-  const setCardRef = useCallback((id: string, node: HTMLDivElement | null) => {
+  const setCardRefRaw = useCallback((id: string, node: HTMLDivElement | null) => {
     const prevNode = cardNodesRef.current.get(id);
     if (prevNode && resizeObserverRef.current) {
       resizeObserverRef.current.unobserve(prevNode);
@@ -181,6 +186,21 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       cardNodesRef.current.delete(id);
     }
   }, []);
+
+  // Stable per-card ref callbacks: an inline arrow gets a new identity each render, which makes React
+  // detach/reattach every card (and its ResizeObserver entry) on every scroll-driven render.
+  const cardRefCallbacks = useRef(new Map<string, (node: HTMLDivElement | null) => void>());
+  const setCardRef = useCallback(
+    (id: string) => {
+      let cb = cardRefCallbacks.current.get(id);
+      if (!cb) {
+        cb = (node) => setCardRefRaw(id, node);
+        cardRefCallbacks.current.set(id, cb);
+      }
+      return cb;
+    },
+    [setCardRefRaw]
+  );
 
   const { sortedCards, positions, totalHeight, eraMarkers, parsedById } = useMemo(
     () => calculateTimelineLayout(cards, cardHeights),
@@ -339,10 +359,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           onClick={() => onSelectTrack?.(selectedTrack === 'public_representation' ? 'all' : 'public_representation')}
           className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'public_representation'
-              ? 'bg-white border-teal-300 ring-2 ring-teal-500/60 shadow-md'
+              ? 'bg-white dark:bg-zinc-900 border-teal-300 dark:border-teal-500/80 ring-2 ring-teal-500/60 shadow-md'
               : selectedTrack !== 'all'
-              ? 'opacity-55 hover:opacity-100 hover:border-teal-300/70 border-white/80 bg-white/50'
-              : 'border-white/80 bg-white/70 backdrop-blur-md hover:border-teal-300/70 hover:shadow-md'
+              ? 'opacity-55 hover:opacity-100 hover:border-teal-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
+              : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-teal-300/70 hover:shadow-md'
           }`}
           title={selectedTrack === 'public_representation' ? 'Click to show all paths' : 'Click to filter to Public Representation'}
         >
@@ -355,19 +375,19 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
                     Public Representation
                   </h2>
                   {selectedTrack === 'public_representation' && (
-                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-teal-100 text-teal-800 font-semibold shrink-0">
+                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-semibold shrink-0">
                       ACTIVE
                     </span>
                   )}
                 </div>
-                <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Media, press & public claims</p>
+                <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Media, press & public claims</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
               <span>{trackBadge('public_representation', publicCards).label}</span>
             </span>
           </div>
@@ -378,10 +398,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           onClick={() => onSelectTrack?.(selectedTrack === 'regulatory' ? 'all' : 'regulatory')}
           className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'regulatory'
-              ? 'bg-white border-violet-300 ring-2 ring-violet-500/60 shadow-md'
+              ? 'bg-white dark:bg-zinc-900 border-violet-300 dark:border-violet-500/80 ring-2 ring-violet-500/60 shadow-md'
               : selectedTrack !== 'all'
-              ? 'opacity-55 hover:opacity-100 hover:border-violet-300/70 border-white/80 bg-white/50'
-              : 'border-white/80 bg-white/70 backdrop-blur-md hover:border-violet-300/70 hover:shadow-md'
+              ? 'opacity-55 hover:opacity-100 hover:border-violet-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
+              : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-violet-300/70 hover:shadow-md'
           }`}
           title={selectedTrack === 'regulatory' ? 'Click to show all paths' : 'Click to filter to Regulatory & Audits'}
         >
@@ -394,19 +414,19 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
                     Regulatory & Audits
                   </h2>
                   {selectedTrack === 'regulatory' && (
-                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-violet-100 text-violet-800 font-semibold shrink-0">
+                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 font-semibold shrink-0">
                       ACTIVE
                     </span>
                   )}
                 </div>
-                <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">FDA, CMS & inspection audits</p>
+                <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">FDA, CMS & inspection audits</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
               <span>{trackBadge('regulatory', regulatoryCards).label}</span>
             </span>
           </div>
@@ -417,10 +437,10 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           onClick={() => onSelectTrack?.(selectedTrack === 'private_reality' ? 'all' : 'private_reality')}
           className={`glass-card relative overflow-hidden rounded-2xl p-2 sm:p-3 lg:px-4 lg:py-3.5 border shadow-sm transition-all cursor-pointer ${
             selectedTrack === 'private_reality'
-              ? 'bg-white border-rose-300 ring-2 ring-rose-500/60 shadow-md'
+              ? 'bg-white dark:bg-zinc-900 border-rose-300 dark:border-rose-500/80 ring-2 ring-rose-500/60 shadow-md'
               : selectedTrack !== 'all'
-              ? 'opacity-55 hover:opacity-100 hover:border-rose-300/70 border-white/80 bg-white/50'
-              : 'border-white/80 bg-white/70 backdrop-blur-md hover:border-rose-300/70 hover:shadow-md'
+              ? 'opacity-55 hover:opacity-100 hover:border-rose-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
+              : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-rose-300/70 hover:shadow-md'
           }`}
           title={selectedTrack === 'private_reality' ? 'Click to show all paths' : 'Click to filter to Private Reality'}
         >
@@ -433,19 +453,19 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 uppercase mono lg:truncate break-words">
+                  <h2 className="text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wide lg:tracking-wider leading-tight text-slate-800 dark:text-zinc-100 uppercase mono lg:truncate break-words">
                     Private Reality
                   </h2>
                   {selectedTrack === 'private_reality' && (
-                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-semibold shrink-0">
+                    <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 font-semibold shrink-0">
                       ACTIVE
                     </span>
                   )}
                 </div>
-                <p className="hidden md:block text-[10px] text-slate-400 font-normal truncate">Internal comms & lab truth</p>
+                <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Internal comms & lab truth</p>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+            <span className="shrink-0 text-[10px] lg:text-[11px] mono font-semibold px-1.5 sm:px-2 lg:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
               <span>{trackBadge('private_reality', privateCards).label}</span>
             </span>
           </div>
@@ -482,9 +502,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             >
               {/* Horizontal Era Guide Lines that scroll with timeline canvas */}
               <div className="absolute top-[17px] left-0 right-0 flex items-center pointer-events-none px-6">
-                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-200 to-slate-300/70" />
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-200 dark:via-zinc-800 to-slate-300/70 dark:to-zinc-700/70" />
                 <div className="w-[420px] max-w-[50%] shrink-0" />
-                <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-200 to-slate-300/70" />
+                <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-200 dark:via-zinc-800 to-slate-300/70 dark:to-zinc-700/70" />
               </div>
 
               {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
@@ -493,7 +513,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 className="flex items-center justify-center pointer-events-none px-4"
               >
                 <div
-                  className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 text-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] hover:border-slate-300 hover:scale-[1.01]"
+                  className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.5)] border border-slate-200/90 dark:border-zinc-800 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.7)] hover:border-slate-300 dark:hover:border-zinc-700 hover:scale-[1.01]"
                   title={marker.era.summary}
                 >
                   {/* Steady Glow Dot matching era color */}
@@ -506,11 +526,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       }}
                     />
                   </span>
-                  <span className="text-[11px] font-bold tracking-wider mono text-slate-900 uppercase">
+                  <span className="text-[11px] font-bold tracking-wider mono text-slate-900 dark:text-zinc-100 uppercase">
                     {marker.era.name}
                   </span>
-                  <span className="text-slate-300 text-xs">•</span>
-                  <span className="text-xs font-medium text-slate-600">
+                  <span className="text-slate-300 dark:text-zinc-600 text-xs">•</span>
+                  <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
                     {marker.era.milestone}
                   </span>
                 </div>
@@ -528,9 +548,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {renderColumnLineSegments(publicCards, 'public_representation')}
 
           {selectedTrack !== 'all' && selectedTrack !== 'public_representation' ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">Public path filtered</div>
-              <p className="text-[11px] text-slate-400 mb-3">Public representation records hidden</p>
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
+              <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Public path filtered</div>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Public representation records hidden</p>
               <button
                 type="button"
                 onClick={() => onSelectTrack?.('public_representation')}
@@ -540,7 +560,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </button>
             </div>
           ) : isTrackEmpty('public_representation', publicCards) ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12">
               No public representation records in current view.
             </div>
           ) : publicCards.length === 0 ? null : (
@@ -552,7 +572,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
@@ -570,13 +590,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   >
                     <div
                       style={{ left: '-27px' }}
-                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-teal-400 group-hover/lineage:ring-4 group-hover/lineage:ring-teal-100/70 group-hover/lineage:scale-110"
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-teal-400 group-hover/lineage:ring-4 group-hover/lineage:ring-teal-100/70 dark:group-hover/lineage:ring-teal-900/60 group-hover/lineage:scale-110"
                     >
                       <div className="w-1.5 h-1.5 rounded-full bg-teal-500 transition-all duration-200 group-hover/lineage:bg-teal-600 group-hover/lineage:shadow-[0_0_6px_rgba(20,184,166,0.8)]" />
                     </div>
                     <div
                       style={{ left: '-13px', width: '14px' }}
-                      className="absolute h-[1.5px] bg-gradient-to-r from-teal-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-teal-500 group-hover/lineage:to-teal-300"
+                      className="absolute h-[1.5px] bg-gradient-to-r from-teal-400/60 to-slate-200 dark:to-zinc-800 rounded-full transition-all duration-200 group-hover/lineage:from-teal-500 group-hover/lineage:to-teal-300"
                     />
                   </div>
 
@@ -591,7 +611,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ) : (
                     <div
                       style={{ minHeight: `${h}px` }}
-                      className="w-full rounded-2xl border border-slate-200/50 bg-white/50 p-5 opacity-40 select-none pointer-events-none"
+                      className="w-full rounded-2xl border border-slate-200/50 dark:border-zinc-800/50 bg-white/50 dark:bg-zinc-900/50 p-5 opacity-40 select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -609,9 +629,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {renderColumnLineSegments(regulatoryCards, 'regulatory')}
 
           {selectedTrack !== 'all' && selectedTrack !== 'regulatory' ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">Regulatory path filtered</div>
-              <p className="text-[11px] text-slate-400 mb-3">Regulatory inspection records hidden</p>
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
+              <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Regulatory path filtered</div>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Regulatory inspection records hidden</p>
               <button
                 type="button"
                 onClick={() => onSelectTrack?.('regulatory')}
@@ -621,7 +641,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </button>
             </div>
           ) : isTrackEmpty('regulatory', regulatoryCards) ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12">
               No regulatory records in current view.
             </div>
           ) : regulatoryCards.length === 0 ? null : (
@@ -633,7 +653,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
@@ -651,13 +671,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   >
                     <div
                       style={{ left: '-27px' }}
-                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-violet-400 group-hover/lineage:ring-4 group-hover/lineage:ring-violet-100/70 group-hover/lineage:scale-110"
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-violet-400 group-hover/lineage:ring-4 group-hover/lineage:ring-violet-100/70 dark:group-hover/lineage:ring-violet-900/60 group-hover/lineage:scale-110"
                     >
                       <div className="w-1.5 h-1.5 rounded-full bg-violet-500 transition-all duration-200 group-hover/lineage:bg-violet-600 group-hover/lineage:shadow-[0_0_6px_rgba(139,92,246,0.8)]" />
                     </div>
                     <div
                       style={{ left: '-13px', width: '14px' }}
-                      className="absolute h-[1.5px] bg-gradient-to-r from-violet-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-violet-500 group-hover/lineage:to-violet-300"
+                      className="absolute h-[1.5px] bg-gradient-to-r from-violet-400/60 to-slate-200 dark:to-zinc-800 rounded-full transition-all duration-200 group-hover/lineage:from-violet-500 group-hover/lineage:to-violet-300"
                     />
                   </div>
 
@@ -672,7 +692,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ) : (
                     <div
                       style={{ minHeight: `${h}px` }}
-                      className="w-full rounded-2xl border border-slate-200/50 bg-white/50 p-5 opacity-40 select-none pointer-events-none"
+                      className="w-full rounded-2xl border border-slate-200/50 dark:border-zinc-800/50 bg-white/50 dark:bg-zinc-900/50 p-5 opacity-40 select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -690,9 +710,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
           {renderColumnLineSegments(privateCards, 'private_reality')}
 
           {selectedTrack !== 'all' && selectedTrack !== 'private_reality' ? (
-            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 mono ml-8 mt-12 border border-dashed border-slate-200">
-              <div className="font-semibold text-slate-600 mb-1">Private path filtered</div>
-              <p className="text-[11px] text-slate-400 mb-3">Private reality internal comms hidden</p>
+            <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
+              <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Private path filtered</div>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Private reality internal comms hidden</p>
               <button
                 type="button"
                 onClick={() => onSelectTrack?.('private_reality')}
@@ -702,7 +722,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               </button>
             </div>
           ) : isTrackEmpty('private_reality', privateCards) ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono ml-8 mt-12">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12">
               No private reality records in current view.
             </div>
           ) : privateCards.length === 0 ? null : (
@@ -714,7 +734,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               return (
                 <div
                   key={card.id}
-                  ref={(node) => setCardRef(card.id, node)}
+                  ref={setCardRef(card.id)}
                   data-card-id={card.id}
                   data-timeline-y={y}
                   style={{
@@ -732,13 +752,13 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   >
                     <div
                       style={{ left: '-27px' }}
-                      className="absolute w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-rose-400 group-hover/lineage:ring-4 group-hover/lineage:ring-rose-100/70 group-hover/lineage:scale-110"
+                      className="absolute w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center transition-all duration-200 group-hover/lineage:border-rose-400 group-hover/lineage:ring-4 group-hover/lineage:ring-rose-100/70 dark:group-hover/lineage:ring-rose-900/60 group-hover/lineage:scale-110"
                     >
                       <div className="w-1.5 h-1.5 rounded-full bg-rose-500 transition-all duration-200 group-hover/lineage:bg-rose-600 group-hover/lineage:shadow-[0_0_6px_rgba(244,63,94,0.8)]" />
                     </div>
                     <div
                       style={{ left: '-13px', width: '14px' }}
-                      className="absolute h-[1.5px] bg-gradient-to-r from-rose-400/60 to-slate-200 rounded-full transition-all duration-200 group-hover/lineage:from-rose-500 group-hover/lineage:to-rose-300"
+                      className="absolute h-[1.5px] bg-gradient-to-r from-rose-400/60 to-slate-200 dark:to-zinc-800 rounded-full transition-all duration-200 group-hover/lineage:from-rose-500 group-hover/lineage:to-rose-300"
                     />
                   </div>
 
@@ -753,7 +773,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ) : (
                     <div
                       style={{ minHeight: `${h}px` }}
-                      className="w-full rounded-2xl border border-slate-200/50 bg-white/50 p-5 opacity-40 select-none pointer-events-none"
+                      className="w-full rounded-2xl border border-slate-200/50 dark:border-zinc-800/50 bg-white/50 dark:bg-zinc-900/50 p-5 opacity-40 select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -767,17 +787,17 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       <div className="lg:hidden relative pl-7 sm:pl-8 space-y-4">
         {/* Mobile Vertical Lineage Spine */}
         <div
-          className="absolute left-2.5 sm:left-3 top-0 bottom-0 w-[1.5px] bg-slate-200/90 pointer-events-none rounded-full"
+          className="absolute left-2.5 sm:left-3 top-0 bottom-0 w-[1.5px] bg-slate-200/90 dark:bg-zinc-800 pointer-events-none rounded-full"
           style={{ zIndex: 1 }}
         />
 
         {sortedCards.length === 0 ? (
           isChronicleEmpty ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono">
               No records match the current filter.
             </div>
           ) : (
-            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 mono flex items-center justify-center gap-2">
+            <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono flex items-center justify-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
               <span>Loading chronological records...</span>
             </div>
@@ -804,7 +824,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
                     style={{ top: `${stickyDockTop}px` }}
-                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 text-[11px] pointer-events-auto scroll-mt-24"
+                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24"
                     title={era.summary}
                   >
                     <span
@@ -814,9 +834,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                         boxShadow: `0 0 6px ${era.color || '#f59e0b'}80`,
                       }}
                     />
-                    <span className="mono font-bold uppercase tracking-wider text-slate-900 shrink-0">{era.name}</span>
+                    <span className="mono font-bold uppercase tracking-wider text-slate-900 dark:text-zinc-100 shrink-0">{era.name}</span>
                     <span className="text-slate-300">•</span>
-                    <span className="font-medium text-slate-600 truncate">
+                    <span className="font-medium text-slate-600 dark:text-zinc-300 truncate">
                       {era.milestone}
                     </span>
                   </div>
@@ -825,7 +845,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                 <div className="relative group/mlineage">
                   {/* Mobile Lineage Dot */}
                   <div className="absolute -left-[22px] sm:-left-[27px] top-[26px] flex items-center pointer-events-none">
-                    <div className="w-3.5 h-3.5 rounded-full bg-white border border-slate-300/80 shadow-xs flex items-center justify-center">
+                    <div className="w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center">
                       <div
                         className={`w-1.5 h-1.5 rounded-full ${
                           isPublic
@@ -836,7 +856,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                         }`}
                       />
                     </div>
-                    <div className="w-[10px] h-[1.5px] bg-slate-200" />
+                    <div className="w-[10px] h-[1.5px] bg-slate-200 dark:bg-zinc-800" />
                   </div>
 
                   {buffered ? (
@@ -850,7 +870,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   ) : (
                     <div
                       style={{ minHeight: `${h}px` }}
-                      className="w-full rounded-2xl border border-slate-200/50 bg-white/50 p-5 opacity-40 select-none pointer-events-none"
+                      className="w-full rounded-2xl border border-slate-200/50 dark:border-zinc-800/50 bg-white/50 dark:bg-zinc-900/50 p-5 opacity-40 select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -865,7 +885,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
 
       {/* Infinite Scroll Buffering / Loading State */}
       {isFetchingNextPage && (
-        <div className="flex items-center justify-center py-10 gap-3 text-slate-500 animate-pulse">
+        <div className="flex items-center justify-center py-10 gap-3 text-slate-500 dark:text-zinc-400 animate-pulse">
           <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
           <span className="text-xs mono tracking-wide">
             Buffering incoming chronological cards ahead of scroll...
@@ -876,11 +896,11 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       {/* End of Timeline Indicator */}
       {!hasNextPage && sortedCards.length > 0 && (
         <div className="flex items-center justify-center py-12 text-slate-400 text-center">
-          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-r from-transparent to-slate-300/80" />
-          <span className="px-3 sm:px-4 text-[10px] sm:text-[11px] mono text-slate-400 tracking-wider uppercase">
+          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-r from-transparent to-slate-300/80 dark:to-zinc-700/80" />
+          <span className="px-3 sm:px-4 text-[10px] sm:text-[11px] mono text-slate-400 dark:text-zinc-500 tracking-wider uppercase">
             Timeline Chronicle Complete • {sortedCards.length} {pluralize(sortedCards.length, 'card')} loaded
           </span>
-          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-l from-transparent to-slate-300/80" />
+          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-l from-transparent to-slate-300/80 dark:to-zinc-700/80" />
         </div>
       )}
     </div>

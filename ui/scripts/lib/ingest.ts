@@ -198,7 +198,10 @@ export function splitCardPayload(card: TimelineCard): {
   }
   if (card.transcript) {
     detail.transcript = card.transcript;
-    delete summaryCard.transcript;
+    // Keep verbatim transcript on audio cards so it is always present in card_json
+    if (card.channel !== 'audio') {
+      delete summaryCard.transcript;
+    }
     hasDetail = true;
   }
   if (card.body) {
@@ -281,7 +284,7 @@ export function cardsToRawItems(cards: TimelineCard[]): RawEvidenceItem[] {
           to: card.to_actors || [],
         },
         title: card.title,
-        quote: card.anchor_quote,
+        quote: card.anchor_quote || (card.channel === 'audio' && card.transcript ? card.transcript.trim().slice(0, 300) : card.anchor_quote),
         provenance: {
           exhibit: card.provenance.exhibit,
           page: card.provenance.page,
