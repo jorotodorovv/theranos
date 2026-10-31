@@ -67,8 +67,8 @@ export function scrollToTimeline(offset?: number): void {
   if (effectiveOffset === undefined) {
     const navEl = document.querySelector("header");
     const navHeight = navEl ? navEl.offsetHeight : 60;
-    // Sticky scrubber capsule is navHeight + 8, and ~44-48px tall + 8px margin
-    effectiveOffset = -(navHeight + 8 + 48 + 8);
+    // Scrubber is static at top of timeline; offset only needs to clear the sticky navbar
+    effectiveOffset = -(navHeight + 16);
   }
 
   if (target) {

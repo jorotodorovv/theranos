@@ -4,6 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { TimelineYearFilter } from '../components/TimelineYearFilter';
 import { TimelineScrubber, monthKeyToIndex, indexToMonthKey } from '../components/TimelineScrubber';
 import { Navbar } from '../components/Navbar';
+import { BROWSE_ALL_STORAGE_KEY, getInitialBrowseAll, setStoredBrowseAll } from '../App';
 import type { ActorAccountSummary } from '../types';
 
 const mockYearDensity: Record<number, number> = {
@@ -312,5 +313,58 @@ describe('TimelineScrubber month and year coordinates mapping', () => {
     expect(matches).toEqual([
       '2006', '2007', '2008', '2009', '2010', '2011', '2012', '2013', '2014', '2015', '2016'
     ]);
+  });
+
+  it('renders statically at the top of the timeline without fixed dock classes or collapsed mini sparkline', () => {
+    const html = renderToString(
+      <TimelineScrubber
+        selectedDateRange={null}
+        setSelectedDateRange={() => {}}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+        yearDensity={mockYearDensity}
+        totalRecords={1552}
+      />
+    );
+
+    // No fixed dock positioning or collapse prompt
+    expect(html).not.toContain('fixed left-0');
+    expect(html).not.toContain('mini-pre2006');
+    expect(html).not.toContain('Hover to filter');
+    expect(html).not.toContain('Move mouse out to collapse');
+
+    // Renders clean expanded card with event density and track controls
+    expect(html).toContain('CHRONOLOGICAL EVENT DENSITY');
+    expect(html).toContain('Tracks:');
+    expect(html).toContain('relative mb-5');
+  });
+});
+
+describe('Browse all persistence in localStorage', () => {
+  it('reads and persists browseAll state via localStorage', () => {
+    const originalLocalStorage = globalThis.localStorage;
+    const store: Record<string, string> = {};
+    globalThis.localStorage = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, val: string) => { store[key] = val; },
+      removeItem: (key: string) => { delete store[key]; },
+      clear: () => {},
+      length: 0,
+      key: () => null,
+    };
+
+    try {
+      expect(getInitialBrowseAll()).toBe(false);
+
+      setStoredBrowseAll(true);
+      expect(store[BROWSE_ALL_STORAGE_KEY]).toBe('true');
+      expect(getInitialBrowseAll()).toBe(true);
+
+      setStoredBrowseAll(false);
+      expect(store[BROWSE_ALL_STORAGE_KEY]).toBeUndefined();
+      expect(getInitialBrowseAll()).toBe(false);
+    } finally {
+      globalThis.localStorage = originalLocalStorage;
+    }
   });
 });

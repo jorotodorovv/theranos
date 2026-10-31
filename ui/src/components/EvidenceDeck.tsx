@@ -225,9 +225,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
       if (isMobile) {
         setStickyDockTop(navHeight);
       } else {
-        const scrubberEl = document.querySelector('[data-timeline-scrubber]');
-        const scrubberHeight = scrubberEl ? scrubberEl.getBoundingClientRect().height : 48;
-        setStickyDockTop(navHeight + 8 + scrubberHeight + 8);
+        setStickyDockTop(navHeight + 8);
       }
     };
 

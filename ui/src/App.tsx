@@ -17,7 +17,7 @@ import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop, scrollToElement } from './utils/scroll';
 import { getCardIdFromUrl, updateUrlCardParam } from './utils/xShare';
-import { Loader2, X, Calendar, Sparkles, ArrowRight } from 'lucide-react';
+import { Loader2, X, Calendar, ArrowRight } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
 const defaultFallbackQueryClient = new QueryClient({
@@ -70,6 +70,33 @@ function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
 // In-memory cache for full hydrated card details (cold inspector payload)
 const cardDetailCache = new Map<string, TimelineCard>();
 
+export const BROWSE_ALL_STORAGE_KEY = 'theranos-browse-all';
+
+export function getInitialBrowseAll(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(BROWSE_ALL_STORAGE_KEY) === 'true';
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return false;
+}
+
+export function setStoredBrowseAll(value: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (value) {
+        localStorage.setItem(BROWSE_ALL_STORAGE_KEY, 'true');
+      } else {
+        localStorage.removeItem(BROWSE_ALL_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 function TimelineApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -87,8 +114,13 @@ function TimelineApp() {
     track: selectedTrack,
   });
 
-  // The front page opens on the curated shortlist; it stays until the user filters, searches, or opts out.
-  const [browseAll, setBrowseAll] = useState(false);
+  // The front page opens on the curated shortlist; once the user clicks "Browse all", remember it across reloads.
+  const [browseAll, setBrowseAllState] = useState<boolean>(getInitialBrowseAll);
+
+  const setBrowseAll = useCallback((value: boolean) => {
+    setBrowseAllState(value);
+    setStoredBrowseAll(value);
+  }, []);
 
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
@@ -361,7 +393,6 @@ function TimelineApp() {
   }, [cards]);
 
   const handleResetAll = useCallback(() => {
-    setBrowseAll(false);
     setSelectedDateRange(null);
     setSelectedActors([]);
     setSelectedExhibitTypes([]);
@@ -515,47 +546,60 @@ function TimelineApp() {
 
             {/* Curated front-page banner */}
             {isFeatured && showFeatured && (
-              <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 border-amber-200/80 dark:border-amber-500/30">
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <span className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
-                      Start here: {cards.length} records that tell the story
-                    </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                      A hand-picked path through the {totals.records.toLocaleString()} records in the trial
-                      repository, in date order. Select any card to open the source exhibit.
-                    </p>
+              <section
+                aria-label="Curated records overview"
+                className="mb-6 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-none px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    </span>
+                    <span className="mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 dark:text-zinc-500">
+                      Curated Index / {cards.length} of {totals.records.toLocaleString()} records
+                    </span>
                   </div>
+                  <h2 className="text-lg sm:text-[20px] font-semibold text-slate-900 dark:text-zinc-100 tracking-[-0.02em] leading-snug">
+                    Start here: {cards.length} records that tell the story
+                  </h2>
+                  <p className="text-xs sm:text-[13px] text-slate-500 dark:text-zinc-400 leading-relaxed max-w-2xl">
+                    Key trial exhibits arranged chronologically across public claims, regulatory filings, and internal records.
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBrowseAll(true);
-                    scrollToTop();
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-700 dark:hover:bg-slate-200 transition-colors cursor-pointer flex-shrink-0"
-                >
-                  Browse all records <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+
+                <div className="shrink-0 sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrowseAll(true);
+                      scrollToTop();
+                    }}
+                    className="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer"
+                  >
+                    <span>Browse all {totals.records.toLocaleString()} records</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white dark:group-hover:text-zinc-900" />
+                  </button>
+                </div>
+              </section>
             )}
 
-            {/* Timeline Scrubber (desktop view; on mobile timeline filter is inside mobile filter menu) */}
-            <div className="hidden xl:block">
-              <TimelineScrubber
-                selectedDateRange={selectedDateRange}
-                setSelectedDateRange={setSelectedDateRange}
-                monthDensity={monthDensity}
-                trackMonthDensity={trackMonthDensity}
-                yearDensity={yearDensity}
-                totalRecords={totalRecords}
-                selectedTrack={selectedTrack}
-                setSelectedTrack={setSelectedTrack}
-              />
-            </div>
+            {/* Timeline Scrubber (desktop view; revealed when browsing records) */}
+            {!showFeatured && (
+              <div className="hidden xl:block">
+                <TimelineScrubber
+                  selectedDateRange={selectedDateRange}
+                  setSelectedDateRange={setSelectedDateRange}
+                  monthDensity={monthDensity}
+                  trackMonthDensity={trackMonthDensity}
+                  yearDensity={yearDensity}
+                  totalRecords={totalRecords}
+                  selectedTrack={selectedTrack}
+                  setSelectedTrack={setSelectedTrack}
+                />
+              </div>
+            )}
 
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck
