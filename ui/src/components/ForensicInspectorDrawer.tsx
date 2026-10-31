@@ -45,6 +45,7 @@ interface ForensicInspectorDrawerProps {
   onClose: () => void;
   blobBaseUrl?: string;
   isLoadingDetail?: boolean;
+  onOpenActorWiki?: (actorName: string) => void;
 }
 
 const TRACK_META: Record<
@@ -86,6 +87,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   onClose,
   blobBaseUrl = DEFAULT_BLOB_BASE_URL,
   isLoadingDetail = false,
+  onOpenActorWiki,
 }) => {
   const [audioError, setAudioError] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -345,6 +347,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             from={data.from}
             recipients={recipients}
             defaultOpen={false}
+            onOpenActorWiki={onOpenActorWiki}
           />
 
           {/* =========================================================
@@ -457,7 +460,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                           className="space-y-2 pb-3 last:pb-0 border-b last:border-b-0 border-slate-100 dark:border-zinc-800"
                         >
                           <div className="flex items-center gap-2">
-                            <ActorAvatar name={turn.speaker} size="xs" />
+                            <ActorAvatar name={turn.speaker} size="xs" onClick={onOpenActorWiki ? () => onOpenActorWiki(turn.speaker) : undefined} />
                             <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
                               {spProf.shortName}
                             </span>
@@ -720,7 +723,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
               {/* Mini iOS / Chat Nav Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
-                  <ActorAvatar name={chatCounterpart} size="sm" />
+                  <ActorAvatar name={chatCounterpart} size="sm" onClick={onOpenActorWiki ? () => onOpenActorWiki(chatCounterpart) : undefined} />
                   <div>
                     <div className="flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-zinc-100">
                       <span>{getActorProfile(chatCounterpart).shortName}</span>

@@ -10,6 +10,7 @@ import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
 import { EvidenceDeck } from './components/EvidenceDeck';
 import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
+import { ActorWikiPage } from './components/ActorWikiPage';
 import { BackToTop } from './components/BackToTop';
 import { ScrollDownIndicator } from './components/ScrollDownIndicator';
 import type { TimelineCard, SelectedInspectorData } from './types';
@@ -125,6 +126,7 @@ function TimelineApp() {
   // Slide-over drawer state
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [selectedActorWiki, setSelectedActorWiki] = useState<string | null>(null);
 
   // Debounce search input (350ms) so typing phrases fires 1 database query instead of 1 per keystroke
   useEffect(() => {
@@ -630,7 +632,16 @@ function TimelineApp() {
         data={inspectorData}
         onClose={handleCloseInspector}
         isLoadingDetail={isLoadingDetail}
+        onOpenActorWiki={(actorName) => setSelectedActorWiki(actorName)}
       />
+
+      {/* Dedicated Historical Actor Dossier & Wiki Page */}
+      {selectedActorWiki && (
+        <ActorWikiPage
+          actorName={selectedActorWiki}
+          onClose={() => setSelectedActorWiki(null)}
+        />
+      )}
     </div>
   );
 }

@@ -8,11 +8,13 @@ export interface InvolvedCustodiansCardProps {
   defaultOpen?: boolean;
   className?: string;
   onToggle?: (isOpen: boolean) => void;
+  onOpenActorWiki?: (actorName: string) => void;
 }
 
 /**
  * Collapsible Involved Custodians & Witnesses card for forensic exhibit inspector.
  * Renders in a compact closed version by default, expandable to full dossier cards.
+ * Clicking any actor's profile picture opens their dedicated historical wiki page.
  */
 export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
   from,
@@ -20,6 +22,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
   defaultOpen = false,
   className = '',
   onToggle,
+  onOpenActorWiki,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
@@ -94,6 +97,14 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                   name={actor}
                   size="xs"
                   active={false}
+                  onClick={
+                    onOpenActorWiki
+                      ? (e) => {
+                          e.stopPropagation();
+                          onOpenActorWiki(actor);
+                        }
+                      : undefined
+                  }
                 />
               ))}
               {uniqueActors.length > 3 && (
@@ -181,10 +192,36 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
           FROM / PRIMARY:
         </span>
         <div className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-sm">
-          <ActorAvatar name={from} size="lg" />
+          <ActorAvatar
+            name={from}
+            size="lg"
+            onClick={
+              onOpenActorWiki
+                ? (e) => {
+                    e.stopPropagation();
+                    onOpenActorWiki(from);
+                  }
+                : undefined
+            }
+          />
           <div className="min-w-0 flex-1">
-            <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
-              {senderProfile.name}
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
+                {senderProfile.name}
+              </div>
+              {onOpenActorWiki && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenActorWiki(from);
+                  }}
+                  className="text-[10px] mono text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 cursor-pointer"
+                  title={`View ${senderProfile.name}'s wiki page`}
+                >
+                  Wiki &rarr;
+                </button>
+              )}
             </div>
             <div className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug mt-0.5">
               {senderProfile.role}
@@ -210,10 +247,36 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                   key={`${rec}_${idx}`}
                   className="flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm hover:border-slate-300 dark:hover:border-zinc-700 transition-colors"
                 >
-                  <ActorAvatar name={rec} size="md" />
+                  <ActorAvatar
+                    name={rec}
+                    size="md"
+                    onClick={
+                      onOpenActorWiki
+                        ? (e) => {
+                            e.stopPropagation();
+                            onOpenActorWiki(rec);
+                          }
+                        : undefined
+                    }
+                  />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight">
-                      {prof.name}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight">
+                        {prof.name}
+                      </div>
+                      {onOpenActorWiki && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenActorWiki(rec);
+                          }}
+                          className="text-[10px] mono text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 cursor-pointer"
+                          title={`View ${prof.name}'s wiki page`}
+                        >
+                          Wiki &rarr;
+                        </button>
+                      )}
                     </div>
                     <div className="text-xs font-medium text-slate-600 dark:text-zinc-300 leading-snug mt-0.5">
                       {prof.role}
