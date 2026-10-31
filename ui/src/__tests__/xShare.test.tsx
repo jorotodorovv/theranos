@@ -239,9 +239,9 @@ describe('EvidenceCard X Sharing UI', () => {
     expect(html).toContain('https://x.com/intent/post?');
     expect(html).toContain(encodeURIComponent('card=px-1348'));
 
-    // Copy action
-    expect(html).toContain('COPY');
+    // Copy action as subtle icon button
     expect(html).toContain('aria-label="Copy post text to clipboard"');
+    expect(html).toContain('title="Copy post text to clipboard"');
   });
 });
 
@@ -269,8 +269,8 @@ describe('ForensicInspectorDrawer X Sharing UI', () => {
     expect(html).toContain('https://x.com/intent/post?');
     expect(html).toContain(encodeURIComponent('card=px-1348'));
 
-    // Copy action in drawer
-    expect(html).toContain('COPY TEXT &amp; LINK');
+    // Copy action in drawer as subtle icon button
     expect(html).toContain('aria-label="Copy post text to clipboard"');
+    expect(html).toContain('title="Copy post text to clipboard"');
   });
 });

@@ -306,19 +306,13 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   }
                 }}
                 aria-label="Copy post text to clipboard"
-                title="Copy post text and link to clipboard"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs mono font-semibold shadow-xs transition-all cursor-pointer border border-slate-200 dark:border-zinc-700"
+                title={copied ? "Copied to clipboard" : "Copy post text to clipboard"}
+                className="inline-flex items-center justify-center p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 transition-colors cursor-pointer shrink-0"
               >
                 {copied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-emerald-600 dark:text-emerald-400">COPIED</span>
-                  </>
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
                 ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                    <span>COPY TEXT & LINK</span>
-                  </>
+                  <Copy className="w-3.5 h-3.5" />
                 )}
               </button>
             </div>

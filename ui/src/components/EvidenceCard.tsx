@@ -205,20 +205,14 @@ export const EvidenceCard: React.FC<EvidenceCardProps> = ({
                 setTimeout(() => setCopied(false), 2000);
               }
             }}
-            title="Copy post text to clipboard"
+            title={copied ? "Copied to clipboard" : "Copy post text to clipboard"}
             aria-label="Copy post text to clipboard"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200/90 dark:border-zinc-700/90 bg-white/90 dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700/80 text-slate-700 dark:text-zinc-300 text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-xs shrink-0"
+            className="p-1 rounded-full text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
           >
             {copied ? (
-              <>
-                <Check className="w-2.5 h-2.5 text-emerald-500" />
-                <span className="text-emerald-600 dark:text-emerald-400">COPIED</span>
-              </>
+              <Check className="w-3 h-3 text-emerald-500" />
             ) : (
-              <>
-                <Copy className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400" />
-                <span>COPY</span>
-              </>
+              <Copy className="w-3 h-3" />
             )}
           </button>
         </div>
