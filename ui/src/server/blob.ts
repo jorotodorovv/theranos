@@ -131,6 +131,9 @@ export function getCandidateBlobPaths(targetPath: string): string[] {
 
   // 1. PDF exhibits: check canonical exhibit naming if non-canonical or decorated filename requested
   if (lower.endsWith(".pdf")) {
+    if (/attachment\s+attachment/i.test(targetPath)) {
+      add(targetPath.replace(/(?:\s+attachment)+/gi, " Attachment"));
+    }
     const match = targetPath.match(/^(Trial\s+Exh\.?\s*[\dA-Za-z]+(?:[ -]\d+)?)(.*)\.pdf$/i);
     if (match) {
       const rawExh = match[1].trim();

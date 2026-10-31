@@ -119,6 +119,9 @@ try {
         cardJson.tags.push('spreadsheet');
       }
 
+      const exhPdfs = exhibitPdfs.get(row.exhibit) || [];
+      cardJson.has_pdf = exhPdfs.length > 0;
+
       const newCardJsonStr = JSON.stringify(cardJson);
       const detailJson = row.detail_json;
       let searchText = row.search_text || '';
@@ -169,18 +172,13 @@ try {
 
     if (sFiles && sFiles.length > 0) {
       const primarySpreadsheet = sFiles[0];
-      let primaryPdf = exhRow.pdf_filename;
-
-      if (!primaryPdf || primaryPdf.endsWith('.pdf') === false) {
-        if (pFiles && pFiles.length > 0) {
-          primaryPdf = pFiles[0];
-        } else {
-          primaryPdf = `${exhName}.pdf`;
-        }
+      let primaryPdf: string | null = null;
+      if (pFiles && pFiles.length > 0) {
+        primaryPdf = pFiles[0];
       }
 
       await client.query(
-        'UPDATE exhibits SET filename = COALESCE($1, filename), pdf_filename = COALESCE(pdf_filename, $2), card_count = (SELECT COUNT(*) FROM cards WHERE exhibit = $3), record_count = (SELECT COALESCE(SUM(message_count), 0) FROM cards WHERE exhibit = $3) WHERE exhibit = $3',
+        'UPDATE exhibits SET filename = COALESCE($1, filename), pdf_filename = $2, card_count = (SELECT COUNT(*) FROM cards WHERE exhibit = $3), record_count = (SELECT COALESCE(SUM(message_count), 0) FROM cards WHERE exhibit = $3) WHERE exhibit = $3',
         [primarySpreadsheet, primaryPdf, exhName]
       );
     }

@@ -238,4 +238,66 @@ describe('Spreadsheet Exhibits and PDF Inspection', () => {
     expect(html).not.toContain('title="Download raw spreadsheet file"');
     expect(html).not.toContain('View PDF');
   });
+
+  it('omits Open PDF button when PDF is not applicable for spreadsheet exhibits without courtroom PDF', () => {
+    const data0578: SelectedInspectorData = {
+      exhibit: 'Trial Exh. 0578 Email Attachment',
+      page: 1,
+      title: 'Consolidated Financial Balance Sheet',
+      text: 'Transmitted via email from Danise Yam...',
+      from: 'Inc Theranos',
+      to: 'Theranos Board of Directors',
+      channel: 'document',
+      track: 'private_reality',
+      filename: 'Trial Exh. 0578  Email Attachment.xlsx',
+      has_pdf: false,
+      attachment: {
+        filename: 'Trial Exh. 0578  Email Attachment.xlsx',
+        url: 'attachments/Trial Exh. 0578  Email Attachment.xlsx',
+        type: 'xlsx',
+        size: '194 KB',
+      },
+    };
+
+    const html = renderToString(
+      <ForensicInspectorDrawer data={data0578} onClose={() => {}} />
+    );
+
+    // Download button is present at bottom
+    expect(html).toContain('DOWNLOAD RAW ATTACHMENT');
+    expect(html).toContain('Trial Exh. 0578  Email Attachment.xlsx');
+    // PDF button is NOT shown because PDF is not applicable
+    expect(html).not.toContain('INSPECT COURT EXHIBIT PDF');
+    expect(html).not.toContain('OPEN RAW EXHIBIT PDF');
+    expect(html).not.toContain('Attachment%20Attachment');
+  });
+
+  it('omits Open PDF button when has_pdf is explicitly false on document inspector data', () => {
+    const noPdfDoc: SelectedInspectorData = {
+      exhibit: 'Trial Exh. 4093',
+      page: 1,
+      title: 'Valuation and Financial Model',
+      text: 'PFM valuation model without court PDF',
+      from: 'Theranos',
+      to: 'Theranos Investors',
+      channel: 'document',
+      track: 'private_reality',
+      filename: 'Trial Exh. 4093 Spreadsheet.xlsx',
+      has_pdf: false,
+      attachment: {
+        filename: 'Trial Exh. 4093 Spreadsheet.xlsx',
+        url: 'attachments/Trial Exh. 4093 Spreadsheet.xlsx',
+        type: 'xlsx',
+        size: '327 KB',
+      },
+    };
+
+    const html = renderToString(
+      <ForensicInspectorDrawer data={noPdfDoc} onClose={() => {}} />
+    );
+
+    expect(html).toContain('DOWNLOAD RAW ATTACHMENT');
+    expect(html).not.toContain('INSPECT COURT EXHIBIT PDF');
+    expect(html).not.toContain('OPEN RAW EXHIBIT PDF');
+  });
 });
