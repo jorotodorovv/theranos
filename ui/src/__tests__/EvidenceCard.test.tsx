@@ -131,27 +131,111 @@ describe('Photo Exhibits and PDF Inspection', () => {
     image: 'assets/exhibits/exhibit_7746_edison_internal.png',
   };
 
-  it('renders photo badge and direct PDF inspect link on EvidenceCard', () => {
+  it('renders photo badge and zoom button without duplicate inline PDF link on EvidenceCard', () => {
     const html = renderToString(
       <EvidenceCard card={photoCard} onSelect={() => {}} />
     );
 
     expect(html).toContain('PHOTO');
     expect(html).toContain('Court Photo Evidence');
-    expect(html).toContain('PDF');
-    expect(html).toContain('Trial%20Exh.%207746.pdf#page=1');
+    expect(html).toContain('title="Zoom in photo"');
+    expect(html).toContain('aria-label="Zoom in photo"');
+    // Card thumbnail does not have duplicate inline PDF link
+    expect(html).not.toContain('title="Inspect Court Exhibit PDF"');
   });
 
-  it('renders photo inspector drawer with image and court exhibit PDF inspect links', () => {
+  it('renders photo inspector drawer with zoom button and only the default bottom PDF open button', () => {
     const html = renderToString(
       <ForensicInspectorDrawer data={photoInspectorData} onClose={() => {}} />
     );
 
     expect(html).toContain('PHOTO EXHIBIT INSPECTOR');
     expect(html).toContain('ADMITTED COURT PHOTOGRAPH');
-    expect(html).toContain('INSPECT COURT EXHIBIT PDF');
+    expect(html).toContain('title="Zoom in photo"');
+    // Only default button at the very bottom
     expect(html).toContain('OPEN RAW EXHIBIT PDF IN BLOB STORAGE');
     expect(html).toContain('Trial%20Exh.%207746.pdf#page=1');
     expect(html).toContain('assets/exhibits/exhibit_7746_edison_internal.png');
+    // Removed duplicate middle PDF button
+    expect(html).not.toContain('<span>INSPECT COURT EXHIBIT PDF</span>');
+  });
+});
+
+describe('Spreadsheet Exhibits and PDF Inspection', () => {
+  const spreadsheetCard: TimelineCard = {
+    id: 'test-spreadsheet-card-4176',
+    track: 'private_reality',
+    channel: 'document',
+    is_session: false,
+    start_time_utc: '2013-12-31T12:00:00Z',
+    end_time_utc: '2013-12-31T12:00:00Z',
+    display_time: 'Dec 31, 2013 • 12:00 PM',
+    title: '2013 Consolidated Financial Statements',
+    anchor_quote: 'Consolidated trial balance ledger and financial schedule.',
+    anchor_actor: 'Danise Yam',
+    participants: ['Danise Yam', 'Elizabeth Holmes'],
+    message_count: 1,
+    filename: '4176 Spreadsheet TB 123113.xlsx',
+    provenance: {
+      exhibit: 'Trial Exh. 4176',
+      page: 2,
+      filename: '4176 Spreadsheet TB 123113.xlsx',
+    },
+    tags: ['finances', 'spreadsheet'],
+    attachment: {
+      filename: '4176 Spreadsheet TB 123113.xlsx',
+      url: 'attachments/4176 Spreadsheet TB 123113.xlsx',
+      type: 'xlsx',
+      size: '122 KB',
+    },
+    messages: [],
+  };
+
+  const spreadsheetInspectorData: SelectedInspectorData = {
+    exhibit: 'Trial Exh. 4176',
+    page: 2,
+    title: '2013 Consolidated Financial Statements',
+    text: 'Consolidated trial balance ledger and financial schedule.',
+    from: 'Danise Yam',
+    to: 'Elizabeth Holmes',
+    channel: 'document',
+    track: 'private_reality',
+    filename: '4176 Spreadsheet TB 123113.xlsx',
+    attachment: {
+      filename: '4176 Spreadsheet TB 123113.xlsx',
+      url: 'attachments/4176 Spreadsheet TB 123113.xlsx',
+      type: 'xlsx',
+      size: '122 KB',
+    },
+  };
+
+  it('renders spreadsheet badge and clean attachment preview without inline download buttons on EvidenceCard', () => {
+    const html = renderToString(
+      <EvidenceCard card={spreadsheetCard} onSelect={() => {}} />
+    );
+
+    expect(html).toContain('XLSX');
+    expect(html).toContain('4176 Spreadsheet TB 123113.xlsx');
+    // No inline download / view buttons on EvidenceCard (download belongs at bottom in details drawer)
+    expect(html).not.toContain('title="Download raw spreadsheet file"');
+    expect(html).not.toContain('title="Inspect official courtroom PDF exhibit"');
+  });
+
+  it('renders spreadsheet inspector drawer with download and court exhibit PDF links exclusively at the bottom', () => {
+    const html = renderToString(
+      <ForensicInspectorDrawer data={spreadsheetInspectorData} onClose={() => {}} />
+    );
+
+    expect(html).toContain('SPREADSHEET EVIDENCE INSPECTOR');
+    expect(html).toContain('ADMITTED SPREADSHEET / DATA EXHIBIT');
+    // Default action buttons at the bottom footer
+    expect(html).toContain('DOWNLOAD RAW ATTACHMENT');
+    expect(html).toContain('4176 Spreadsheet TB 123113.xlsx');
+    expect(html).toContain('INSPECT COURT EXHIBIT PDF');
+    expect(html).toContain('attachments/4176%20Spreadsheet%20TB%20123113.xlsx');
+    expect(html).toContain('Trial%20Exh.%204176.pdf#page=2');
+    // Middle file card has no duplicate download/view buttons
+    expect(html).not.toContain('title="Download raw spreadsheet file"');
+    expect(html).not.toContain('View PDF');
   });
 });
