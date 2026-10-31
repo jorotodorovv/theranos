@@ -218,6 +218,35 @@ describe('Navbar integration with mobile timeline year filter', () => {
     expect(html).toContain('2000–2005');
     expect(html).toContain('min-w-[18px]');
   });
+
+  it('renders filters panel in normal flow without max-xl:absolute to avoid hiding the era badge', () => {
+    const html = renderToString(
+      <Navbar
+        searchQuery=""
+        setSearchQuery={() => {}}
+        selectedActors={[]}
+        onToggleActor={() => {}}
+        onClearActors={() => {}}
+        selectedExhibitTypes={[]}
+        onToggleExhibitType={() => {}}
+        onClearExhibitTypes={() => {}}
+        selectedTrack="all"
+        setSelectedTrack={() => {}}
+        actorProfiles={mockActors}
+        totals={{ records: 1552, cards: 640, exhibits: 155 }}
+        actorScopeRecords={1552}
+        selectedDateRange={null}
+        onSelectDateRange={() => {}}
+        yearDensity={mockYearDensity}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+      />
+    );
+
+    expect(html).toContain('max-xl:w-full');
+    expect(html).toContain('max-xl:basis-full');
+    expect(html).not.toContain('max-xl:absolute');
+  });
 });
 
 describe('TimelineScrubber with 2000-2005 filter', () => {

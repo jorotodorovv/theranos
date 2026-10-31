@@ -508,7 +508,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
               {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
               <div
                 style={{ position: 'sticky', top: `${stickyDockTop}px` }}
-                className="flex items-center justify-center pointer-events-none px-4"
+                className="flex items-center justify-center pointer-events-none px-4 transition-[top] duration-200"
               >
                 <div
                   className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.5)] border border-slate-200/90 dark:border-zinc-800 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.7)] hover:border-slate-300 dark:hover:border-zinc-700 hover:scale-[1.01]"
@@ -822,7 +822,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     id={`era-marker-mobile-${era.year}`}
                     data-era-year={era.year}
                     style={{ top: `${stickyDockTop}px` }}
-                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24"
+                    className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24 transition-[top] duration-200"
                     title={era.summary}
                   >
                     <span
