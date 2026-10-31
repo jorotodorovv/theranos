@@ -15,7 +15,8 @@ import { ScrollDownIndicator } from './components/ScrollDownIndicator';
 import type { TimelineCard, SelectedInspectorData } from './types';
 import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
-import { scrollToTop } from './utils/scroll';
+import { scrollToTop, scrollToElement } from './utils/scroll';
+import { getCardIdFromUrl, updateUrlCardParam } from './utils/xShare';
 import { Loader2, X, Calendar } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
@@ -37,6 +38,7 @@ function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
       : card.participants.filter((p) => p !== card.anchor_actor);
 
   return {
+    id: card.id,
     exhibit: card.provenance.exhibit,
     page: card.provenance.page,
     title: card.title,
@@ -227,7 +229,11 @@ function TimelineApp() {
     setSelectedExhibitTypes([]);
   };
 
-  const handleSelectCard = useCallback(async (card: TimelineCard) => {
+  const handleSelectCard = useCallback(async (card: TimelineCard, updateUrl = true) => {
+    if (updateUrl) {
+      updateUrlCardParam(card.id, true);
+    }
+
     // If full hydrated details were previously loaded, use immediate cache (0 API / 0 DB requests)
     const cachedCard = cardDetailCache.get(card.id);
     if (cachedCard) {
@@ -259,6 +265,86 @@ function TimelineApp() {
       setIsLoadingDetail(false);
     }
   }, []);
+
+  const handleCloseInspector = useCallback(() => {
+    setInspectorData(null);
+    updateUrlCardParam(null, true);
+  }, []);
+
+  const loadCardById = useCallback(async (cardId: string, updateUrl = false) => {
+    if (!cardId) return;
+
+    if (updateUrl) {
+      updateUrlCardParam(cardId, false);
+    }
+
+    const cachedCard = cardDetailCache.get(cardId);
+    if (cachedCard) {
+      setInspectorData(cardToInspectorData(cachedCard));
+      scrollToElement(`[data-card-id="${cardId}"]`, -120);
+      return;
+    }
+
+    const inMemoryCard = cards.find((c) => c.id === cardId);
+    if (inMemoryCard) {
+      handleSelectCard(inMemoryCard, false);
+      scrollToElement(`[data-card-id="${cardId}"]`, -120);
+      return;
+    }
+
+    setIsLoadingDetail(true);
+    try {
+      const res = await fetch(`/api/timeline?cardId=${encodeURIComponent(cardId)}`);
+      if (!res.ok) return;
+      const payload = (await res.json()) as TimelineApiResponse;
+      if (payload.card) {
+        cardDetailCache.set(payload.card.id, payload.card);
+        setInspectorData(cardToInspectorData(payload.card));
+        setTimeout(() => {
+          scrollToElement(`[data-card-id="${cardId}"]`, -120);
+        }, 150);
+      }
+    } catch {
+      // Ignore if offline
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, [cards, handleSelectCard]);
+
+  // Deep-link initial hydration from URL (?card=... / ?cardId=... / ?record=...)
+  useEffect(() => {
+    const cardIdFromUrl = getCardIdFromUrl();
+    if (cardIdFromUrl) {
+      loadCardById(cardIdFromUrl, false);
+    }
+  }, [loadCardById]);
+
+  // Synchronize drawer when user navigates with browser Back / Forward buttons
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const cardIdFromUrl = getCardIdFromUrl();
+      if (cardIdFromUrl) {
+        loadCardById(cardIdFromUrl, false);
+      } else {
+        setInspectorData(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [loadCardById]);
+
+  // If a card was linked in URL, ensure it scrolls into view when timeline cards finish loading
+  useEffect(() => {
+    const cardIdFromUrl = getCardIdFromUrl();
+    if (cardIdFromUrl && cards.length > 0) {
+      const timer = setTimeout(() => {
+        scrollToElement(`[data-card-id="${cardIdFromUrl}"]`, -120);
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [cards]);
 
   const handleResetAll = useCallback(() => {
     setSelectedDateRange(null);
@@ -453,7 +539,7 @@ function TimelineApp() {
       {/* Slide-over Forensic Inspector Drawer */}
       <ForensicInspectorDrawer
         data={inspectorData}
-        onClose={() => setInspectorData(null)}
+        onClose={handleCloseInspector}
         isLoadingDetail={isLoadingDetail}
       />
     </div>
