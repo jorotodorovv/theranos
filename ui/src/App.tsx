@@ -515,47 +515,66 @@ function TimelineApp() {
 
             {/* Curated front-page banner */}
             {isFeatured && showFeatured && (
-              <div className="glass-card rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 border-amber-200/80 dark:border-amber-500/30">
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <span className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </span>
+              <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 sm:py-7 mb-6 border border-amber-300/80 dark:border-amber-500/40 shadow-[0_12px_36px_rgba(245,158,11,0.12)] dark:shadow-[0_12px_40px_rgba(245,158,11,0.08)] bg-gradient-to-br from-amber-500/[0.08] via-white/80 to-amber-500/[0.03] dark:from-amber-500/[0.14] dark:via-zinc-900/90 dark:to-zinc-900/60 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6 animate-in fade-in duration-200">
+                <div className="absolute -top-16 -right-16 w-56 h-56 bg-amber-400/15 dark:bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+
+                <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 relative z-10">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/30 flex items-center justify-center shrink-0 ring-4 ring-amber-100/80 dark:ring-amber-950/60">
+                    <Sparkles className="w-5 h-5 text-white" />
+                  </div>
                   <div className="min-w-0">
-                    <h2 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
-                      Start here: {cards.length} records that tell the story
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 mono text-[10px] font-bold tracking-wider uppercase border border-amber-200/80 dark:border-amber-700/60 mb-2">
+                      <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                      <span>Curated Chronicle</span>
+                    </div>
+                    <h2 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
+                      Start here:{' '}
+                      <span className="bg-gradient-to-r from-amber-600 to-amber-500 dark:from-amber-400 dark:to-amber-300 bg-clip-text text-transparent font-extrabold">
+                        {cards.length} records
+                      </span>{' '}
+                      that tell the story
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                      A hand-picked path through the {totals.records.toLocaleString()} records in the trial
-                      repository, in date order. Select any card to open the source exhibit.
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 mt-1 sm:mt-1.5 leading-relaxed max-w-2xl font-normal">
+                      A hand-picked path through the{' '}
+                      <span className="font-semibold text-slate-800 dark:text-zinc-100">
+                        {totals.records.toLocaleString()} records
+                      </span>{' '}
+                      in the trial repository, in date order. Select any card to open the source exhibit.
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBrowseAll(true);
-                    scrollToTop();
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-700 dark:hover:bg-slate-200 transition-colors cursor-pointer flex-shrink-0"
-                >
-                  Browse all records <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+
+                <div className="relative z-10 shrink-0 sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrowseAll(true);
+                      scrollToTop();
+                    }}
+                    className="group inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold shadow-md shadow-slate-900/15 dark:shadow-white/10 hover:shadow-xl hover:bg-slate-800 dark:hover:bg-zinc-100 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                  >
+                    <span>Browse all records</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Timeline Scrubber (desktop view; on mobile timeline filter is inside mobile filter menu) */}
-            <div className="hidden xl:block">
-              <TimelineScrubber
-                selectedDateRange={selectedDateRange}
-                setSelectedDateRange={setSelectedDateRange}
-                monthDensity={monthDensity}
-                trackMonthDensity={trackMonthDensity}
-                yearDensity={yearDensity}
-                totalRecords={totalRecords}
-                selectedTrack={selectedTrack}
-                setSelectedTrack={setSelectedTrack}
-              />
-            </div>
+            {/* Timeline Scrubber (desktop view; revealed when browsing records) */}
+            {!showFeatured && (
+              <div className="hidden xl:block">
+                <TimelineScrubber
+                  selectedDateRange={selectedDateRange}
+                  setSelectedDateRange={setSelectedDateRange}
+                  monthDensity={monthDensity}
+                  trackMonthDensity={trackMonthDensity}
+                  yearDensity={yearDensity}
+                  totalRecords={totalRecords}
+                  selectedTrack={selectedTrack}
+                  setSelectedTrack={setSelectedTrack}
+                />
+              </div>
+            )}
 
             {/* Main Content: 3-Column Evidence Deck */}
             <EvidenceDeck

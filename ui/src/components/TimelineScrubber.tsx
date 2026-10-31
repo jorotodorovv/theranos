@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
-import { X, ChevronDown } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { X } from 'lucide-react';
 import { ERA_MILESTONES } from '../utils/eras';
 import { scrollToTop } from '../utils/scroll';
 
@@ -22,11 +22,6 @@ const END_YEAR = 2016;
 const YEARS = [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016];
 const PRE_YEARS = [2000, 2001, 2002, 2003, 2004, 2005];
 const PRE_2006_RANGE: [string, string] = ["2000-01", "2005-12"];
-/** Shared easing/duration so the collapse, expand and settle motions all feel like one gesture. */
-const SMOOTH = 'duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
-const SETTLE_MS = 520;
-const SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
 const TOTAL_MONTHS = (END_YEAR - START_YEAR + 1) * 12;
 
 /** Histogram geometry relative to the histogram's left edge, cached so pointer moves don't force layout. */
@@ -74,16 +69,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const histogramRef = useRef<HTMLDivElement>(null);
-  const dockRef = useRef<HTMLDivElement>(null);
-  const expandedContentRef = useRef<HTMLDivElement>(null);
-  const wasStickyRef = useRef(false);
-
-  // Sticky viewport state & smooth hover expansion
-  const [isSticky, setIsSticky] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [naturalHeight, setNaturalHeight] = useState<number>(200);
-  const [navOffset, setNavOffset] = useState<number>(72);
-  const leaveCardTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Drag selection state
   const [dragRange, setDragRange] = useState<[string, string] | null>(null);
@@ -115,142 +100,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     const values = Object.values(monthDensity);
     return Math.max(...values, 1);
   }, [monthDensity]);
-
-  // Expanded when in normal page flow OR when hovered/dragging while sticky
-  const isExpanded = !isSticky || isHovered || isDragging;
-
-  // Track the expanded card's natural height (content + card padding/border) so the sticky placeholder
-  // reserves exactly the space the card grows back into. Observing the unclipped inner content keeps
-  // this correct even while the card is mid-transition.
-  useLayoutEffect(() => {
-    const el = expandedContentRef.current;
-    if (!el) return;
-    const measure = () => {
-      // Card padding is responsive (p-4 / p-6), so read it instead of hard-coding it
-      const card = cardRef.current;
-      const cs = card ? getComputedStyle(card) : null;
-      const chrome = cs
-        ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
-        : 50;
-      const h = el.offsetHeight + chrome;
-      if (h > 80) setNaturalHeight(h);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-
-  // When the scrubber lands back in the page flow it jumps from its fixed dock position to its slot.
-  // Replay that offset as a short glide so arriving at the top feels continuous.
-  useLayoutEffect(() => {
-    const dock = dockRef.current;
-    const wasSticky = wasStickyRef.current;
-    wasStickyRef.current = isSticky;
-    if (isSticky || !wasSticky || !dock || typeof dock.animate !== 'function') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const slotTop = dock.getBoundingClientRect().top;
-    const delta = navOffset - slotTop;
-    if (Math.abs(delta) < 1) return;
-    dock.animate(
-      [{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }],
-      { duration: SETTLE_MS, easing: SETTLE_EASING }
-    );
-  }, [isSticky, navOffset]);
-
-  // Measure sticky navbar bottom offset dynamically
-  useEffect(() => {
-    const updateNav = () => {
-      const navEl = document.querySelector('header');
-      if (navEl) {
-        setNavOffset(navEl.offsetHeight + 8);
-      }
-    };
-    updateNav();
-    window.addEventListener('resize', updateNav);
-    return () => window.removeEventListener('resize', updateNav);
-  }, []);
-
-  // Check whether scrubber is passed by viewbox (scroll position past sticky navbar)
-  useEffect(() => {
-    const navEl = document.querySelector('header');
-    let frame: number | null = null;
-
-    const check = () => {
-      frame = null;
-      if (!containerRef.current) return;
-      const navBottom = navEl ? navEl.getBoundingClientRect().bottom : 70;
-      const rect = containerRef.current.getBoundingClientRect();
-
-      // Hysteresis threshold:
-      // When scrolling down, become sticky only when the container has scrolled past the navbar viewbox
-      // When scrolling up, unstick and cleanly expand back inside the section when container top re-enters below navbar
-      setIsSticky((prevSticky) => {
-        if (!prevSticky) {
-          return rect.bottom <= navBottom + 10;
-        } else {
-          return rect.top < navBottom + 20;
-        }
-      });
-    };
-
-    // Window and Lenis both emit per scroll tick; coalesce them into one measurement per frame
-    const handleScroll = () => {
-      if (frame === null) frame = requestAnimationFrame(check);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    check();
-
-    const lenis = (window as unknown as {
-      __lenis?: { on: (ev: string, cb: () => void) => void; off: (ev: string, cb: () => void) => void };
-    }).__lenis;
-    if (lenis) {
-      lenis.on('scroll', handleScroll);
-    }
-
-    return () => {
-      if (frame !== null) cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-      if (lenis) {
-        lenis.off('scroll', handleScroll);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isSticky || !isHovered) return;
-    const handleOutside = (e: PointerEvent) => {
-      if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
-        setIsHovered(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleOutside);
-    return () => document.removeEventListener('pointerdown', handleOutside);
-  }, [isSticky, isHovered]);
-
-  const handleCardMouseEnter = () => {
-    if (leaveCardTimeoutRef.current) {
-      clearTimeout(leaveCardTimeoutRef.current);
-      leaveCardTimeoutRef.current = null;
-    }
-    setIsHovered(true);
-  };
-
-  const handleCardMouseLeave = () => {
-    if (isDragging) return;
-    leaveCardTimeoutRef.current = setTimeout(() => {
-      setIsHovered(false);
-      leaveCardTimeoutRef.current = null;
-    }, 240);
-  };
 
   // Column geometry is measured once per layout change (not per pointer move)
   const getColLayout = useCallback((): ColLayout | null => {
@@ -294,7 +143,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       observer.disconnect();
       window.removeEventListener('resize', invalidate);
     };
-  }, [isSticky]);
+  }, []);
 
   // Convert clientX to month index 0..TOTAL_MONTHS-1 based strictly on histogram year columns
   const getMonthIndexFromClientX = useCallback((clientX: number): number => {
@@ -351,7 +200,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
       if (pointerRafRef.current !== null) cancelAnimationFrame(pointerRafRef.current);
       if (hoverEnterTimeoutRef.current) clearTimeout(hoverEnterTimeoutRef.current);
       if (hoverLeaveTimeoutRef.current) clearTimeout(hoverLeaveTimeoutRef.current);
-      if (leaveCardTimeoutRef.current) clearTimeout(leaveCardTimeoutRef.current);
     },
     []
   );
@@ -728,237 +576,13 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
   return (
     <div
       ref={containerRef}
-      style={{ minHeight: isSticky ? `${naturalHeight}px` : undefined }}
       className="relative mb-5 sm:mb-8"
     >
       <div
-        ref={dockRef}
-        className={
-          isSticky
-            ? 'fixed left-0 right-0 z-30 pointer-events-none'
-            : 'relative'
-        }
-        style={isSticky ? { top: `${navOffset}px` } : undefined}
+        ref={cardRef}
+        className="w-full glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 dark:border-white/10 shadow-sm relative select-none"
       >
-        <div
-          className={isSticky ? 'max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-10 pointer-events-auto' : ''}
-          onMouseEnter={handleCardMouseEnter}
-          onMouseLeave={handleCardMouseLeave}
-        >
-          {/* The Scrubber Card (compact capsule when sticky, expands on hover) */}
-          <div
-            ref={cardRef}
-            onClick={() => {
-              if (isSticky && !isExpanded) {
-                setIsHovered(true);
-              }
-            }}
-            className={`w-full transition-[padding,background-color,border-color,box-shadow] ${SMOOTH} select-none ${
-              isSticky
-                ? isExpanded
-                  ? 'glass-panel rounded-2xl p-4 sm:p-6 border border-slate-300/90 dark:border-zinc-700/90 shadow-xl backdrop-blur-md bg-white/95 dark:bg-zinc-900/95 relative'
-                  : 'glass-panel rounded-2xl px-3 sm:px-5 py-2.5 border border-white/90 dark:border-white/10 shadow-lg backdrop-blur-md bg-white/90 dark:bg-zinc-900/90 hover:bg-white dark:hover:bg-zinc-900 hover:shadow-xl cursor-pointer'
-                : 'glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 dark:border-white/10 shadow-sm relative'
-            }`}
-          >
-            {/* Shrunk Semi-Revealed View: collapses to zero height instead of unmounting so the card morphs */}
-            <div
-              aria-hidden={isExpanded}
-              className={`grid transition-[grid-template-rows,opacity,visibility] ${SMOOTH} ${
-                isExpanded
-                  ? 'grid-rows-[0fr] opacity-0 invisible pointer-events-none'
-                  : 'grid-rows-[1fr] opacity-100 visible'
-              }`}
-            >
-              <div className="min-h-0 overflow-hidden">
-                <div className="flex items-center justify-between gap-2 sm:gap-4 min-h-[36px]">
-                  {/* Left: Title & Active Range Badge */}
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-slate-900 dark:bg-zinc-100 animate-pulse" />
-                      <span className="font-semibold text-slate-800 dark:text-zinc-200 text-xs mono tracking-tight hidden sm:inline">
-                        EVENT DENSITY
-                      </span>
-                    </div>
-
-                    {activeRange ? (
-                      <div className="flex items-center gap-1.5 ml-1">
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white font-medium shadow-xs flex items-center gap-1.5 tabular-nums whitespace-nowrap">
-                          <span>{displayLabel}</span>
-                          <span className="text-slate-400 font-normal">
-                            ({selectedExhibitsCount.toLocaleString()}<span className="hidden sm:inline">{' '}
-                            {selectedExhibitsCount === 1 ? 'record' : 'records'}</span>)
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            clearSelection();
-                          }}
-                          className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition-colors flex items-center gap-0.5 cursor-pointer shrink-0"
-                          title="Reset date filter"
-                        >
-                          <X className="w-3 h-3 text-slate-500 dark:text-zinc-400" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] mono text-slate-400 dark:text-zinc-500 hidden sm:inline">
-                        ({(totalRecords ?? 0).toLocaleString()} records)
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Center: Mini Density Sparkline (2000-2005 bar + 132 month bars) */}
-                  <div className="flex-1 flex items-end gap-[1px] h-7 max-w-2xl px-0 sm:px-2 opacity-85">
-                    {/* Pre-2006 (2000-2005) mini bar */}
-                    <div
-                      key="mini-pre2006"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePre2006Click();
-                      }}
-                      className="flex-1 flex items-end gap-[1px] h-full cursor-pointer"
-                    >
-                      {/* Mobile mini: 1 bar */}
-                      <div
-                        style={{
-                          height: `${
-                            pre2006Stats.total > 0
-                              ? Math.max((pre2006Stats.total / maxYearDensity) * 100, 6)
-                              : 0
-                          }%`,
-                          minHeight: "2px",
-                        }}
-                        className={`sm:hidden flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                          pre2006Stats.total > 0
-                            ? ""
-                            : Boolean(activeRange) && !isPre2006Active
-                            ? "bg-slate-200/30 dark:bg-zinc-800/40"
-                            : "bg-slate-300/60 dark:bg-zinc-700/60"
-                        } ${Boolean(activeRange) && !isPre2006Active ? "opacity-30" : ""}`}
-                        title={`2000-2005: ${pre2006Stats.total} records`}
-                      >
-                        {pre2006Stats.segments.map((seg) => (
-                          <div key={`mini-pre-${seg.key}`} style={{ height: `${seg.pct}%` }} className={seg.bar} />
-                        ))}
-                      </div>
-
-                      {/* Desktop mini: 6 year bars */}
-                      <div className="hidden sm:flex flex-1 items-end gap-[1px] h-full">
-                        {PRE_YEARS.map((yr) => {
-                          const yrCount = getPreYearCount(yr);
-                          const yrHeightPercent =
-                            yrCount > 0 ? Math.max((yrCount / maxDensity) * 100, 6) : 0;
-                          const yrSegments = getYearSegments(yr);
-                          const yrDimmed = Boolean(activeRange) && !isPre2006Active;
-                          return (
-                            <div
-                              key={`mini-bar-${yr}`}
-                              style={{ height: `${yrHeightPercent}%`, minHeight: '2px' }}
-                              className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                                yrCount > 0
-                                  ? ""
-                                  : yrDimmed
-                                  ? "bg-slate-200/30 dark:bg-zinc-800/40"
-                                  : "bg-slate-300/60 dark:bg-zinc-700/60"
-                              } ${yrDimmed ? "opacity-30" : ""}`}
-                              title={`${yr}: ${yrCount} records`}
-                            >
-                              {yrSegments.map((seg) => (
-                                <div
-                                  key={`mini-yseg-${seg.key}`}
-                                  style={{ height: `${seg.pct}%` }}
-                                  className={seg.bar}
-                                />
-                              ))}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    {YEARS.map((yr) => {
-                      const yearCount =
-                        yearDensity?.[yr] !== undefined ? yearDensity[yr] : getComputedYearTotal(yr);
-                      const isYearSelected =
-                        activeRange &&
-                        activeRange[0] <= `${yr}-12` &&
-                        activeRange[1] >= `${yr}-01`;
-                      const yearHeightPercent = (yearCount / maxYearDensity) * 100;
-                      const yearSegments = getYearSegments(yr);
-                      const yearDimmed = Boolean(activeRange) && !isYearSelected;
-
-                      return (
-                        <div key={`mini-${yr}`} className="flex-1 flex items-end gap-[1px] h-full">
-                          {/* Mobile mini: 1 year bar */}
-                          <div
-                            key={`mini-year-${yr}`}
-                            style={{ height: `${yearHeightPercent}%`, minHeight: '2px' }}
-                            className={`sm:hidden flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                              yearCount > 0 ? '' : yearDimmed ? 'bg-slate-200/30 dark:bg-zinc-800/40' : 'bg-slate-300/60 dark:bg-zinc-700/60'
-                            } ${yearDimmed ? 'opacity-30' : ''}`}
-                          >
-                            {yearSegments.map((seg) => (
-                              <div key={`mini-yseg-${seg.key}`} style={{ height: `${seg.pct}%` }} className={seg.bar} />
-                            ))}
-                          </div>
-
-                          {/* Desktop mini: 12 month bars */}
-                          <div className="hidden sm:flex flex-1 items-end gap-[1px] h-full">
-                            {Array.from({ length: 12 }, (_, monthIdx) => {
-                              const monthNumber = monthIdx + 1;
-                              const monthKey = `${yr}-${String(monthNumber).padStart(2, '0')}`;
-                              const count = monthDensity[monthKey] || 0;
-                              const inSelection = isMonthSelected(monthKey);
-                              const heightPercent = (count / maxDensity) * 100;
-
-                              const segments = getSegments(monthKey);
-                              const dimmed = Boolean(activeRange) && !inSelection;
-
-                              return (
-                                <div
-                                  key={`mini-bar-${monthKey}`}
-                                  style={{ height: `${heightPercent}%`, minHeight: '2px' }}
-                                  className={`flex-1 rounded-[1px] overflow-hidden flex flex-col-reverse ${
-                                    count > 0 ? '' : dimmed ? 'bg-slate-200/30 dark:bg-zinc-800/40' : 'bg-slate-300/60 dark:bg-zinc-700/60'
-                                  } ${dimmed ? 'opacity-30' : ''}`}
-                                >
-                                  {segments.map((seg) => (
-                                    <div key={seg.key} style={{ height: `${seg.pct}%` }} className={seg.bar} />
-                                  ))}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Right: Expand Prompt */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] mono text-slate-600 dark:text-zinc-300 bg-slate-100/90 dark:bg-zinc-800 hover:bg-slate-200/90 dark:hover:bg-zinc-700 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs">
-                      <span className="hidden sm:inline">Hover to filter</span>
-                      <span className="sm:hidden">Filter</span>
-                      <ChevronDown className="w-3 h-3 text-slate-400" />
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Full Interactive Graph View */}
-            <div
-              aria-hidden={!isExpanded}
-              className={`grid transition-[grid-template-rows,opacity,visibility] ${SMOOTH} ${
-                isExpanded
-                  ? 'grid-rows-[1fr] opacity-100 visible'
-                  : 'grid-rows-[0fr] opacity-0 invisible pointer-events-none'
-              }`}
-            >
-              <div className="min-h-0 overflow-hidden">
-                <div ref={expandedContentRef}>
-                  {/* Top Controls Bar */}
+        {/* Top Controls Bar */}
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 dark:text-zinc-400 mb-3 sm:mb-5 gap-2 sm:gap-3 min-h-[32px]">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-zinc-100 text-xs sm:text-sm tracking-tight shrink-0">
@@ -1050,24 +674,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       )}
                     </div>
 
-                    {isSticky && (
-                      <>
-                        <span className="text-[10px] text-slate-400 dark:text-zinc-500 mono hidden sm:inline-block">
-                          Move mouse out to collapse
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setIsHovered(false);
-                          }}
-                          className="sm:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center gap-1 cursor-pointer"
-                        >
-                          <ChevronDown className="w-3 h-3 rotate-180" />
-                          <span>Collapse</span>
-                        </button>
-                      </>
-                    )}
+
                   </div>
 
                   {/* Main Scrubber Graphic & Month Pieces */}
@@ -1362,11 +969,6 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                       })}
                     </div>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

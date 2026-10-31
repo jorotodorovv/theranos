@@ -313,4 +313,28 @@ describe('TimelineScrubber month and year coordinates mapping', () => {
       '2006', '2007', '2008', '2009', '2010', '2011', '2012', '2013', '2014', '2015', '2016'
     ]);
   });
+
+  it('renders statically at the top of the timeline without fixed dock classes or collapsed mini sparkline', () => {
+    const html = renderToString(
+      <TimelineScrubber
+        selectedDateRange={null}
+        setSelectedDateRange={() => {}}
+        monthDensity={mockMonthDensity}
+        trackMonthDensity={mockTrackMonthDensity}
+        yearDensity={mockYearDensity}
+        totalRecords={1552}
+      />
+    );
+
+    // No fixed dock positioning or collapse prompt
+    expect(html).not.toContain('fixed left-0');
+    expect(html).not.toContain('mini-pre2006');
+    expect(html).not.toContain('Hover to filter');
+    expect(html).not.toContain('Move mouse out to collapse');
+
+    // Renders clean expanded card with event density and track controls
+    expect(html).toContain('CHRONOLOGICAL EVENT DENSITY');
+    expect(html).toContain('Tracks:');
+    expect(html).toContain('relative mb-5');
+  });
 });
