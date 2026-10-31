@@ -167,4 +167,5 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain('-ml-10 sm:-ml-14 -mr-3 sm:-mr-6');
     expect(html).toContain('bg-white/95');
     expect(html).toContain('border-b');
+    expect(html).toContain('transition-[top] duration-200');
   });
