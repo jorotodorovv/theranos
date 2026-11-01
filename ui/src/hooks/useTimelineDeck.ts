@@ -12,6 +12,7 @@ import { EMPTY_COUNTS, type CountSummary } from '../utils/counts';
 import { hydrateActorProfilesFromDb } from '../utils/actorProfiles';
 import { hydrateFormattersFromDb } from '../utils/formatters';
 import { hydrateErasFromDb } from '../utils/eras';
+import { hydrateActorWikiFromDb } from '../utils/actorWikiData';
 import { hydrateExhibitTypesFromDb, hydrateTracksFromDb } from '../utils/exhibitTypes';
 
 export { groupTimelineEvents };
@@ -128,6 +129,9 @@ async function fetchTimelinePage(
   }
   if (data.exhibitTypes) {
     hydrateExhibitTypesFromDb(data.exhibitTypes);
+  }
+  if (data.actorDossiers) {
+    hydrateActorWikiFromDb(data.actorDossiers);
   }
   return data;
 }

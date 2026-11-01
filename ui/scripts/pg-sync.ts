@@ -21,6 +21,7 @@ import {
 } from './lib/ingest';
 import { EXHIBIT_TYPES, cardMatchesExhibitType } from '../src/utils/exhibitTypes';
 import { rankFeatured, type ScorableCard } from '../src/utils/notability';
+import { ACTOR_WIKI_CATALOG } from '../src/utils/actorWikiData';
 
 // Parse int8 (bigint) as JS numbers
 types.setTypeParser(20, (val) => parseInt(val, 10));
@@ -192,7 +193,7 @@ if (importJsonArg || clean) {
     if (clean) {
       console.log('Truncating PostgreSQL tables for clean sync...');
       const tableNames = [
-        'cards', 'card_details', 'card_search', 'actors', 'actor_aliases', 'eras',
+        'cards', 'card_details', 'card_search', 'actors', 'actor_aliases', 'actor_dossiers', 'eras',
         'tags', 'tracks', 'exhibit_types', 'month_density', 'exhibits', 'card_actors',
         'card_tags', 'featured_cards', 'meta'
       ];
@@ -341,6 +342,53 @@ if (importJsonArg || clean) {
       ['id', 'label', 'description', 'sort_order', 'card_count', 'record_count'],
       exhibitTypeRows,
       'id'
+    );
+
+    // actor_dossiers
+    const actorDossierRows = Object.values(ACTOR_WIKI_CATALOG).map((entry) => ({
+      actor_key: (entry.canonicalName || entry.name).trim().toLowerCase(),
+      slug: entry.slug,
+      name: entry.name,
+      canonical_name: entry.canonicalName,
+      aliases_json: JSON.stringify(entry.aliases || []),
+      role: entry.role,
+      organization: entry.organization,
+      category: entry.category,
+      photo: entry.photo ?? null,
+      gradient: entry.gradient ?? null,
+      initials: entry.initials,
+      born: entry.born ?? null,
+      died: entry.died ?? null,
+      education: entry.education ?? null,
+      tenure: entry.tenure ?? null,
+      trial_status: entry.trialStatus ?? null,
+      court_case: entry.courtCase ?? null,
+      criminal_verdict: entry.criminalVerdict ?? null,
+      sentence: entry.sentence ?? null,
+      current_status: entry.currentStatus ?? null,
+      summary: entry.summary,
+      biography: entry.biography,
+      theranos_history: entry.theranosHistory,
+      downfall_and_scandal: entry.downfallAndScandal ?? null,
+      trial_and_legal: entry.trialAndLegal ?? null,
+      key_achievements_json: JSON.stringify(entry.keyAchievements || []),
+      famous_quotes_json: JSON.stringify(entry.famousQuotes || []),
+      key_exhibits_json: JSON.stringify(entry.keyExhibits || []),
+      dossier_json: JSON.stringify(entry),
+    }));
+    await batchInsert(
+      pg,
+      'actor_dossiers',
+      [
+        'actor_key', 'slug', 'name', 'canonical_name', 'aliases_json', 'role',
+        'organization', 'category', 'photo', 'gradient', 'initials', 'born',
+        'died', 'education', 'tenure', 'trial_status', 'court_case',
+        'criminal_verdict', 'sentence', 'current_status', 'summary',
+        'biography', 'theranos_history', 'downfall_and_scandal', 'trial_and_legal',
+        'key_achievements_json', 'famous_quotes_json', 'key_exhibits_json', 'dossier_json'
+      ],
+      actorDossierRows,
+      'actor_key'
     );
 
     // meta static snapshot

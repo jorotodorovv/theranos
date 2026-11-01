@@ -10,6 +10,9 @@ interface ActorAvatarProps {
   active?: boolean;
   showStatusDot?: boolean;
   className?: string;
+  onClick?: (e: React.MouseEvent) => void;
+  clickable?: boolean;
+  title?: string;
 }
 
 const SIZE_STYLES = {
@@ -48,6 +51,7 @@ const SIZE_STYLES = {
 /**
  * Clean circular profile avatar with matching circle sizing, border, and aspect ratio.
  * Perfectly aligns inside flex rows whether rendering a photo or initials.
+ * Supports interactive clicks to navigate to the actor's history wiki.
  */
 export const ActorAvatar: React.FC<ActorAvatarProps> = ({
   name,
@@ -55,21 +59,53 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
   active = false,
   showStatusDot = false,
   className = '',
+  onClick,
+  clickable,
+  title,
 }) => {
   const profile = getActorProfile(name);
   const sz = SIZE_STYLES[size];
   const [imgError, setImgError] = useState(false);
 
   const hasPhoto = Boolean(profile.photo) && !imgError;
+  const isInteractive = Boolean(onClick || clickable);
+  const hoverTooltip = title || (isInteractive ? `View ${profile.name}'s history & trial wiki` : undefined);
 
   return (
     <div
-      className={`relative flex items-center justify-center shrink-0 flex-shrink-0 select-none aspect-square isolate ${sz.box} ${className}`}
+      onClick={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              onClick(e);
+            }
+          : undefined
+      }
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onClick(e as unknown as React.MouseEvent);
+              }
+            }
+          : undefined
+      }
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={hoverTooltip}
+      title={hoverTooltip}
+      className={`relative flex items-center justify-center shrink-0 flex-shrink-0 select-none aspect-square isolate ${sz.box} ${
+        isInteractive ? 'cursor-pointer group/avatar focus:outline-hidden' : ''
+      } ${className}`}
     >
       <div
         className={`w-full h-full aspect-square rounded-full relative overflow-hidden flex items-center justify-center transition-all duration-150 box-border shrink-0 ${
           active
             ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-zinc-950 shadow-md scale-105 z-10'
+            : isInteractive
+            ? `${sz.ring} shadow-sm group-hover/avatar:scale-110 group-hover/avatar:ring-2 group-hover/avatar:ring-indigo-500 group-hover/avatar:shadow-md group-hover/profile-card:scale-105 group-hover/profile-card:ring-2 group-hover/profile-card:ring-indigo-500 group-hover/speaker:ring-2 group-hover/speaker:ring-indigo-500 group-hover/chat-header:ring-2 group-hover/chat-header:ring-indigo-500`
             : `${sz.ring} shadow-sm hover:scale-105`
         } ${hasPhoto ? 'bg-slate-100 dark:bg-zinc-800' : `bg-gradient-to-br ${profile.gradient}`}`}
       >
@@ -99,4 +135,3 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
     </div>
   );
 };
-

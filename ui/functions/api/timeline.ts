@@ -39,6 +39,13 @@ export function buildCanonicalCacheUrl(requestUrl: string): URL {
     return canonical;
   }
 
+  const actorWiki = searchParams.get('actorWiki')?.trim() || searchParams.get('actor_wiki')?.trim() || searchParams.get('dossier')?.trim();
+  if (actorWiki) {
+    const canonical = new URL(url.origin + url.pathname);
+    canonical.searchParams.set('actorWiki', actorWiki.toLowerCase());
+    return canonical;
+  }
+
   const params = parseTimelineQueryParams(searchParams);
   const canonical = new URL(url.origin + url.pathname);
 

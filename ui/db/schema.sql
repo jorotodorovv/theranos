@@ -83,6 +83,43 @@ CREATE TABLE IF NOT EXISTS actor_aliases (
 
 CREATE INDEX IF NOT EXISTS idx_actor_aliases_actor ON actor_aliases (actor_key);
 
+-- Normalized actor wiki dossiers and historical records
+CREATE TABLE IF NOT EXISTS actor_dossiers (
+  actor_key TEXT PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  canonical_name TEXT NOT NULL,
+  aliases_json TEXT NOT NULL DEFAULT '[]',
+  role TEXT NOT NULL,
+  organization TEXT NOT NULL,
+  category TEXT NOT NULL,
+  photo TEXT,
+  gradient TEXT,
+  initials TEXT NOT NULL,
+  born TEXT,
+  died TEXT,
+  education TEXT,
+  tenure TEXT,
+  trial_status TEXT,
+  court_case TEXT,
+  criminal_verdict TEXT,
+  sentence TEXT,
+  current_status TEXT,
+  summary TEXT NOT NULL,
+  biography TEXT NOT NULL,
+  theranos_history TEXT NOT NULL,
+  downfall_and_scandal TEXT,
+  trial_and_legal TEXT,
+  key_achievements_json TEXT NOT NULL DEFAULT '[]',
+  famous_quotes_json TEXT NOT NULL DEFAULT '[]',
+  key_exhibits_json TEXT NOT NULL DEFAULT '[]',
+  dossier_json TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_actor_dossiers_slug ON actor_dossiers (slug);
+CREATE INDEX IF NOT EXISTS idx_actor_dossiers_category ON actor_dossiers (category);
+
+
 -- Normalized annual eras & milestones
 CREATE TABLE IF NOT EXISTS eras (
   year INTEGER PRIMARY KEY,
