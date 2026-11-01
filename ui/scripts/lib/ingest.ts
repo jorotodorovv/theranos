@@ -31,7 +31,8 @@ import {
 } from '../../src/utils/actorProfiles';
 import { ERA_DETAILS } from '../../src/utils/eras';
 import { rankFeatured, type ScorableCard } from '../../src/utils/notability';
-import { ACTOR_WIKI_CATALOG, type ActorWikiEntry } from '../../src/utils/actorWikiData';
+import type { ActorWikiEntry } from '../../src/utils/actorWikiData';
+import actorDossiersSeed from '../../db/seeds/actor_dossiers.json';
 
 export interface CardDetailPayload {
   messages?: SessionMessage[];
@@ -427,7 +428,7 @@ export function buildStaticMeta(raw: RawEvidenceItem[]): StaticMeta {
     actorProfiles: d.actorProfiles,
     actorsList: d.actorsList,
     corpusActorStats,
-    actorDossiers: Object.values(ACTOR_WIKI_CATALOG),
+    actorDossiers: Object.values(actorDossiersSeed as Record<string, ActorWikiEntry>),
   };
 }
 
@@ -798,7 +799,7 @@ function buildCatalogSyncSql(rows: CardRow[], meta: StaticMeta): string[] {
 
   // 7. actor_dossiers
   sql.push('DELETE FROM actor_dossiers;');
-  for (const entry of Object.values(ACTOR_WIKI_CATALOG)) {
+  for (const entry of Object.values(actorDossiersSeed as Record<string, ActorWikiEntry>)) {
     const actorKey = (entry.canonicalName || entry.name).trim().toLowerCase();
     sql.push(
       `INSERT INTO actor_dossiers (actor_key, slug, name, canonical_name, aliases_json, role, organization, category, photo, gradient, initials, born, died, education, tenure, trial_status, court_case, criminal_verdict, sentence, current_status, summary, biography, theranos_history, downfall_and_scandal, trial_and_legal, key_achievements_json, famous_quotes_json, key_exhibits_json, dossier_json) VALUES (${[

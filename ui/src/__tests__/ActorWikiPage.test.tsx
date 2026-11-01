@@ -1,13 +1,18 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { describe, it, expect, mock, beforeAll } from 'bun:test';
+import actorDossiersSeed from '../../db/seeds/actor_dossiers.json';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { ActorWikiPage } from '../components/ActorWikiPage';
-import { getActorWikiData, hasSpecificActorWiki } from '../utils/actorWikiData';
+import { getActorWikiData, hasSpecificActorWiki, hydrateActorWikiFromDb, resetActorWikiRuntimeCatalog } from '../utils/actorWikiData';
 import { InvolvedCustodiansCard } from '../components/InvolvedCustodiansCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
 import type { SelectedInspectorData } from '../types';
 
 describe('ActorWikiData catalog and lookup', () => {
+  beforeAll(() => {
+    hydrateActorWikiFromDb(Object.values(actorDossiersSeed as Record<string, any>));
+  });
+
   it('resolves comprehensive biographical and trial data for Elizabeth Holmes', () => {
     const data = getActorWikiData('Elizabeth Holmes');
     expect(data.name).toBe('Elizabeth Holmes');
