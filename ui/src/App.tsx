@@ -64,6 +64,8 @@ function cardToInspectorData(card: TimelineCard): SelectedInspectorData {
     image: card.image,
     attachment: card.attachment,
     body: card.body,
+    has_pdf: card.has_pdf,
+    pdf_filename: card.pdf_filename,
   };
 }
 

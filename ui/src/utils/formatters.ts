@@ -280,6 +280,50 @@ export function parseTranscriptTurns(
   return turns;
 }
 
+export const EXHIBITS_WITHOUT_COURT_PDF = new Set([
+  '07753 Attachment 1',
+  '07753 Attachment 2',
+  'Trial Exh. 0578 Email Attachment',
+  'Trial Exh. 4093',
+  'Trial Exh. 5172',
+]);
+
+/**
+ * Determines whether an official courtroom exhibit PDF is available and applicable.
+ * Exhibits without court PDFs (such as raw native spreadsheets with no PDF filing)
+ * return false so the UI omits broken PDF inspection buttons.
+ */
+export function isExhibitPdfApplicable(options: {
+  exhibit?: string | null;
+  filename?: string | null;
+  has_pdf?: boolean;
+  hasPdf?: boolean;
+  pdf_filename?: string | null;
+  attachment?: { filename?: string; type?: string | null } | null;
+  channel?: string | null;
+}): boolean {
+  if (options.has_pdf === false || options.hasPdf === false) return false;
+  if (options.has_pdf === true || options.hasPdf === true) return true;
+
+  if (options.pdf_filename === null && options.filename && !options.filename.toLowerCase().endsWith('.pdf')) {
+    return false;
+  }
+
+  const rawExhibit = (options.exhibit || '').trim();
+  if (EXHIBITS_WITHOUT_COURT_PDF.has(rawExhibit)) {
+    return false;
+  }
+
+  const norm = rawExhibit.replace(/\s+/g, ' ').toLowerCase();
+  for (const noPdf of EXHIBITS_WITHOUT_COURT_PDF) {
+    if (norm === noPdf.toLowerCase()) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function resolveBlobUrls(options: {
   exhibit: string;
   page?: number | null;
@@ -287,13 +331,26 @@ export function resolveBlobUrls(options: {
   audioFile?: string | null;
   audioUrl?: string | null;
   filename?: string | null;
+  hasPdf?: boolean;
+  has_pdf?: boolean;
+  pdf_filename?: string | null;
 }) {
-  const { exhibit, page, baseUrl, audioFile, audioUrl, filename } = options;
+  const {
+    exhibit,
+    page,
+    baseUrl,
+    audioFile,
+    audioUrl,
+    filename,
+    hasPdf: optHasPdf,
+    has_pdf: optHasPdfSnake,
+    pdf_filename,
+  } = options;
   const rawBase = baseUrl || DEFAULT_BLOB_BASE_URL;
-  const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   const pdfExhibitName =
-    exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1" : exhibit;
+    exhibit === 'Trial Exh. 1349-1' ? 'Trial Exh. 1349 -1' : exhibit;
 
   const isAttachment =
     Boolean(filename) &&
@@ -302,10 +359,15 @@ export function resolveBlobUrls(options: {
 
   let pdfFilename: string;
   if (isAttachment && pdfExhibitName) {
-    pdfFilename = `${pdfExhibitName} Attachment.pdf`;
+    // Avoid double-appending 'Attachment' if the exhibit name already includes it
+    if (/attachment/i.test(pdfExhibitName)) {
+      pdfFilename = `${pdfExhibitName}.pdf`;
+    } else {
+      pdfFilename = `${pdfExhibitName} Attachment.pdf`;
+    }
   } else if (pdfExhibitName) {
     pdfFilename = `${pdfExhibitName}.pdf`;
-  } else if (filename && filename.toLowerCase().endsWith(".pdf")) {
+  } else if (filename && filename.toLowerCase().endsWith('.pdf')) {
     pdfFilename = filename;
   } else {
     pdfFilename = `${pdfExhibitName}.pdf`;
@@ -315,22 +377,30 @@ export function resolveBlobUrls(options: {
 
   const blobPdfUrl = `${normalizedBase}${pdfPath}#page=${page || 1}`;
 
-  let resolvedAudioTarget = "";
+  let resolvedAudioTarget = '';
   if (audioUrl) {
     resolvedAudioTarget = audioUrl;
   } else if (audioFile) {
-    const clean = audioFile.replace(/^\/+/, "");
-    resolvedAudioTarget = clean.startsWith("audio/") ? clean : `audio/${clean}`;
+    const clean = audioFile.replace(/^\/+/, '');
+    resolvedAudioTarget = clean.startsWith('audio/') ? clean : `audio/${clean}`;
   } else {
-    const defaultName = exhibit === "Trial Exh. 1349-1" ? "Trial Exh. 1349 -1.wav" : `${exhibit}.wav`;
+    const defaultName = exhibit === 'Trial Exh. 1349-1' ? 'Trial Exh. 1349 -1.wav' : `${exhibit}.wav`;
     resolvedAudioTarget = `audio/${defaultName}`;
   }
 
   const blobAudioUrl = resolveBlobUrl(resolvedAudioTarget, normalizedBase);
 
+  const hasPdf = isExhibitPdfApplicable({
+    exhibit,
+    filename,
+    has_pdf: optHasPdf ?? optHasPdfSnake,
+    pdf_filename,
+  });
+
   return {
     normalizedBase,
     blobPdfUrl,
     blobAudioUrl,
+    hasPdf,
   };
 }

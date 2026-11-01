@@ -21,12 +21,14 @@ import {
   Loader2,
   Copy,
   Check,
+  ZoomIn,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
 export { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
 import { ExhibitMetadataCard } from './ExhibitMetadataCard';
 export { ExhibitMetadataCard } from './ExhibitMetadataCard';
+import { PhotoZoomModal } from './PhotoZoomModal';
 import {
   parseTranscriptTurns,
   resolveBlobUrls,
@@ -89,19 +91,26 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 }) => {
   const [audioError, setAudioError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
 
   useEffect(() => {
     setAudioError(false);
   }, [data?.exhibit, data?.audio_file, data?.audio_url]);
 
   useEffect(() => {
+    setIsZoomed(false);
+  }, [data]);
+
+  useEffect(() => {
     if (!data) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !isZoomed) {
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [data, onClose]);
+  }, [data, onClose, isZoomed]);
 
   const transcriptTurns = useMemo(
     () => parseTranscriptTurns(data?.transcript || undefined, data?.from || 'Elizabeth Holmes'),
@@ -153,13 +162,15 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
   const isSkypeChat = Boolean(data.tags?.includes('skype'));
   const isDeliberationReplay = isAudioExhibit && (data.exhibit.startsWith('Trial Exh. 1348-') || data.exhibit === 'Trial Exh. 1349-1');
 
-  const { blobPdfUrl, blobAudioUrl } = resolveBlobUrls({
+  const { blobPdfUrl, blobAudioUrl, hasPdf } = resolveBlobUrls({
     exhibit: data.exhibit,
     page: data.page,
     baseUrl: base,
     audioFile: data.audio_file,
     audioUrl: data.audio_url,
     filename: data.filename,
+    has_pdf: data.has_pdf,
+    pdf_filename: data.pdf_filename,
   });
 
   const attachmentBlobUrl = data.attachment?.filename
@@ -506,36 +517,43 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
               <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm sm:text-base">{data.title}</h4>
 
-              <div className="rounded-2xl overflow-hidden border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner">
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-inner group">
                 <img
                   src={imageBlobUrl}
                   alt={data.title}
-                  className="w-full max-h-96 object-contain p-3 bg-slate-900/5"
+                  className="w-full max-h-96 object-contain p-3 bg-slate-900/5 cursor-pointer"
+                  onClick={() => setIsZoomed(true)}
                 />
+                <button
+                  type="button"
+                  onClick={() => setIsZoomed(true)}
+                  className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/60 hover:bg-black/85 text-white backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
+                  title="Zoom in photo"
+                  aria-label="Zoom in photo"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200/70 dark:border-zinc-800 text-xs sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
                 {data.text}
               </div>
 
-              {/* Link to Underlying Court Exhibit PDF */}
-              <div className="pt-1">
-                <a
-                  href={blobPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>INSPECT COURT EXHIBIT PDF</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-
               <div className="text-[10px] mono text-slate-400 dark:text-zinc-500 flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-zinc-800">
                 <span>Source: Blob Storage Asset</span>
                 <span className="truncate max-w-[180px] sm:max-w-[260px]">{imageBlobUrl}</span>
               </div>
+
+              <PhotoZoomModal
+                isOpen={isZoomed}
+                onClose={() => setIsZoomed(false)}
+                imageUrl={imageBlobUrl}
+                altText={data.title}
+                title={data.title}
+                caption={data.text}
+                exhibit={data.exhibit}
+                page={data.page}
+              />
             </div>
           ) : isAttachmentExhibit && data.attachment ? (
             /* 3. SPREADSHEET / FILE ATTACHMENT VIEW */
@@ -562,37 +580,24 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 </p>
               </div>
 
-              {/* File Download Card */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    {isSpreadsheet ? (
-                      <FileSpreadsheet className="w-5 h-5" />
-                    ) : (
-                      <Paperclip className="w-5 h-5" />
-                    )}
+              {/* File Attachment Card */}
+              <div className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  {isSpreadsheet ? (
+                    <FileSpreadsheet className="w-5 h-5" />
+                  ) : (
+                    <Paperclip className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                    {data.attachment.filename}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                      {data.attachment.filename}
-                    </div>
-                    <div className="text-[11px] mono text-emerald-800 dark:text-emerald-300">
-                      {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
-                      Excel Workbook
-                    </div>
+                  <div className="text-[11px] mono text-emerald-800 dark:text-emerald-300">
+                    {data.attachment.size ? `Size: ${data.attachment.size} • ` : ''}
+                    {isSpreadsheet ? 'Excel Workbook Attachment' : 'Admitted File Attachment'}
                   </div>
                 </div>
-
-                <a
-                  href={attachmentBlobUrl}
-                  download={data.attachment.filename}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0 shadow-xs"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
-                </a>
               </div>
             </div>
           ) : isEmailExhibit ? (
@@ -851,21 +856,23 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
         {/* Bottom Action Footer (Contextual to Evidence Type) */}
         <div className="pt-4 border-t border-slate-200/70 dark:border-zinc-800 space-y-2">
           {isPhotoExhibit ? (
-            <>
-              <a
-                href={blobPdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>OPEN RAW EXHIBIT PDF IN BLOB STORAGE</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
-                Exhibit PDF: {blobPdfUrl}
-              </p>
-            </>
+            hasPdf ? (
+              <>
+                <a
+                  href={blobPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>OPEN RAW EXHIBIT PDF IN BLOB STORAGE</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
+                  Exhibit PDF: {blobPdfUrl}
+                </p>
+              </>
+            ) : null
           ) : isAudioExhibit ? (
               <>
                 <a
@@ -893,6 +900,18 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                   <Download className="w-3.5 h-3.5" />
                   <span>DOWNLOAD RAW ATTACHMENT ({data.attachment.filename})</span>
                 </a>
+                {hasPdf && (
+                  <a
+                    href={blobPdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>INSPECT COURT EXHIBIT PDF (PAGE {data.page})</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
                 <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
                   Exhibit URL: {attachmentBlobUrl}
                 </p>
@@ -911,18 +930,22 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                     <span>DOWNLOAD EMAIL ATTACHMENT ({data.attachment.filename})</span>
                   </a>
                 )}
-                <a
-                  href={blobPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
-                >
-                  <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
-                  Exhibit URL: {blobPdfUrl}
-                </p>
+                {hasPdf && (
+                  <>
+                    <a
+                      href={blobPdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs mono font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+                    >
+                      <span>OPEN RAW EXHIBIT PDF (PAGE {data.page})</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    <p className="text-[10px] text-slate-400 dark:text-zinc-500 mono text-center mt-2 truncate">
+                      Exhibit URL: {blobPdfUrl}
+                    </p>
+                  </>
+                )}
               </>
             )}
         </div>

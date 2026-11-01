@@ -40,6 +40,8 @@ export interface RawEvidenceItem {
   body?: string | null;
   subject?: string | null;
   attachments?: string[];
+  has_pdf?: boolean;
+  pdf_filename?: string | null;
 }
 
 export interface SessionMessage {
@@ -90,6 +92,8 @@ export interface TimelineCard {
   body?: string | null;
   subject?: string | null;
   attachments?: string[];
+  has_pdf?: boolean;
+  pdf_filename?: string | null;
 }
 
 export interface SelectedInspectorData {
@@ -120,6 +124,8 @@ export interface SelectedInspectorData {
   image?: string | null;
   attachment?: EvidenceAttachment | null;
   body?: string | null;
+  has_pdf?: boolean;
+  pdf_filename?: string | null;
 }
 
 export interface ActorAccountSummary {

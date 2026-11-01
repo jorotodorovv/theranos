@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { TimelineCard, SessionMessage } from '../types';
 import {
   Sparkles,
@@ -11,13 +11,14 @@ import {
   Newspaper,
   Camera,
   FileText,
+  ZoomIn,
   MessageSquare,
 } from 'lucide-react';
 import { ActorAvatar } from './ActorAvatar';
 import { Highlight } from './Highlight';
-import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote, resolveBlobUrls } from '../utils/formatters';
+import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
-
+import { PhotoZoomModal } from './PhotoZoomModal';
 
 interface EvidenceCardProps {
   card: TimelineCard;
@@ -111,6 +112,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
     return getPreviewMessages(card);
   }, [isChat, card]);
 
+  const [isZoomed, setIsZoomed] = useState(false);
   const uniqueParticipants = useMemo(() => {
     return Array.from(new Set(card.participants));
   }, [card.participants]);
@@ -331,32 +333,40 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
             className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
             loading="lazy"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60"></div>
-          <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs flex items-center gap-1">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 pointer-events-none"></div>
+          <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs flex items-center gap-1 pointer-events-none">
             <Camera className="w-3 h-3" /> Court Photo Evidence
           </span>
-          <a
-            href={
-              resolveBlobUrls({
-                exhibit: card.provenance.exhibit,
-                page: card.provenance.page,
-                filename: card.filename || card.provenance.filename,
-              }).blobPdfUrl
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-2 right-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-xs flex items-center gap-1 transition-colors cursor-pointer"
-            title="Inspect Court Exhibit PDF"
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsZoomed(true);
+            }}
+            className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 hover:bg-black/85 text-white backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
+            title="Zoom in photo"
+            aria-label="Zoom in photo"
           >
-            <FileText className="w-2.5 h-2.5" /> PDF
-            <ExternalLink className="w-2.5 h-2.5" />
-          </a>
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
+      {isPhoto && (
+        <PhotoZoomModal
+          isOpen={isZoomed}
+          onClose={() => setIsZoomed(false)}
+          imageUrl={resolvedImageUrl}
+          altText={card.title}
+          title={card.title}
+          caption={card.anchor_quote}
+          exhibit={card.provenance.exhibit}
+          page={card.provenance.page}
+        />
+      )}
+
       {/* Spreadsheets & Attachment File Previews */}
-      {isAttachmentDoc && card.attachment && (
+      {(isAttachmentDoc || isSpreadsheet || Boolean(card.attachment)) && card.attachment && (
         <div className="flex items-center gap-3 p-3 mb-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70 dark:bg-emerald-950/40 dark:border-emerald-900/60">
           <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
             {isSpreadsheet ? (

@@ -3,6 +3,8 @@ import {
   cleanActorName,
   parseTranscriptTurns,
   resolveBlobUrls,
+  isExhibitPdfApplicable,
+  EXHIBITS_WITHOUT_COURT_PDF,
 } from "../utils/formatters";
 import { DEFAULT_BLOB_BASE_URL } from "../utils/blob";
 
@@ -18,6 +20,36 @@ describe("cleanActorName", () => {
   test("handles unknown names and empty inputs", () => {
     expect(cleanActorName("")).toBe("Unknown");
     expect(cleanActorName("Elizabeth Holmes")).toBe("Elizabeth Holmes");
+  });
+
+  test("does not duplicate Attachment in PDF filename if exhibit name already has Attachment", () => {
+    const res = resolveBlobUrls({
+      exhibit: "Trial Exh. 0578 Email Attachment",
+      filename: "Trial Exh. 0578  Email Attachment.xlsx",
+    });
+    expect(res.blobPdfUrl).not.toContain("Attachment%20Attachment");
+    expect(res.blobPdfUrl).toContain("Trial%20Exh.%200578%20Email%20Attachment.pdf");
+    expect(res.hasPdf).toBe(false);
+  });
+
+  test("correctly reports hasPdf as false for exhibits without court PDF", () => {
+    for (const noPdf of EXHIBITS_WITHOUT_COURT_PDF) {
+      expect(isExhibitPdfApplicable({ exhibit: noPdf })).toBe(false);
+      const res = resolveBlobUrls({ exhibit: noPdf });
+      expect(res.hasPdf).toBe(false);
+    }
+  });
+
+  test("respects explicit has_pdf flag", () => {
+    expect(isExhibitPdfApplicable({ exhibit: "Trial Exh. 9999", has_pdf: false })).toBe(false);
+    expect(isExhibitPdfApplicable({ exhibit: "Trial Exh. 4093", has_pdf: true })).toBe(true);
+    const resFalse = resolveBlobUrls({ exhibit: "Trial Exh. 7403", has_pdf: false });
+    expect(resFalse.hasPdf).toBe(false);
+  });
+
+  test("reports hasPdf as true for standard exhibits with courtroom PDFs", () => {
+    expect(isExhibitPdfApplicable({ exhibit: "Trial Exh. 4176", filename: "4176 Spreadsheet Cover Page.pdf" })).toBe(true);
+    expect(isExhibitPdfApplicable({ exhibit: "Trial Exh. 7746", filename: "Trial Exh. 7746 Photo.pdf" })).toBe(true);
   });
 });
 
