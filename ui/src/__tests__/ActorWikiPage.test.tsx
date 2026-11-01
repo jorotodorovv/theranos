@@ -131,6 +131,18 @@ describe('ActorWikiPage component rendering', () => {
     expect(html).toContain('Key Admitted Exhibits in Archive');
   });
 
+  it('enables scrolling on the actor page by adding data-lenis-prevent and overflow-y-auto', () => {
+    const html = renderToString(
+      <ActorWikiPage actorName="Elizabeth Holmes" onClose={() => {}} />
+    );
+
+    // Root dialog must have data-lenis-prevent so Lenis does not intercept wheel/touch events
+    expect(html).toContain('data-lenis-prevent');
+    expect(html).toContain('overflow-y-auto');
+    expect(html).toContain('overscroll-contain');
+    expect(html).toContain('touch-pan-y');
+  });
+
   it('renders wiki dossier layout for board members like Gen. James Mattis', () => {
     const html = renderToString(
       <ActorWikiPage actorName="General James Mattis" onClose={() => {}} />

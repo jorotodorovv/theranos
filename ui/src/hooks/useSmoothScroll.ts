@@ -55,12 +55,17 @@ export function useSmoothScroll(options: SmoothScrollOptions = {}) {
 
     // Smooth keyboard scrolling (ArrowDown, ArrowUp, PageDown, PageUp, Space, Home, End)
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (lenis.isStopped) {
+        return;
+      }
+
       const activeEl = document.activeElement;
       if (
         activeEl &&
         (activeEl.tagName === 'INPUT' ||
           activeEl.tagName === 'TEXTAREA' ||
-          (activeEl as HTMLElement).isContentEditable)
+          (activeEl as HTMLElement).isContentEditable ||
+          (typeof activeEl.closest === 'function' && activeEl.closest('[data-lenis-prevent]')))
       ) {
         return;
       }
