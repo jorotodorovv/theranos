@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   cleanActorName,
+  cleanRecipientList,
+  cleanEvidenceTitle,
+  cleanEvidenceQuote,
+  formatTagLabel,
+  filterDisplayTags,
   parseTranscriptTurns,
   resolveBlobUrls,
   isExhibitPdfApplicable,
@@ -142,5 +147,93 @@ describe("resolveBlobUrls", () => {
       filename: "Trial Exh. 0143 Attachment.pdf",
     });
     expect(res.blobPdfUrl).toBe("/api/blob/Trial%20Exh.%200143%20Attachment.pdf#page=1");
+  });
+});
+
+
+describe("cleanRecipientList", () => {
+  test("splits comma-separated recipients and cleans actor names", () => {
+    const recipients = cleanRecipientList([
+      "ramesh sunny balwani, adam rosendorff",
+      "erika",
+    ]);
+    expect(recipients).toEqual([
+      "Sunny Balwani",
+      "Dr. Adam Rosendorff",
+      "Erika Cheung",
+    ]);
+  });
+
+  test("deduplicates recipients case-insensitively", () => {
+    const recipients = cleanRecipientList([
+      "Sunny Balwani",
+      "sunny balwani",
+      "ramesh sunny balwani",
+    ]);
+    expect(recipients).toEqual(["Sunny Balwani"]);
+  });
+
+  test("does not split company names ending with Inc", () => {
+    const recipients = cleanRecipientList(["Theranos, Inc."]);
+    expect(recipients).toEqual(["Theranos, Inc."]);
+  });
+
+  test("ignores empty entries and unknown values", () => {
+    const recipients = cleanRecipientList(["", "   "]);
+    expect(recipients).toEqual([]);
+  });
+});
+
+describe("cleanEvidenceTitle", () => {
+  test("defaults to Admitted Trial Exhibit when raw title is empty", () => {
+    expect(cleanEvidenceTitle("")).toBe("Admitted Trial Exhibit");
+  });
+
+  test("trims trailing ampersands from exhibit titles", () => {
+    expect(cleanEvidenceTitle("Email Thread - Lab Operations & ")).toBe(
+      "Email Thread - Lab Operations"
+    );
+    expect(cleanEvidenceTitle("Project Overview &")).toBe("Project Overview");
+  });
+});
+
+describe("cleanEvidenceQuote", () => {
+  test("returns null for null, undefined, or empty quotes", () => {
+    expect(cleanEvidenceQuote(null)).toBeNull();
+    expect(cleanEvidenceQuote(undefined)).toBeNull();
+    expect(cleanEvidenceQuote("")).toBeNull();
+    expect(cleanEvidenceQuote("   ")).toBeNull();
+  });
+
+  test("converts smile tags to smile emoji and normalizes whitespace", () => {
+    const raw = 'Thanks for your help <ss type="smile">:-)</ss>   much appreciated!';
+    expect(cleanEvidenceQuote(raw)).toBe(
+      "Thanks for your help \ud83d\ude42 much appreciated!"
+    );
+  });
+});
+
+describe("formatTagLabel and filterDisplayTags", () => {
+  test("formats recognized acronyms and proper tag labels", () => {
+    expect(formatTagLabel("fda")).toBe("FDA");
+    expect(formatTagLabel("cms")).toBe("CMS");
+    expect(formatTagLabel("qc-failure")).toBe("QC Failure");
+    expect(formatTagLabel("accuracy-issues")).toBe("Accuracy Issues");
+    expect(formatTagLabel("edison")).toBe("Edison Device");
+  });
+
+  test("capitalizes custom tags by converting separators", () => {
+    expect(formatTagLabel("lab_director")).toBe("Lab Director");
+    expect(formatTagLabel("internal-audit")).toBe("Internal Audit");
+  });
+
+  test("filters out redundant category tags", () => {
+    const tags = ["fda", "email", "qc-failure", "document", "recording"];
+    expect(filterDisplayTags(tags)).toEqual(["fda", "qc-failure"]);
+  });
+
+  test("returns empty array for empty tag lists", () => {
+    expect(filterDisplayTags([])).toEqual([]);
+    expect(filterDisplayTags(undefined)).toEqual([]);
   });
 });
