@@ -10,7 +10,6 @@ build/
 !ui/package.json
 !ui/tsconfig.json
 !ui/public/*.json
-!ui/db/seeds/*.json
 ui/public/exhibits
 ui/public/attachments
 ui/public/assets

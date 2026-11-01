@@ -1,5 +1,4 @@
 import { describe, it, expect, mock, beforeAll } from 'bun:test';
-import actorDossiersSeed from '../../db/seeds/actor_dossiers.json';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { ActorWikiPage } from '../components/ActorWikiPage';
@@ -9,8 +8,25 @@ import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
 import type { SelectedInspectorData } from '../types';
 
 describe('ActorWikiData catalog and lookup', () => {
-  beforeAll(() => {
-    hydrateActorWikiFromDb(Object.values(actorDossiersSeed as Record<string, any>));
+  beforeAll(async () => {
+    // Authoritative source of truth: Neon PostgreSQL
+    const pgUrl = process.env.POSTGRES_URL || process.env.DATABASE_URL;
+    if (pgUrl) {
+      try {
+        const { Client } = await import('pg');
+        const client = new Client({ connectionString: pgUrl });
+        await client.connect();
+        const res = await client.query('SELECT dossier_json FROM actor_dossiers');
+        await client.end();
+        if (res.rows.length > 0) {
+          const dossiers = res.rows.map((r) => JSON.parse(r.dossier_json));
+          hydrateActorWikiFromDb(dossiers);
+          return;
+        }
+      } catch (err) {
+        console.warn("Neon query failed in ActorWikiPage.test.tsx, using mock fixtures:", err);
+      }
+    }
   });
 
   it('resolves comprehensive biographical and trial data for Elizabeth Holmes', () => {

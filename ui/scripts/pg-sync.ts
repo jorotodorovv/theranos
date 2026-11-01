@@ -21,8 +21,6 @@ import {
 } from './lib/ingest';
 import { EXHIBIT_TYPES, cardMatchesExhibitType } from '../src/utils/exhibitTypes';
 import { rankFeatured, type ScorableCard } from '../src/utils/notability';
-import type { ActorWikiEntry } from '../src/utils/actorWikiData';
-import actorDossiersSeed from '../db/seeds/actor_dossiers.json';
 
 // Parse int8 (bigint) as JS numbers
 types.setTypeParser(20, (val) => parseInt(val, 10));
@@ -55,7 +53,6 @@ function opt(name: string, fallback = ''): string {
 }
 
 const clean = args.includes('--clean') || args.includes('--truncate');
-const syncDossiersOnly = args.includes('--sync-dossiers') || args.includes('--dossiers-only');
 const reRankOnly = args.includes('--re-rank') || args.includes('--re-rank-only');
 const importJsonArg = opt('--import-json', '');
 const exportJsonArg = opt('--export-json', '');
@@ -123,55 +120,6 @@ async function batchInsert(
   }
 }
 
-async function syncActorDossiers(client: Client): Promise<number> {
-  const actorDossierRows = Object.values(actorDossiersSeed as Record<string, ActorWikiEntry>).map((entry) => ({
-    actor_key: (entry.canonicalName || entry.name).trim().toLowerCase(),
-    slug: entry.slug,
-    name: entry.name,
-    canonical_name: entry.canonicalName,
-    aliases_json: JSON.stringify(entry.aliases || []),
-    role: entry.role,
-    organization: entry.organization,
-    category: entry.category,
-    photo: entry.photo ?? null,
-    gradient: entry.gradient ?? null,
-    initials: entry.initials,
-    born: entry.born ?? null,
-    died: entry.died ?? null,
-    education: entry.education ?? null,
-    tenure: entry.tenure ?? null,
-    trial_status: entry.trialStatus ?? null,
-    court_case: entry.courtCase ?? null,
-    criminal_verdict: entry.criminalVerdict ?? null,
-    sentence: entry.sentence ?? null,
-    current_status: entry.currentStatus ?? null,
-    summary: entry.summary,
-    biography: entry.biography,
-    theranos_history: entry.theranosHistory,
-    downfall_and_scandal: entry.downfallAndScandal ?? null,
-    trial_and_legal: entry.trialAndLegal ?? null,
-    key_achievements_json: JSON.stringify(entry.keyAchievements || []),
-    famous_quotes_json: JSON.stringify(entry.famousQuotes || []),
-    key_exhibits_json: JSON.stringify(entry.keyExhibits || []),
-    dossier_json: JSON.stringify(entry),
-  }));
-  await batchInsert(
-    client,
-    'actor_dossiers',
-    [
-      'actor_key', 'slug', 'name', 'canonical_name', 'aliases_json', 'role',
-      'organization', 'category', 'photo', 'gradient', 'initials', 'born',
-      'died', 'education', 'tenure', 'trial_status', 'court_case',
-      'criminal_verdict', 'sentence', 'current_status', 'summary',
-      'biography', 'theranos_history', 'downfall_and_scandal', 'trial_and_legal',
-      'key_achievements_json', 'famous_quotes_json', 'key_exhibits_json', 'dossier_json'
-    ],
-    actorDossierRows,
-    'actor_key'
-  );
-  return actorDossierRows.length;
-}
-
 async function syncFeaturedCards(client: Client, cards: ScorableCard[]): Promise<number> {
   const featured = [...rankFeatured(cards)];
   await client.query('DELETE FROM featured_cards');
@@ -195,15 +143,6 @@ async function loadExistingCardsFromPg(client: Client): Promise<TimelineCard[]> 
     'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id ORDER BY c.start_time_utc, c.id'
   );
   return res.rows.map((r) => mergeCardDetail(JSON.parse(r.card_json) as TimelineCard, r.detail_json));
-}
-
-// 0. Sync dossiers only directly into PostgreSQL
-if (syncDossiersOnly) {
-  console.log("Syncing actor wiki dossiers directly into PostgreSQL...");
-  const count = await syncActorDossiers(pg);
-  console.log(`✓ actor_dossiers: synced ${count} historical dossiers.`);
-  await pg.end();
-  process.exit(0);
 }
 
 // 1. Re-rank only directly from PostgreSQL cards
@@ -253,7 +192,7 @@ if (importJsonArg || clean) {
     if (clean) {
       console.log('Truncating PostgreSQL tables for clean sync...');
       const tableNames = [
-        'cards', 'card_details', 'card_search', 'actors', 'actor_aliases', 'actor_dossiers', 'eras',
+        'cards', 'card_details', 'card_search', 'actors', 'actor_aliases', 'eras',
         'tags', 'tracks', 'exhibit_types', 'month_density', 'exhibits', 'card_actors',
         'card_tags', 'featured_cards', 'meta'
       ];
@@ -404,9 +343,6 @@ if (importJsonArg || clean) {
       'id'
     );
 
-    // actor_dossiers
-    await syncActorDossiers(pg);
-
     // meta static snapshot
     await pg.query(
       "INSERT INTO meta (key, value) VALUES ('static', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
@@ -432,8 +368,7 @@ if (importJsonArg || clean) {
   process.exit(0);
 }
 
-// 4. Status check and auto-sync dossiers when run without arguments
-await syncActorDossiers(pg);
+// 4. Status check when run without arguments
 
 const cardsCount = (await pg.query<{ c: number }>('SELECT count(*) as c FROM cards')).rows[0].c;
 const audioCount = (await pg.query<{ c: number }>("SELECT count(*) as c FROM cards WHERE channel = 'audio'")).rows[0].c;
