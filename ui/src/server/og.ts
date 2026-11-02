@@ -1,5 +1,6 @@
 import React from 'react';
 import satori from 'satori';
+import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,22 +64,54 @@ export async function loadFont(): Promise<ArrayBuffer> {
  * Renders an SVG string to PNG Uint8Array.
  * Uses `@resvg/resvg-js` if available, falling back to `@resvg/resvg-wasm`.
  */
-export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
-  try {
-    const { Resvg } = await import('@resvg/resvg-js');
-    const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
-    return resvg.render().asPng();
-  } catch {
-    const { initWasm, Resvg } = await import('@resvg/resvg-wasm');
+let wasmInitialized = false;
+let wasmInitPromise: Promise<void> | null = null;
+
+export async function ensureWasmInitialized(): Promise<void> {
+  if (wasmInitialized) return;
+  if (wasmInitPromise) return wasmInitPromise;
+
+  wasmInitPromise = (async () => {
+    // 1. Try local filesystem candidates (Node.js, Bun, Vite dev/preview)
+    const localCandidates = [
+      path.join(__dirname, 'assets/resvg.wasm'),
+      path.join(process.cwd(), 'node_modules/@resvg/resvg-wasm/index_bg.wasm'),
+      path.join(process.cwd(), 'ui/node_modules/@resvg/resvg-wasm/index_bg.wasm'),
+      path.join(__dirname, '../../node_modules/@resvg/resvg-wasm/index_bg.wasm'),
+    ];
+
+    for (const candidate of localCandidates) {
+      try {
+        if (fs.existsSync(candidate)) {
+          await initWasm(fs.readFileSync(candidate));
+          wasmInitialized = true;
+          return;
+        }
+      } catch {}
+    }
+
+    // 2. Fetch from CDN (Cloudflare Workers / Edge when filesystem is not mounted)
     try {
-      const wasmPath = path.join(process.cwd(), 'node_modules/@resvg/resvg-wasm/index_bg.wasm');
-      if (fs.existsSync(wasmPath)) {
-        await initWasm(fs.readFileSync(wasmPath));
+      const res = await fetch('https://cdn.jsdelivr.net/npm/@resvg/resvg-wasm@2.6.2/index_bg.wasm');
+      if (res.ok) {
+        const wasmBuffer = await res.arrayBuffer();
+        await initWasm(wasmBuffer);
+        wasmInitialized = true;
+        return;
       }
     } catch {}
-    const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
-    return resvg.render().asPng();
-  }
+
+    throw new Error('Failed to load resvg wasm module');
+  })();
+
+  return wasmInitPromise;
+}
+
+export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
+  await ensureWasmInitialized();
+  const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
+  const rendered = resvg.render();
+  return rendered.asPng();
 }
 
 /**
