@@ -26,6 +26,7 @@ interface EvidenceCardProps {
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
   searchQuery?: string;
+  isHighlighted?: boolean;
 }
 
 /**
@@ -61,6 +62,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   selectedActors = [],
   onToggleActor,
   searchQuery = '',
+  isHighlighted = false,
 }) => {
   const isAudio = card.channel === 'audio';
   const isChat = card.channel === 'imessage';
@@ -120,7 +122,10 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   return (
     <div
       onClick={() => onSelect(card)}
-      className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden ios-font group ${trackBorderClass}`}
+      data-card-id={card.id}
+      className={`glass-card rounded-2xl p-4 sm:p-5 cursor-pointer relative overflow-hidden ios-font group ${trackBorderClass} ${
+        isHighlighted ? 'animate-pulse ring-2 ring-amber-500' : ''
+      }`}
     >
       {/* Top Header Row */}
       <div className="flex items-start sm:items-center justify-between text-xs mono text-slate-400 dark:text-zinc-500 mb-2 gap-2">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext, useCallback } from 'react';
+import { useRef } from 'react';
 import {
   QueryClient,
   QueryClientProvider,
@@ -129,6 +130,26 @@ function TimelineApp() {
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [selectedActorWiki, setSelectedActorWiki] = useState<string | null>(null);
+  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerHighlight = useCallback((cardId: string) => {
+    setHighlightedCardId(cardId);
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedCardId(null);
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   // Debounce search input (350ms) so typing phrases fires 1 database query instead of 1 per keystroke
   useEffect(() => {
@@ -331,13 +352,22 @@ function TimelineApp() {
     const cachedCard = cardDetailCache.get(cardId);
     if (cachedCard) {
       setInspectorData(cardToInspectorData(cachedCard));
+      triggerHighlight(cachedCard.id);
       scrollToElement(`[data-card-id="${cardId}"]`, -120);
       return;
     }
 
-    const inMemoryCard = cards.find((c) => c.id === cardId);
+    const inMemoryCard = cards.find(
+      (c) =>
+        c.id === cardId ||
+        c.id.toLowerCase() === cardId.toLowerCase() ||
+        c.provenance?.exhibit === cardId ||
+        (c.provenance?.exhibit && c.provenance.exhibit.toLowerCase() === cardId.toLowerCase()) ||
+        c.bates === cardId
+    );
     if (inMemoryCard) {
       handleSelectCard(inMemoryCard, false);
+      triggerHighlight(inMemoryCard.id);
       scrollToElement(`[data-card-id="${cardId}"]`, -120);
       return;
     }
@@ -350,6 +380,7 @@ function TimelineApp() {
       if (payload.card) {
         cardDetailCache.set(payload.card.id, payload.card);
         setInspectorData(cardToInspectorData(payload.card));
+        triggerHighlight(payload.card.id);
         setTimeout(() => {
           scrollToElement(`[data-card-id="${cardId}"]`, -120);
         }, 150);
@@ -618,6 +649,8 @@ function TimelineApp() {
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
               onLoadMore={fetchNextPage}
+              highlightedCardId={highlightedCardId}
+              onHighlightCard={setHighlightedCardId}
             />
           </>
         )}
