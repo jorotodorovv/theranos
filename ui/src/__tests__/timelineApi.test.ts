@@ -120,6 +120,33 @@ beforeAll(async () => {
   sqlite = new Database(':memory:');
   sqlite.exec(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf-8'));
   db = asDb(sqlite);
+
+  // Authoritative actor wiki dossiers come directly from Neon PostgreSQL
+  const pgUrl = process.env.POSTGRES_URL || process.env.DATABASE_URL;
+  if (pgUrl) {
+    try {
+      const { Client } = await import('pg');
+      const pgClient = new Client({ connectionString: pgUrl });
+      await pgClient.connect();
+      const res = await pgClient.query('SELECT * FROM actor_dossiers');
+      await pgClient.end();
+      for (const r of res.rows) {
+        sqlite.run(
+          'INSERT INTO actor_dossiers (actor_key, slug, name, canonical_name, aliases_json, role, organization, category, photo, gradient, initials, born, died, education, tenure, trial_status, court_case, criminal_verdict, sentence, current_status, summary, biography, theranos_history, downfall_and_scandal, trial_and_legal, key_achievements_json, famous_quotes_json, key_exhibits_json, dossier_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            r.actor_key, r.slug, r.name, r.canonical_name, r.aliases_json, r.role, r.organization, r.category,
+            r.photo, r.gradient, r.initials, r.born, r.died, r.education, r.tenure, r.trial_status, r.court_case,
+            r.criminal_verdict, r.sentence, r.current_status, r.summary, r.biography, r.theranos_history,
+            r.downfall_and_scandal, r.trial_and_legal, r.key_achievements_json, r.famous_quotes_json,
+            r.key_exhibits_json, r.dossier_json
+          ]
+        );
+      }
+    } catch {
+      // Offline fallback
+    }
+  }
+
   const adapter = wrapSqlite(sqlite);
   const synced = syncItemsToCards(adapter, rawItems);
   rows = synced.rows;
