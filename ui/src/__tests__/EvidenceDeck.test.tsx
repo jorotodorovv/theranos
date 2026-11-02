@@ -169,3 +169,33 @@ describe("EvidenceDeck record counts and empty-state behavior", () => {
     expect(html).toContain('border-b');
     expect(html).toContain('transition-[top] duration-200');
   });
+
+  it("applies highlight ring to target card matching highlightedCardId prop", () => {
+    const cardA = {
+      id: "card-deep-1",
+      track: "public_representation" as const,
+      channel: "document" as const,
+      is_session: false,
+      start_time_utc: "2014-06-01T12:00:00Z",
+      end_time_utc: "2014-06-01T12:00:00Z",
+      display_time: "Jun 1, 2014",
+      title: "Card Deep 1",
+      anchor_quote: null,
+      anchor_actor: "Elizabeth Holmes",
+      participants: ["Elizabeth Holmes"],
+      message_count: 1,
+      provenance: { exhibit: "Trial Exh. 7701", page: 1 },
+      tags: [],
+      messages: [],
+    };
+
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[cardA]}
+        trackTotals={mockTrackTotals}
+        onSelectCard={() => {}}
+        highlightedCardId="card-deep-1"
+      />
+    );
+    expect(html).toContain("animate-pulse ring-2 ring-amber-500");
+  });

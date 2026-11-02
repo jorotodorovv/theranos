@@ -11,6 +11,8 @@ import {
   SAME_COLUMN_GAP,
 } from '../utils/timelineLayout';
 import { getEraForYear, type EraInfo } from '../utils/eras';
+import { scrollToElement } from '../utils/scroll';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 import { Loader2 } from 'lucide-react';
 
@@ -23,6 +25,65 @@ const WINDOW_AHEAD = 2000;
 const WINDOW_STEP = 400;
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+export interface VirtualizerInstance {
+  scrollToIndex: (
+    index: number,
+    options?: { align?: 'start' | 'center' | 'end' | 'auto'; behavior?: 'auto' | 'smooth' }
+  ) => void;
+  [key: string]: any;
+}
+
+export function findMatchingCardIndex(cards: TimelineCard[], recordId: string): number {
+  if (!recordId || !cards || cards.length === 0) return -1;
+  const cleanId = recordId.trim();
+  const lowerId = cleanId.toLowerCase();
+
+  // 1. Exact id match
+  let idx = cards.findIndex((c) => c.id === cleanId);
+  if (idx !== -1) return idx;
+
+  // 2. Case-insensitive id match
+  idx = cards.findIndex((c) => c.id.toLowerCase() === lowerId);
+  if (idx !== -1) return idx;
+
+  // 3. Exact exhibit match
+  idx = cards.findIndex((c) => c.provenance?.exhibit === cleanId);
+  if (idx !== -1) return idx;
+
+  // 4. Case-insensitive exhibit match
+  idx = cards.findIndex(
+    (c) => Boolean(c.provenance?.exhibit && c.provenance.exhibit.toLowerCase() === lowerId)
+  );
+  if (idx !== -1) return idx;
+
+  // 5. Bates number match
+  idx = cards.findIndex(
+    (c) => c.bates === cleanId || Boolean(c.bates && c.bates.toLowerCase() === lowerId)
+  );
+  if (idx !== -1) return idx;
+
+  // 6. Normalized exhibit number match (e.g. "1348" matching "Trial Exh. 1348")
+  const numMatch = cleanId.match(/\d+/);
+  if (numMatch) {
+    const num = numMatch[0];
+    idx = cards.findIndex((c) => {
+      const exh = c.provenance?.exhibit;
+      if (!exh) return false;
+      const exhNumMatch = exh.match(/\d+/);
+      return exhNumMatch ? exhNumMatch[0] === num : false;
+    });
+    if (idx !== -1) return idx;
+  }
+
+  // 7. Substring / includes match
+  idx = cards.findIndex(
+    (c) =>
+      c.id.toLowerCase().includes(lowerId) ||
+      Boolean(c.provenance?.exhibit && c.provenance.exhibit.toLowerCase().includes(lowerId))
+  );
+  return idx;
+}
 
 interface EvidenceDeckProps {
   cards: TimelineCard[];
@@ -38,6 +99,9 @@ interface EvidenceDeckProps {
   isFetchingNextPage?: boolean;
   onLoadMore?: () => void;
   onActiveEraChange?: (era: EraInfo | null) => void;
+  virtualizer?: VirtualizerInstance;
+  highlightedCardId?: string | null;
+  onHighlightCard?: (cardId: string | null) => void;
 }
 
 export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
@@ -53,12 +117,21 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
   isFetchingNextPage = false,
   onLoadMore,
   onActiveEraChange,
+  virtualizer: propVirtualizer,
+  highlightedCardId: propHighlightedCardId,
+  onHighlightCard,
 }) => {
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   const deckContainerRef = useRef<HTMLDivElement>(null);
   const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const [internalHighlightedCardId, setInternalHighlightedCardId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasHandledDeepLinkRef = useRef(false);
+
+  const currentHighlightedCardId = propHighlightedCardId ?? internalHighlightedCardId;
 
   // Viewport scroll window with pre-buffering above and below. Snapped to coarse steps so scrolling only
   // re-renders the deck when the set of mounted cards can actually change, not on every frame.
@@ -207,11 +280,107 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
     [cards, cardHeights]
   );
 
+  const defaultVirtualizer = useWindowVirtualizer({
+    count: sortedCards.length,
+    estimateSize: (index) => {
+      const card = sortedCards[index];
+      return card ? (cardHeights[card.id] ?? estimateCardHeight(card)) : 300;
+    },
+    overscan: 5,
+  });
+
+  const virtualizer = useMemo<VirtualizerInstance>(() => {
+    if (propVirtualizer) return propVirtualizer;
+
+    const origScrollToIndex = defaultVirtualizer.scrollToIndex.bind(defaultVirtualizer);
+    return {
+      ...defaultVirtualizer,
+      scrollToIndex: (
+        index: number,
+        options: { align?: 'start' | 'center' | 'end' | 'auto'; behavior?: 'auto' | 'smooth' } = { align: 'center' }
+      ) => {
+        try {
+          origScrollToIndex(index, options);
+        } catch {
+          // Safe fallback if not mounted in full browser DOM
+        }
+        const targetCard = sortedCards[index];
+        if (targetCard && typeof window !== 'undefined') {
+          const h = cardHeights[targetCard.id] ?? estimateCardHeight(targetCard);
+          const y = positions[targetCard.id];
+          if (deckContainerRef.current && typeof y === 'number') {
+            const rect = deckContainerRef.current.getBoundingClientRect();
+            const deckTop = window.scrollY + rect.top;
+            const centerOffset = -Math.round((window.innerHeight - h) / 2);
+            scrollToElement(
+              `[data-card-id="${targetCard.id}"]`,
+              options.align === 'center' ? centerOffset : -120
+            );
+          } else {
+            scrollToElement(`[data-card-id="${targetCard.id}"]`, -120);
+          }
+        }
+      },
+    };
+  }, [propVirtualizer, defaultVirtualizer, sortedCards, cardHeights, positions]);
+
+  // Deep-link auto-scroll and highlight on initial mount when URL contains /?record=<id>
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (hasHandledDeepLinkRef.current) return;
+    if (sortedCards.length === 0) return;
+
+    // 1. Read record from window.location.search once the exhibit dataset loads
+    const rawSearch = window.location.search || '';
+    const cleanSearch = rawSearch.startsWith('/') ? rawSearch.slice(1) : rawSearch;
+    const searchParams = new URLSearchParams(cleanSearch);
+    const recordParam =
+      searchParams.get('record')?.trim() ||
+      searchParams.get('card')?.trim() ||
+      searchParams.get('cardId')?.trim();
+
+    if (!recordParam) return;
+
+    // 2. Find the matching item index in the virtualized list
+    const index = findMatchingCardIndex(sortedCards, recordParam);
+    if (index !== -1) {
+      hasHandledDeepLinkRef.current = true;
+      const matchingCard = sortedCards[index];
+
+      // Call virtualizer.scrollToIndex(index, { align: 'center' })
+      virtualizer.scrollToIndex(index, { align: 'center' });
+
+      // 3. Automatically select that record to open the Right Inspector Drawer
+      onSelectCard(matchingCard);
+
+      // Apply a temporary 2-second highlight ring (animate-pulse ring-2 ring-amber-500)
+      setInternalHighlightedCardId(matchingCard.id);
+      onHighlightCard?.(matchingCard.id);
+
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = setTimeout(() => {
+        setInternalHighlightedCardId(null);
+        onHighlightCard?.(null);
+      }, 2000);
+    }
+  }, [sortedCards, virtualizer, onSelectCard, onHighlightCard]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
   const isCardBuffered = useCallback(
-    (y: number, h: number) => {
+    (cardId: string, y: number, h: number) => {
+      if (cardId === currentHighlightedCardId) return true;
       return y + h >= viewportWindow.top && y <= viewportWindow.bottom;
     },
-    [viewportWindow]
+    [viewportWindow, currentHighlightedCardId]
   );
 
   // Dynamic dock top position for sticky era markers (just under sticky navbar)
@@ -565,7 +734,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             publicCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
-              const buffered = isCardBuffered(y, h);
+              const isHighlighted = card.id === currentHighlightedCardId;
+              const buffered = isCardBuffered(card.id, y, h);
 
               return (
                 <div
@@ -579,7 +749,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200 group/lineage"
+                  className={`transition-[top] duration-200 group/lineage ${
+                    isHighlighted ? 'animate-pulse ring-2 ring-amber-500 rounded-2xl' : ''
+                  }`}
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
@@ -605,6 +777,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
                       searchQuery={searchQuery}
+                      isHighlighted={isHighlighted}
                     />
                   ) : (
                     <div
@@ -646,7 +819,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             regulatoryCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
-              const buffered = isCardBuffered(y, h);
+              const isHighlighted = card.id === currentHighlightedCardId;
+              const buffered = isCardBuffered(card.id, y, h);
 
               return (
                 <div
@@ -660,7 +834,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200 group/lineage"
+                  className={`transition-[top] duration-200 group/lineage ${
+                    isHighlighted ? 'animate-pulse ring-2 ring-amber-500 rounded-2xl' : ''
+                  }`}
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
@@ -686,6 +862,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
                       searchQuery={searchQuery}
+                      isHighlighted={isHighlighted}
                     />
                   ) : (
                     <div
@@ -727,7 +904,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             privateCards.map((card) => {
               const y = positions[card.id] ?? 0;
               const h = cardHeights[card.id] ?? estimateCardHeight(card);
-              const buffered = isCardBuffered(y, h);
+              const isHighlighted = card.id === currentHighlightedCardId;
+              const buffered = isCardBuffered(card.id, y, h);
 
               return (
                 <div
@@ -741,7 +919,9 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                     left: '32px',
                     right: 0,
                   }}
-                  className="transition-[top] duration-200 group/lineage"
+                  className={`transition-[top] duration-200 group/lineage ${
+                    isHighlighted ? 'animate-pulse ring-2 ring-amber-500 rounded-2xl' : ''
+                  }`}
                 >
                   {/* Lineage Node on the Vertical Line */}
                   <div
@@ -767,6 +947,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
                       searchQuery={searchQuery}
+                      isHighlighted={isHighlighted}
                     />
                   ) : (
                     <div
@@ -813,7 +994,8 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
             const isRegulatory = card.track === 'regulatory';
             const y = positions[card.id] ?? idx * 300;
             const h = cardHeights[card.id] ?? estimateCardHeight(card);
-            const buffered = isCardBuffered(y, h);
+            const isHighlighted = card.id === currentHighlightedCardId;
+            const buffered = isCardBuffered(card.id, y, h);
 
             return (
               <React.Fragment key={card.id}>
@@ -840,7 +1022,12 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                   </div>
                 )}
 
-                <div className="relative group/mlineage">
+                <div
+                  data-card-id={card.id}
+                  className={`relative group/mlineage ${
+                    isHighlighted ? 'animate-pulse ring-2 ring-amber-500 rounded-2xl' : ''
+                  }`}
+                >
                   {/* Mobile Lineage Dot */}
                   <div className="absolute -left-[22px] sm:-left-[27px] top-[26px] flex items-center pointer-events-none">
                     <div className="w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center">
@@ -864,6 +1051,7 @@ export const EvidenceDeck: React.FC<EvidenceDeckProps> = ({
                       selectedActors={selectedActors}
                       onToggleActor={onToggleActor}
                       searchQuery={searchQuery}
+                      isHighlighted={isHighlighted}
                     />
                   ) : (
                     <div

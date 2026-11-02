@@ -300,4 +300,17 @@ describe('Spreadsheet Exhibits and PDF Inspection', () => {
     expect(html).not.toContain('INSPECT COURT EXHIBIT PDF');
     expect(html).not.toContain('OPEN RAW EXHIBIT PDF');
   });
+
+  it('renders highlight ring animate-pulse ring-2 ring-amber-500 when isHighlighted is true', () => {
+    const sampleCard = spreadsheetCard;
+    const highlightedHtml = renderToString(
+      <EvidenceCard card={sampleCard} onSelect={() => {}} isHighlighted={true} />
+    );
+    expect(highlightedHtml).toContain('animate-pulse ring-2 ring-amber-500');
+
+    const normalHtml = renderToString(
+      <EvidenceCard card={sampleCard} onSelect={() => {}} isHighlighted={false} />
+    );
+    expect(normalHtml).not.toContain('animate-pulse ring-2 ring-amber-500');
+  });
 });
