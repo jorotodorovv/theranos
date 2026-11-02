@@ -1,16 +1,10 @@
 import React from 'react';
 import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { TimelineCard } from '../types';
 import { hydrateCardWithDetail, type DbLike } from './timelineDb';
 import { cleanEvidenceQuote } from '../utils/formatters';
 import { extractCardShareInfo, formatActorsLine, extractCleanDate } from '../utils/xShare';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export interface OgEnv {
   db?: DbLike;
@@ -30,25 +24,30 @@ let cachedFont: ArrayBuffer | null = null;
 export async function loadFont(): Promise<ArrayBuffer> {
   if (cachedFont) return cachedFont;
 
-  const localCandidates = [
-    path.join(__dirname, 'assets/Geist-Regular.ttf'),
-    path.join(process.cwd(), 'src/server/assets/Geist-Regular.ttf'),
-    path.join(process.cwd(), 'ui/src/server/assets/Geist-Regular.ttf'),
-    path.join(process.cwd(), 'node_modules/@vercel/og/dist/Geist-Regular.ttf'),
-    path.join(process.cwd(), 'ui/node_modules/@vercel/og/dist/Geist-Regular.ttf'),
-  ];
+  // Try local candidates in Node/Bun/Vite environment
+  try {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const cwd = typeof process !== 'undefined' && typeof process.cwd === 'function' ? process.cwd() : '';
+    if (cwd && typeof fs.existsSync === 'function') {
+      const localCandidates = [
+        path.join(cwd, 'src/server/assets/Geist-Regular.ttf'),
+        path.join(cwd, 'ui/src/server/assets/Geist-Regular.ttf'),
+        path.join(cwd, 'node_modules/@vercel/og/dist/Geist-Regular.ttf'),
+        path.join(cwd, 'ui/node_modules/@vercel/og/dist/Geist-Regular.ttf'),
+      ];
 
-  for (const candidate of localCandidates) {
-    try {
-      if (fs.existsSync(candidate)) {
-        const buf = fs.readFileSync(candidate);
-        cachedFont = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-        return cachedFont;
+      for (const candidate of localCandidates) {
+        if (fs.existsSync(candidate)) {
+          const buf = fs.readFileSync(candidate);
+          cachedFont = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+          return cachedFont;
+        }
       }
-    } catch {}
-  }
+    }
+  } catch {}
 
-  // Network fallback
+  // Network fallback for Edge / Cloudflare Workers
   try {
     const res = await fetch('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.ttf');
     if (res.ok) {
@@ -73,22 +72,27 @@ export async function ensureWasmInitialized(): Promise<void> {
 
   wasmInitPromise = (async () => {
     // 1. Try local filesystem candidates (Node.js, Bun, Vite dev/preview)
-    const localCandidates = [
-      path.join(__dirname, 'assets/resvg.wasm'),
-      path.join(process.cwd(), 'node_modules/@resvg/resvg-wasm/index_bg.wasm'),
-      path.join(process.cwd(), 'ui/node_modules/@resvg/resvg-wasm/index_bg.wasm'),
-      path.join(__dirname, '../../node_modules/@resvg/resvg-wasm/index_bg.wasm'),
-    ];
+    try {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const cwd = typeof process !== 'undefined' && typeof process.cwd === 'function' ? process.cwd() : '';
+      if (cwd && typeof fs.existsSync === 'function') {
+        const localCandidates = [
+          path.join(cwd, 'src/server/assets/resvg.wasm'),
+          path.join(cwd, 'ui/src/server/assets/resvg.wasm'),
+          path.join(cwd, 'node_modules/@resvg/resvg-wasm/index_bg.wasm'),
+          path.join(cwd, 'ui/node_modules/@resvg/resvg-wasm/index_bg.wasm'),
+        ];
 
-    for (const candidate of localCandidates) {
-      try {
-        if (fs.existsSync(candidate)) {
-          await initWasm(fs.readFileSync(candidate));
-          wasmInitialized = true;
-          return;
+        for (const candidate of localCandidates) {
+          if (fs.existsSync(candidate)) {
+            await initWasm(fs.readFileSync(candidate));
+            wasmInitialized = true;
+            return;
+          }
         }
-      } catch {}
-    }
+      }
+    } catch {}
 
     // 2. Fetch from CDN (Cloudflare Workers / Edge when filesystem is not mounted)
     try {
@@ -172,12 +176,13 @@ export async function resolveExhibitRecord(
     return hydrateCardWithDetail(row.card_json, row.detail_json);
   }
 
+  const procEnv = typeof process !== "undefined" && process ? process.env : undefined;
   const pgConnStr =
     env?.HYPERDRIVE?.connectionString ||
     env?.POSTGRES_URL ||
     env?.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.DATABASE_URL;
+    procEnv?.POSTGRES_URL ||
+    procEnv?.DATABASE_URL;
 
   if (pgConnStr) {
     return await queryExhibitFromNeon(pgConnStr, id);
