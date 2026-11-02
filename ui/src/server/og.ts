@@ -1,0 +1,771 @@
+import React from 'react';
+import satori from 'satori';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { TimelineCard } from '../types';
+import { hydrateCardWithDetail, type DbLike } from './timelineDb';
+import { cleanEvidenceQuote } from '../utils/formatters';
+import { extractCardShareInfo, formatActorsLine, extractCleanDate } from '../utils/xShare';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export interface OgEnv {
+  db?: DbLike;
+  DB?: DbLike;
+  HYPERDRIVE?: { connectionString: string };
+  POSTGRES_URL?: string;
+  DATABASE_URL?: string;
+  ASSETS?: { fetch(request: Request | string): Promise<Response> };
+}
+
+let cachedFont: ArrayBuffer | null = null;
+
+/**
+ * Loads font data for Satori SVG text layout with in-memory caching.
+ * Resolves bundled local TTF if present, falling back to CDN fetch.
+ */
+export async function loadFont(): Promise<ArrayBuffer> {
+  if (cachedFont) return cachedFont;
+
+  const localCandidates = [
+    path.join(__dirname, 'assets/Geist-Regular.ttf'),
+    path.join(process.cwd(), 'src/server/assets/Geist-Regular.ttf'),
+    path.join(process.cwd(), 'ui/src/server/assets/Geist-Regular.ttf'),
+    path.join(process.cwd(), 'node_modules/@vercel/og/dist/Geist-Regular.ttf'),
+    path.join(process.cwd(), 'ui/node_modules/@vercel/og/dist/Geist-Regular.ttf'),
+  ];
+
+  for (const candidate of localCandidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const buf = fs.readFileSync(candidate);
+        cachedFont = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+        return cachedFont;
+      }
+    } catch {}
+  }
+
+  // Network fallback
+  try {
+    const res = await fetch('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.ttf');
+    if (res.ok) {
+      cachedFont = await res.arrayBuffer();
+      return cachedFont;
+    }
+  } catch {}
+
+  throw new Error('Unable to load font for OpenGraph image rendering');
+}
+
+/**
+ * Renders an SVG string to PNG Uint8Array.
+ * Uses `@resvg/resvg-js` if available, falling back to `@resvg/resvg-wasm`.
+ */
+export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
+  try {
+    const { Resvg } = await import('@resvg/resvg-js');
+    const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
+    return resvg.render().asPng();
+  } catch {
+    const { initWasm, Resvg } = await import('@resvg/resvg-wasm');
+    try {
+      const wasmPath = path.join(process.cwd(), 'node_modules/@resvg/resvg-wasm/index_bg.wasm');
+      if (fs.existsSync(wasmPath)) {
+        await initWasm(fs.readFileSync(wasmPath));
+      }
+    } catch {}
+    const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
+    return resvg.render().asPng();
+  }
+}
+
+/**
+ * Queries an exhibit card from Neon or PostgreSQL by card id or exhibit identifier.
+ */
+export async function queryExhibitFromNeon(
+  pgConnStr: string,
+  id: string
+): Promise<TimelineCard | null> {
+  if (!pgConnStr || !id) return null;
+
+  if (pgConnStr.includes('neon.tech')) {
+    const { neon } = await import('@neondatabase/serverless');
+    const sql = neon(pgConnStr);
+    const rows = await sql.query(
+      'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id = $1 OR c.exhibit = $1 ORDER BY (c.id = $1) DESC LIMIT 1',
+      [id]
+    );
+    if (!rows || rows.length === 0) return null;
+    const r = rows[0] as { card_json: string; detail_json: string | null };
+    return hydrateCardWithDetail(r.card_json, r.detail_json);
+  }
+
+  const { Client } = await import('pg');
+  const client = new Client({ connectionString: pgConnStr });
+  await client.connect();
+  try {
+    const res = await client.query(
+      'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id = $1 OR c.exhibit = $1 ORDER BY (c.id = $1) DESC LIMIT 1',
+      [id]
+    );
+    if (!res.rows || res.rows.length === 0) return null;
+    const r = res.rows[0];
+    return hydrateCardWithDetail(r.card_json, r.detail_json);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Unified resolver for fetching a card from either `env.db`, `env.HYPERDRIVE`, or `POSTGRES_URL`.
+ */
+export async function resolveExhibitRecord(
+  env: OgEnv | undefined,
+  id: string
+): Promise<TimelineCard | null> {
+  if (!id) return null;
+
+  const activeDb = env?.db || env?.DB;
+  if (activeDb && typeof activeDb.prepare === 'function') {
+    const row = await activeDb
+      .prepare(
+        'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id = ? OR c.exhibit = ? ORDER BY (c.id = ?) DESC'
+      )
+      .bind(id, id, id)
+      .first<{ card_json: string; detail_json: string | null }>();
+    if (!row || !row.card_json) return null;
+    return hydrateCardWithDetail(row.card_json, row.detail_json);
+  }
+
+  const pgConnStr =
+    env?.HYPERDRIVE?.connectionString ||
+    env?.POSTGRES_URL ||
+    env?.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.DATABASE_URL;
+
+  if (pgConnStr) {
+    return await queryExhibitFromNeon(pgConnStr, id);
+  }
+
+  return null;
+}
+
+interface TrackMeta {
+  label: string;
+  color: string;
+  bg: string;
+  border: string;
+}
+
+function getTrackMeta(track: string | undefined): TrackMeta {
+  switch (track) {
+    case 'private_reality':
+      return {
+        label: 'Private Reality',
+        color: '#fb7185',
+        bg: 'rgba(244, 63, 94, 0.15)',
+        border: 'rgba(244, 63, 94, 0.45)',
+      };
+    case 'regulatory':
+      return {
+        label: 'Regulatory & Audits',
+        color: '#c084fc',
+        bg: 'rgba(168, 85, 247, 0.15)',
+        border: 'rgba(168, 85, 247, 0.45)',
+      };
+    case 'public_representation':
+      return {
+        label: 'Public Representation',
+        color: '#2dd4bf',
+        bg: 'rgba(20, 184, 166, 0.15)',
+        border: 'rgba(20, 184, 166, 0.45)',
+      };
+    default:
+      return {
+        label: 'Court Exhibit',
+        color: '#38bdf8',
+        bg: 'rgba(56, 189, 248, 0.15)',
+        border: 'rgba(56, 189, 248, 0.45)',
+      };
+  }
+}
+
+/**
+ * Builds the JSX tree for the dark-mode 1200x630 PNG dossier card.
+ */
+export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
+  const info = extractCardShareInfo(card);
+  const track = getTrackMeta(card.track);
+  const exhibitId = info.exhibit || card.id || 'EXHIBIT';
+  const cleanDate = extractCleanDate(info.displayTime) || card.display_time || '';
+  const isChat = card.channel === 'imessage';
+
+  const cleanedQuote = info.quote ? cleanEvidenceQuote(info.quote) : null;
+  const quoteText = cleanedQuote || info.title || 'Trial Evidence Exhibit';
+
+  // Responsive typography scaling for the quote
+  const quoteFontSize =
+    quoteText.length < 80
+      ? '34px'
+      : quoteText.length < 180
+      ? '28px'
+      : quoteText.length < 300
+      ? '24px'
+      : '20px';
+
+  const truncatedQuote =
+    quoteText.length > 420
+      ? `${quoteText.slice(0, 420).trim()}…`
+      : quoteText;
+
+  const sender = info.from || 'Elizabeth Holmes';
+  const primaryRecipient = info.toList[0] || (info.toList.length > 0 ? info.toList[0] : null);
+  const recipientCount = info.toList.length;
+
+  return React.createElement(
+    'div',
+    {
+      style: {
+        width: '1200px',
+        height: '630px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        backgroundColor: '#090d16',
+        backgroundImage: 'linear-gradient(135deg, #0f172a 0%, #090d16 55%, #030712 100%)',
+        color: '#f8fafc',
+        padding: '48px 56px',
+        boxSizing: 'border-box',
+        fontFamily: 'Inter, sans-serif',
+      },
+    },
+    [
+      // Top Row: Track Badge, Court Exhibit ID, and Timestamp
+      React.createElement(
+        'div',
+        {
+          key: 'top-row',
+          style: {
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            width: '100%',
+          },
+        },
+        [
+          React.createElement(
+            'div',
+            {
+              key: 'badges-group',
+              style: { display: 'flex', alignItems: 'center', gap: '12px' },
+            },
+            [
+              // Track Badge
+              React.createElement(
+                'div',
+                {
+                  key: 'track-badge',
+                  style: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '7px 16px',
+                    borderRadius: '9999px',
+                    backgroundColor: track.bg,
+                    border: `1px solid ${track.border}`,
+                    color: track.color,
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                  },
+                },
+                [
+                  React.createElement('div', {
+                    key: 'dot',
+                    style: {
+                      width: '8px',
+                      height: '8px',
+                      borderRadius: '50%',
+                      backgroundColor: track.color,
+                    },
+                  }),
+                  track.label,
+                ]
+              ),
+              // Court Exhibit ID Badge
+              React.createElement(
+                'div',
+                {
+                  key: 'exhibit-badge',
+                  style: {
+                    padding: '7px 16px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(30, 41, 59, 0.85)',
+                    border: '1px solid rgba(51, 65, 85, 0.85)',
+                    color: '#e2e8f0',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                  },
+                },
+                exhibitId
+              ),
+            ]
+          ),
+          // Timestamp
+          React.createElement(
+            'div',
+            {
+              key: 'timestamp',
+              style: {
+                fontSize: '14px',
+                color: '#94a3b8',
+                fontWeight: 600,
+                letterSpacing: '0.03em',
+              },
+            },
+            cleanDate
+          ),
+        ]
+      ),
+
+      // Sender -> Recipient Row
+      React.createElement(
+        'div',
+        {
+          key: 'actors-row',
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            marginTop: '16px',
+          },
+        },
+        [
+          React.createElement(
+            'div',
+            {
+              key: 'actors-attribution',
+              style: {
+                fontSize: '25px',
+                fontWeight: 700,
+                color: '#f8fafc',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+              },
+            },
+            [
+              React.createElement('span', { key: 'sender' }, sender),
+              primaryRecipient
+                ? React.createElement(
+                    'svg',
+                    {
+                      key: 'direction-icon',
+                      width: 24,
+                      height: 24,
+                      viewBox: '0 0 24 24',
+                      fill: 'none',
+                      stroke: track.color,
+                      strokeWidth: 2.5,
+                      strokeLinecap: 'round',
+                      strokeLinejoin: 'round',
+                    },
+                    isChat
+                      ? [
+                          React.createElement('line', { key: 'l1', x1: 5, y1: 12, x2: 19, y2: 12 }),
+                          React.createElement('polyline', { key: 'p1', points: '12 5 19 12 12 19' }),
+                          React.createElement('polyline', { key: 'p2', points: '12 19 5 12 12 5' }),
+                        ]
+                      : [
+                          React.createElement('line', { key: 'l', x1: 5, y1: 12, x2: 19, y2: 12 }),
+                          React.createElement('polyline', { key: 'p', points: '12 5 19 12 12 19' }),
+                        ]
+                  )
+                : null,
+              primaryRecipient
+                ? React.createElement(
+                    'span',
+                    { key: 'recipient' },
+                    recipientCount > 1
+                      ? `${primaryRecipient} (+${recipientCount - 1})`
+                      : primaryRecipient
+                  )
+                : null,
+            ]
+          ),
+          // Channel pill
+          card.channel
+            ? React.createElement(
+                'div',
+                {
+                  key: 'channel-pill',
+                  style: {
+                    fontSize: '11px',
+                    color: '#94a3b8',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                    border: '1px solid rgba(51, 65, 85, 0.5)',
+                    fontWeight: 600,
+                  },
+                },
+                card.channel === 'imessage' ? 'iMessage' : card.channel
+              )
+            : null,
+        ]
+      ),
+
+      // Center Quote Dossier Box
+      React.createElement(
+        'div',
+        {
+          key: 'quote-dossier-box',
+          style: {
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(15, 23, 42, 0.82)',
+            border: '1px solid rgba(51, 65, 85, 0.7)',
+            borderLeft: `6px solid ${track.color}`,
+            borderRadius: '16px',
+            padding: '36px 42px',
+            margin: '18px 0',
+            flex: 1,
+            boxShadow: '0 10px 30px -10px rgba(0, 0, 0, 0.5)',
+          },
+        },
+        [
+          React.createElement(
+            'div',
+            {
+              key: 'quote-text',
+              style: {
+                fontSize: quoteFontSize,
+                fontWeight: 500,
+                lineHeight: 1.45,
+                color: '#ffffff',
+                fontStyle: cleanedQuote ? 'italic' : 'normal',
+              },
+            },
+            cleanedQuote ? `"${truncatedQuote}"` : truncatedQuote
+          ),
+        ]
+      ),
+
+      // Bottom Row: Bates & Dossier Classification
+      React.createElement(
+        'div',
+        {
+          key: 'bottom-row',
+          style: {
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderTop: '1px solid rgba(30, 41, 59, 0.85)',
+            paddingTop: '18px',
+            fontSize: '12px',
+            color: '#64748b',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+          },
+        },
+        [
+          React.createElement(
+            'div',
+            { key: 'bates-info', style: { fontWeight: 600 } },
+            card.provenance?.bates
+              ? `BATES: ${card.provenance.bates} • ADMITTED COURT EVIDENCE`
+              : 'OFFICIAL TRIAL EVIDENCE RECORD • U.S. DISTRICT COURT'
+          ),
+          React.createElement(
+            'div',
+            {
+              key: 'archive-branding',
+              style: {
+                fontWeight: 700,
+                color: '#94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              },
+            },
+            [
+              React.createElement('div', {
+                key: 'indicator-dot',
+                style: {
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  backgroundColor: '#10b981',
+                },
+              }),
+              'THERANOS TRIAL EVIDENCE ARCHIVE • 18-CR-258'
+            ]
+          ),
+        ]
+      ),
+    ]
+  );
+}
+
+/**
+ * Builds a fallback card when a requested exhibit id is not found.
+ */
+export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
+  return React.createElement(
+    'div',
+    {
+      style: {
+        width: '1200px',
+        height: '630px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        backgroundColor: '#090d16',
+        backgroundImage: 'linear-gradient(135deg, #0f172a 0%, #090d16 60%, #020617 100%)',
+        color: '#f8fafc',
+        padding: '48px 56px',
+        boxSizing: 'border-box',
+        fontFamily: 'Inter, sans-serif',
+      },
+    },
+    [
+      React.createElement(
+        'div',
+        {
+          key: 'top',
+          style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
+        },
+        [
+          React.createElement(
+            'div',
+            {
+              key: 'badge',
+              style: {
+                padding: '7px 16px',
+                borderRadius: '9999px',
+                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.4)',
+                color: '#f87171',
+                fontSize: '13px',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+              },
+            },
+            'Record Not Found'
+          ),
+          React.createElement(
+            'div',
+            {
+              key: 'docket',
+              style: { fontSize: '14px', color: '#94a3b8', fontWeight: 600 },
+            },
+            'U.S. v. Elizabeth Holmes'
+          ),
+        ]
+      ),
+      React.createElement(
+        'div',
+        {
+          key: 'center',
+          style: {
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(15, 23, 42, 0.8)',
+            border: '1px solid rgba(51, 65, 85, 0.7)',
+            borderLeft: '6px solid #ef4444',
+            borderRadius: '16px',
+            padding: '36px 42px',
+          },
+        },
+        [
+          React.createElement(
+            'div',
+            {
+              key: 'title',
+              style: { fontSize: '28px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' },
+            },
+            `Exhibit Record "${requestedId}" Not Found`
+          ),
+          React.createElement(
+            'div',
+            {
+              key: 'desc',
+              style: { fontSize: '18px', color: '#94a3b8', lineHeight: 1.5 },
+            },
+            'The requested exhibit or card id could not be located in the Theranos public trial archive.'
+          ),
+        ]
+      ),
+      React.createElement(
+        'div',
+        {
+          key: 'footer',
+          style: {
+            borderTop: '1px solid rgba(30, 41, 59, 0.85)',
+            paddingTop: '18px',
+            fontSize: '12px',
+            color: '#64748b',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+          },
+        },
+        'THERANOS TRIAL EVIDENCE ARCHIVE • 18-CR-258 (N.D. CAL.)'
+      ),
+    ]
+  );
+}
+
+/**
+ * Renders an exhibit card into a 1200x630 PNG buffer.
+ */
+export async function renderOgCardPng(card: TimelineCard): Promise<Uint8Array> {
+  const fontData = await loadFont();
+  const jsx = buildOgCardJsx(card);
+  const svg = await satori(jsx, {
+    width: 1200,
+    height: 630,
+    fonts: [
+      {
+        name: 'Inter',
+        data: fontData,
+        weight: 400,
+        style: 'normal',
+      },
+    ],
+  });
+  return await renderSvgToPng(svg);
+}
+
+/**
+ * Renders a fallback 1200x630 PNG buffer when an exhibit is not found.
+ */
+export async function renderFallbackOgPng(requestedId: string): Promise<Uint8Array> {
+  const fontData = await loadFont();
+  const jsx = buildFallbackCardJsx(requestedId);
+  const svg = await satori(jsx, {
+    width: 1200,
+    height: 630,
+    fonts: [
+      {
+        name: 'Inter',
+        data: fontData,
+        weight: 400,
+        style: 'normal',
+      },
+    ],
+  });
+  return await renderSvgToPng(svg);
+}
+
+/**
+ * Generates OpenGraph and Twitter card metadata for an exhibit record.
+ */
+export function generateExhibitMetadata(
+  card: TimelineCard,
+  origin: string
+): {
+  title: string;
+  description: string;
+  ogImage: string;
+  ogUrl: string;
+} {
+  const info = extractCardShareInfo(card);
+  const actorsLine = formatActorsLine(info.from, info.toList, info.channel);
+  const exhibitId = info.exhibit || card.id;
+
+  const title = exhibitId
+    ? actorsLine
+      ? `${exhibitId}: ${actorsLine} | Theranos Trial Evidence`
+      : `${exhibitId} | Theranos Trial Evidence`
+    : card.title || 'Theranos Trial Evidence Deck';
+
+  const cleanedQuote = info.quote ? cleanEvidenceQuote(info.quote) : null;
+  const rawDesc = cleanedQuote || card.title || 'Admitted trial exhibit from USA v. Elizabeth Holmes.';
+  const description =
+    rawDesc.length > 200 ? `${rawDesc.slice(0, 197).trim()}…` : rawDesc;
+
+  const cardId = card.id || exhibitId;
+  const ogUrl = `${origin}/?record=${encodeURIComponent(cardId)}`;
+  const ogImage = `${origin}/api/og?id=${encodeURIComponent(cardId)}`;
+
+  return {
+    title,
+    description,
+    ogImage,
+    ogUrl,
+  };
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Injects OpenGraph and Twitter card meta tags into an HTML string.
+ */
+export function injectMetaTagsIntoHtml(
+  html: string,
+  meta: {
+    title: string;
+    description: string;
+    ogImage: string;
+    ogUrl: string;
+  }
+): string {
+  const tags = [
+    `<title>${escapeHtml(meta.title)}</title>`,
+    `<meta name="description" content="${escapeHtml(meta.description)}" />`,
+    // OpenGraph
+    `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta property="og:type" content="article" />`,
+    `<meta property="og:url" content="${escapeHtml(meta.ogUrl)}" />`,
+    `<meta property="og:image" content="${escapeHtml(meta.ogImage)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:type" content="image/png" />`,
+    // Twitter Card
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(meta.ogImage)}" />`,
+  ].join('\n    ');
+
+  const cleanHtml = html
+    .replace(/<title>[\s\S]*?<\/title>/gi, "")
+    .replace(/<meta\s+property=['"]og:[^'"]*['"][^>]*>/gi, "")
+    .replace(/<meta\s+name=['"]twitter:[^'"]*['"][^>]*>/gi, "");
+
+  if (cleanHtml.includes('</head>')) {
+    return cleanHtml.replace('</head>', `    ${tags}\n  </head>`);
+  }
+  return `${tags}\n${cleanHtml}`;
+}
+
+/**
+ * Immutable CDN cache headers for generated OpenGraph images.
+ */
+export const OG_CDN_CACHE_HEADERS: Record<string, string> = {
+  'Content-Type': 'image/png',
+  'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+  'CDN-Cache-Control': 'public, max-age=31536000, immutable',
+  'Cloudflare-CDN-Cache-Control': 'public, max-age=31536000, immutable',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+};

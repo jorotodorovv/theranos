@@ -345,3 +345,35 @@ export async function copyCardShareText(
 
   return false;
 }
+
+/**
+ * Copies the dynamic OpenGraph dossier card image (/api/og?id=<id>) directly
+ * to the system clipboard using navigator.clipboard.write and ClipboardItem.
+ */
+export async function copyCardImage(cardId: string): Promise<boolean> {
+  if (!cardId) return false;
+
+  try {
+    const res = await fetch(`/api/og?id=${encodeURIComponent(cardId)}`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch card image: ${res.statusText}`);
+    }
+    const blob = await res.blob();
+    const pngBlob = blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === "function" &&
+      typeof ClipboardItem !== "undefined"
+    ) {
+      const item = new ClipboardItem({ "image/png": pngBlob });
+      await navigator.clipboard.write([item]);
+      return true;
+    }
+    return false;
+  } catch (err) {
+    console.error("Failed to copy card image to clipboard:", err);
+    return false;
+  }
+}

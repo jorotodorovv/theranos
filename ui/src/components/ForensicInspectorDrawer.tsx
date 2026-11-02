@@ -22,6 +22,7 @@ import {
   Copy,
   Check,
   ZoomIn,
+  ImageIcon,
 } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { hasSpecificActorWiki } from '../utils/actorWikiData';
@@ -39,7 +40,7 @@ import {
 } from '../utils/formatters';
 import { DEFAULT_BLOB_BASE_URL, resolveBlobUrl } from '../utils/blob';
 import { XIcon } from './XIcon';
-import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText } from '../utils/xShare';
+import { formatCardForXPost, getCardShareUrl, buildXIntentUrl, copyCardShareText, copyCardImage } from '../utils/xShare';
 
 export type { SelectedInspectorData };
 
@@ -94,6 +95,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 }) => {
   const [audioError, setAudioError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedImage, setCopiedImage] = useState(false);
+  const [copyingImage, setCopyingImage] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
 
   useEffect(() => {
@@ -102,6 +105,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   useEffect(() => {
     setIsZoomed(false);
+    setCopied(false);
+    setCopiedImage(false);
+    setCopyingImage(false);
   }, [data]);
 
   useEffect(() => {
@@ -133,6 +139,22 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     () => (data ? buildXIntentUrl(formatCardForXPost(data, xShareUrl).text, xShareUrl) : ''),
     [data, xShareUrl]
   );
+
+  const handleCopyImage = async () => {
+    if (!data) return;
+    const cardId = data.id || data.exhibit;
+    if (!cardId || copyingImage) return;
+    setCopyingImage(true);
+    try {
+      const ok = await copyCardImage(cardId);
+      if (ok) {
+        setCopiedImage(true);
+        setTimeout(() => setCopiedImage(false), 2000);
+      }
+    } finally {
+      setCopyingImage(false);
+    }
+  };
 
   if (!data) return null;
 
@@ -309,6 +331,23 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
                 <XIcon className="w-3.5 h-3.5 text-white dark:text-zinc-900 group-hover:scale-110 transition-transform shrink-0" />
                 <span>SHARE ON X</span>
               </a>
+              <button
+                type="button"
+                onClick={handleCopyImage}
+                disabled={copyingImage}
+                aria-label="Copy exhibit dossier image to clipboard"
+                title={copiedImage ? "Dossier image copied to clipboard" : "Copy exhibit dossier image to clipboard"}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 text-xs mono font-semibold transition-all cursor-pointer shrink-0 disabled:opacity-60"
+              >
+                {copyingImage ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500 dark:text-zinc-400" />
+                ) : copiedImage ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                ) : (
+                  <ImageIcon className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedImage ? "IMAGE COPIED" : "COPY IMAGE"}</span>
+              </button>
               <button
                 type="button"
                 onClick={async () => {

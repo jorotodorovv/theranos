@@ -1,0 +1,90 @@
+import {
+  resolveExhibitRecord,
+  renderOgCardPng,
+  renderFallbackOgPng,
+  OG_CDN_CACHE_HEADERS,
+  type OgEnv,
+} from '../../src/server/og';
+
+interface Ctx {
+  request: Request;
+  env?: OgEnv;
+  waitUntil?(promise: Promise<unknown>): void;
+}
+
+interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
+export const onRequestOptions = async (): Promise<Response> =>
+  new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    },
+  });
+
+export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id')?.trim();
+
+  if (!id) {
+    return new Response(JSON.stringify({ error: 'Missing exhibit "id" query parameter' }), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  }
+
+  // Canonicalize cache URL so query parameters hit deterministically
+  const canonicalUrl = new URL(url.origin + url.pathname);
+  canonicalUrl.searchParams.set('id', id);
+  const cacheKey = new Request(canonicalUrl.toString(), { method: 'GET' });
+
+  const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
+  const hit = await cache?.match(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const card = await resolveExhibitRecord(env, id);
+
+    if (!card) {
+      const fallbackPng = await renderFallbackOgPng(id);
+      return new Response(fallbackPng as any, {
+        status: 404,
+        headers: {
+          'Content-Type': 'image/png',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=60, s-maxage=60',
+        },
+      });
+    }
+
+    const png = await renderOgCardPng(card);
+    const response = new Response(png as any, {
+      status: 200,
+      headers: OG_CDN_CACHE_HEADERS,
+    });
+
+    if (cache && typeof waitUntil === 'function') {
+      waitUntil(cache.put(cacheKey, response.clone()));
+    }
+
+    return response;
+  } catch (err: any) {
+    return new Response(JSON.stringify({ error: err?.message || 'Failed to render OpenGraph image' }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  }
+};
+
+export const onRequest = onRequestGet;
