@@ -346,32 +346,67 @@ export async function copyCardShareText(
   return false;
 }
 
+function downloadBlobFallback(blob: Blob, filename: string): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
  * Copies the dynamic OpenGraph dossier card image (/api/og?id=<id>) directly
  * to the system clipboard using navigator.clipboard.write and ClipboardItem.
+ * Supports Safari/WebKit (Promise<Blob>), Chromium/Firefox, and file download fallback.
  */
 export async function copyCardImage(cardId: string): Promise<boolean> {
   if (!cardId) return false;
 
-  try {
+  const fetchBlob = async (): Promise<Blob> => {
     const res = await fetch(`/api/og?id=${encodeURIComponent(cardId)}`);
-    if (!res.ok) {
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok && !contentType.includes("image/")) {
       throw new Error(`Failed to fetch card image: ${res.statusText}`);
     }
     const blob = await res.blob();
-    const pngBlob = blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+    return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+  };
 
+  try {
     if (
       typeof navigator !== "undefined" &&
       navigator.clipboard &&
       typeof navigator.clipboard.write === "function" &&
       typeof ClipboardItem !== "undefined"
     ) {
-      const item = new ClipboardItem({ "image/png": pngBlob });
-      await navigator.clipboard.write([item]);
-      return true;
+      try {
+        // 1. Safari / WebKit: pass Promise<Blob> directly to preserve user gesture
+        const item = new ClipboardItem({
+          "image/png": fetchBlob(),
+        });
+        await navigator.clipboard.write([item]);
+        return true;
+      } catch {
+        try {
+          // 2. Chromium / Firefox: await resolved Blob first
+          const pngBlob = await fetchBlob();
+          const item = new ClipboardItem({ "image/png": pngBlob });
+          await navigator.clipboard.write([item]);
+          return true;
+        } catch (innerErr) {
+          console.warn("Clipboard write failed, falling back to download:", innerErr);
+        }
+      }
     }
-    return false;
+
+    // 3. Fallback when ClipboardItem is not supported or context is insecure
+    const pngBlob = await fetchBlob();
+    downloadBlobFallback(pngBlob, `${cardId.replace(/[^a-zA-Z0-9_-]/g, "_")}-dossier.png`);
+    return true;
   } catch (err) {
     console.error("Failed to copy card image to clipboard:", err);
     return false;

@@ -1,3 +1,4 @@
+import "./polyfill";
 import React from 'react';
 import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
@@ -71,6 +72,18 @@ export async function ensureWasmInitialized(): Promise<void> {
   if (wasmInitPromise) return wasmInitPromise;
 
   wasmInitPromise = (async () => {
+    // 0. If imported as precompiled WebAssembly.Module (Cloudflare Workers)
+    try {
+      // @ts-ignore
+      const mod = await import("@resvg/resvg-wasm/index_bg.wasm");
+      const wasm = mod?.default || mod;
+      if (typeof WebAssembly !== "undefined" && wasm instanceof WebAssembly.Module) {
+        await initWasm(wasm);
+        wasmInitialized = true;
+        return;
+      }
+    } catch {}
+    
     // 1. Try local filesystem candidates (Node.js, Bun, Vite dev/preview)
     try {
       const fs = await import('node:fs');
@@ -113,7 +126,24 @@ export async function ensureWasmInitialized(): Promise<void> {
 
 export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
   await ensureWasmInitialized();
-  const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
+  let fontBuffers: Uint8Array[] = [];
+  try {
+    const font = await loadFont();
+    if (font) {
+      fontBuffers = [new Uint8Array(font)];
+    }
+  } catch {}
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: 'width', value: 1200 },
+    font: fontBuffers.length > 0
+      ? {
+          fontBuffers,
+          defaultFontFamily: 'Geist',
+          loadSystemFonts: false,
+        }
+      : undefined,
+  });
   const rendered = resvg.render();
   return rendered.asPng();
 }
@@ -667,21 +697,158 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
 /**
  * Renders an exhibit card into a 1200x630 PNG buffer.
  */
+
+function escapeXml(unsafe: string | null | undefined): string {
+  return String(unsafe || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function wrapSvgText(text: string, maxCharsPerLine = 54, maxLines = 4): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let currentLine = "";
+
+  for (const word of words) {
+    if ((currentLine + " " + word).trim().length <= maxCharsPerLine) {
+      currentLine = (currentLine + " " + word).trim();
+    } else {
+      if (currentLine) lines.push(currentLine);
+      currentLine = word;
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  if (currentLine && lines.length < maxLines) {
+    lines.push(currentLine);
+  }
+  if (lines.length === maxLines && words.length > 0) {
+    const last = lines[lines.length - 1];
+    if (!last.endsWith("...")) {
+      lines[lines.length - 1] = last.replace(/[\s\.,;:]+$/, "") + "...";
+    }
+  }
+  return lines;
+}
+
+/**
+ * Builds a self-contained 1200x630 dark-mode SVG dossier card.
+ */
+export function buildOgCardSvg(card: TimelineCard): string {
+  const track = getTrackMeta(card.track) || {
+    label: "Court Exhibit",
+    color: "#38bdf8",
+  };
+  const shareInfo = extractCardShareInfo(card);
+  const actorsLine = formatActorsLine(shareInfo.from, shareInfo.toList, shareInfo.channel);
+  const dateLine = extractCleanDate(shareInfo.displayTime || card.display_time || "") || card.display_time || "";
+  const exhibitId = card.provenance?.exhibit || card.id.toUpperCase();
+  const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.title || "");
+  const quoteLines = wrapSvgText(rawQuote || "Official Trial Record", 54, 4);
+
+  const quoteTspans = quoteLines
+    .map((line, i) => `<tspan x="120" dy="${i === 0 ? 0 : 38}">${escapeXml(line)}</tspan>`)
+    .join("");
+
+  const channelLabel = card.channel === "imessage" ? "IMESSAGE" : (card.channel || "DOCUMENT").toUpperCase();
+  const batesText = card.provenance?.bates
+    ? `BATES: ${escapeXml(card.provenance.bates)} • ADMITTED COURT EVIDENCE`
+    : "OFFICIAL TRIAL EVIDENCE RECORD • U.S. DISTRICT COURT";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="100%" stop-color="#0d1424"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0b1120" stop-opacity="0.98"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bgGrad)"/>
+
+  <!-- Card Container -->
+  <rect x="44" y="44" width="1112" height="542" rx="20" fill="url(#cardGrad)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Track Badge Pill -->
+  <rect x="80" y="80" width="220" height="30" rx="6" fill="${track.color}" fill-opacity="0.15" stroke="${track.color}" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="94" y="100" fill="${track.color}" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">${escapeXml(track.label.toUpperCase())}</text>
+
+  <!-- Channel Badge Pill -->
+  <rect x="312" y="80" width="110" height="30" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="326" y="100" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">${escapeXml(channelLabel)}</text>
+
+  <!-- Court Exhibit ID Title -->
+  <text x="80" y="165" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.5">${escapeXml(exhibitId)}</text>
+
+  <!-- Actors & Timestamp -->
+  <text x="80" y="210" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="500">${escapeXml(actorsLine)}</text>
+  <text x="80" y="240" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="15">${escapeXml(dateLine)}</text>
+
+  <!-- Quote Box with Accent Border -->
+  <rect x="80" y="275" width="1040" height="210" rx="14" fill="#0b1329" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="80" y="275" width="6" height="210" rx="3" fill="${track.color}"/>
+
+  <text x="120" y="340" fill="#f1f5f9" font-family="Geist, Inter, sans-serif" font-size="25" font-style="italic" font-weight="500">
+    ${quoteTspans}
+  </text>
+
+  <!-- Bottom Divider & Footer -->
+  <line x1="80" y1="525" x2="1120" y2="525" stroke="#1e293b" stroke-width="1"/>
+  <text x="80" y="555" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">${batesText}</text>
+  <text x="1120" y="555" text-anchor="end" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">THERANOS FORENSIC ARCHIVE</text>
+</svg>`;
+}
+
+/**
+ * Builds a fallback 1200x630 dark-mode SVG for missing exhibits.
+ */
+export function buildFallbackCardSvg(requestedId: string): string {
+  const escapedId = escapeXml(requestedId);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="100%" stop-color="#0d1424"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0b1120" stop-opacity="0.98"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bgGrad)"/>
+  <rect x="44" y="44" width="1112" height="542" rx="20" fill="url(#cardGrad)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Badge -->
+  <rect x="80" y="80" width="220" height="30" rx="6" fill="#ef4444" fill-opacity="0.15" stroke="#ef4444" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="94" y="100" fill="#f87171" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">RECORD NOT FOUND</text>
+
+  <!-- Title -->
+  <text x="80" y="165" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.5">Exhibit ${escapedId}</text>
+  <text x="80" y="210" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="20">Official Trial Record Unverified</text>
+
+  <!-- Message Box -->
+  <rect x="80" y="260" width="1040" height="225" rx="14" fill="#0b1329" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="80" y="260" width="6" height="225" rx="3" fill="#ef4444"/>
+  <text x="120" y="340" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="26" font-weight="600">
+    <tspan x="120" dy="0">This court exhibit record could not be found or verified in the active dataset.</tspan>
+    <tspan x="120" dy="44" fill="#94a3b8" font-size="20" font-weight="400">Please verify the record ID or check the timeline catalog for admitted exhibits.</tspan>
+  </text>
+
+  <!-- Footer -->
+  <line x1="80" y1="525" x2="1120" y2="525" stroke="#1e293b" stroke-width="1"/>
+  <text x="80" y="555" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">THERANOS TRIAL EVIDENCE ARCHIVE • 18-CR-258 (N.D. CAL.)</text>
+</svg>`;
+}
+
 export async function renderOgCardPng(card: TimelineCard): Promise<Uint8Array> {
-  const fontData = await loadFont();
-  const jsx = buildOgCardJsx(card);
-  const svg = await satori(jsx, {
-    width: 1200,
-    height: 630,
-    fonts: [
-      {
-        name: 'Inter',
-        data: fontData,
-        weight: 400,
-        style: 'normal',
-      },
-    ],
-  });
+  const svg = buildOgCardSvg(card);
   return await renderSvgToPng(svg);
 }
 
@@ -689,20 +856,7 @@ export async function renderOgCardPng(card: TimelineCard): Promise<Uint8Array> {
  * Renders a fallback 1200x630 PNG buffer when an exhibit is not found.
  */
 export async function renderFallbackOgPng(requestedId: string): Promise<Uint8Array> {
-  const fontData = await loadFont();
-  const jsx = buildFallbackCardJsx(requestedId);
-  const svg = await satori(jsx, {
-    width: 1200,
-    height: 630,
-    fonts: [
-      {
-        name: 'Inter',
-        data: fontData,
-        weight: 400,
-        style: 'normal',
-      },
-    ],
-  });
+  const svg = buildFallbackCardSvg(requestedId);
   return await renderSvgToPng(svg);
 }
 

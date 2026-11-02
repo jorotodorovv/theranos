@@ -1,3 +1,4 @@
+import "../../src/server/polyfill";
 import {
   resolveExhibitRecord,
   renderOgCardPng,
