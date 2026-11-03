@@ -148,7 +148,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     if (!cardId || copyingImage) return;
     setCopyingImage(true);
     try {
-      const ok = await copyCardImage(cardId);
+      const ok = await copyCardImage(cardId, data);
       if (ok) {
         setCopiedImage(true);
         setTimeout(() => setCopiedImage(false), 2000);

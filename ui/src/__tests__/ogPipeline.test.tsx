@@ -11,7 +11,7 @@ import {
   resolveExhibitRecord,
   OG_CDN_CACHE_HEADERS,
 } from '../server/og';
-import { onRequestGet as ogOnRequestGet, onRequestOptions as ogOnRequestOptions } from '../../functions/api/og';
+import { onRequestGet as ogOnRequestGet, onRequestOptions as ogOnRequestOptions, onRequestPost as ogOnRequestPost } from '../../functions/api/og';
 import { onRequest as middlewareOnRequest } from '../../functions/_middleware';
 import { copyCardImage } from '../utils/xShare';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
@@ -81,7 +81,7 @@ describe('Dynamic OpenGraph Image Pipeline (/api/og)', () => {
     const jsx = buildOgCardJsx(sampleCard);
     expect(jsx.props.style.width).toBe('1200px');
     expect(jsx.props.style.height).toBe('630px');
-    expect(jsx.props.style.backgroundColor).toBe('#090d16');
+    expect(jsx.props.style.backgroundColor).toBe('#09090b');
   });
 
   it('renders fallback 1200x630 PNG when record is not found', async () => {
@@ -154,6 +154,20 @@ describe('Dynamic OpenGraph Image Pipeline (/api/og)', () => {
     const res = await ogOnRequestOptions();
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  });
+
+  it('renders and serves 200 PNG from POST /api/og with card payload', async () => {
+    const req = new Request('https://theranos.deck/api/og', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ card: sampleCard }),
+    });
+    const res = await ogOnRequestPost({ request: req });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('image/png');
+    const png = new Uint8Array(await res.arrayBuffer());
+    expect(png.byteLength).toBeGreaterThan(10000);
+    expect(png[0]).toBe(0x89);
   });
 });
 

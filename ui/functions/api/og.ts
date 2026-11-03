@@ -23,7 +23,7 @@ export const onRequestOptions = async (): Promise<Response> =>
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
     },
   });
@@ -79,6 +79,36 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
     return response;
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err?.message || 'Failed to render OpenGraph image' }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  }
+};
+
+export const onRequestPost = async ({ request }: Ctx): Promise<Response> => {
+  try {
+    const body = (await request.json()) as any;
+    const card = body?.card || body;
+    if (!card || (!card.id && !card.exhibit)) {
+      return new Response(JSON.stringify({ error: 'Missing card payload in POST body' }), {
+        status: 400,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
+    const png = await renderOgCardPng(card);
+    return new Response(png as any, {
+      status: 200,
+      headers: OG_CDN_CACHE_HEADERS,
+    });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ error: err?.message || 'Failed to render OpenGraph image from card payload' }), {
       status: 500,
       headers: {
         'Content-Type': 'application/json',

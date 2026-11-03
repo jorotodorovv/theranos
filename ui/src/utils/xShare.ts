@@ -363,16 +363,48 @@ function downloadBlobFallback(blob: Blob, filename: string): void {
  * to the system clipboard using navigator.clipboard.write and ClipboardItem.
  * Supports Safari/WebKit (Promise<Blob>), Chromium/Firefox, and file download fallback.
  */
-export async function copyCardImage(cardId: string): Promise<boolean> {
-  if (!cardId) return false;
+export async function copyCardImage(
+  cardId: string,
+  cardData?: TimelineCard | SelectedInspectorData
+): Promise<boolean> {
+  if (!cardId && !cardData) return false;
+  const id = cardId || (cardData as any)?.id || (cardData as any)?.exhibit;
 
   const fetchBlob = async (): Promise<Blob> => {
-    const res = await fetch(`/api/og?id=${encodeURIComponent(cardId)}`);
-    if (!res.ok) {
-      throw new Error(`Failed to fetch card image (${res.status}): ${res.statusText}`);
+    // 1. Try GET /api/og?id=<id> with credentials for auth-protected previews
+    if (id) {
+      try {
+        const res = await fetch(`/api/og?id=${encodeURIComponent(id)}`, {
+          credentials: 'same-origin',
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+        }
+      } catch (getErr) {
+        console.warn("GET /api/og failed, attempting POST fallback:", getErr);
+      }
     }
-    const blob = await res.blob();
-    return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+
+    // 2. Fallback to POST /api/og with cardData if Neon is unreachable in preview
+    if (cardData) {
+      try {
+        const res = await fetch('/api/og', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ card: cardData }),
+          credentials: 'same-origin',
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+        }
+      } catch (postErr) {
+        console.warn("POST /api/og fallback failed:", postErr);
+      }
+    }
+
+    throw new Error(`Failed to fetch card image for ${id}`);
   };
 
   try {

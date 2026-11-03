@@ -7,6 +7,9 @@ import { hydrateCardWithDetail, type DbLike } from './timelineDb';
 import { cleanEvidenceQuote } from '../utils/formatters';
 import { extractCardShareInfo, formatActorsLine } from '../utils/xShare';
 import { ExhibitDetailsCard } from '../components/ExhibitDetailsCard';
+import { ExhibitMetadataView } from '../components/ExhibitMetadataCard';
+import { InvolvedCustodiansView } from '../components/InvolvedCustodiansCard';
+import { filterDisplayTags, formatTagLabel } from '../utils/formatters';
 
 export interface OgEnv {
   db?: DbLike;
@@ -266,23 +269,123 @@ export async function resolveExhibitRecord(
  * Builds the JSX tree for the dark-mode 1200x630 PNG dossier card.
  * Uses `ExhibitDetailsCard` directly so changes in UI components automatically reflect in OG images.
  */
+export function getExhibitFormatLabel(card: TimelineCard): string {
+  const channel = card.channel;
+  const isAudio = channel === 'audio' || Boolean(card.audio_file) || Boolean(card.audio_url);
+  const isPhoto = Boolean(card.image);
+  const isAttachment = Boolean(card.attachment);
+  const isEmail = channel === 'email';
+  const isArticle = channel === 'news';
+  const isChat = channel === 'imessage' || Boolean(card.is_session);
+
+  if (isAudio) return 'AUDIO RECORDING (.WAV)';
+  if (isPhoto) return 'COURT PHOTOGRAPH (PDF W/ IMAGE)';
+  if (isAttachment) {
+    const ext = card.attachment?.type?.toUpperCase() || 'XLS';
+    return `SPREADSHEET (${ext})`;
+  }
+  if (isEmail) return 'EMAIL COMMUNICATION';
+  if (isArticle) return 'PUBLISHED MEDIA ARTICLE';
+  if (isChat) return 'CELLEBRITE CHAT EXTRACTION';
+  const page = card.provenance?.page ?? (card as any).page ?? 1;
+  return `COURT DOCUMENT (PAGE ${page})`;
+}
+
+/**
+ * Builds the JSX tree for the dark-mode 1200x630 PNG dossier card.
+ * Composes ExhibitMetadataView, InvolvedCustodiansView, and ExhibitDetailsCard
+ * to mirror the authentic full card details view 1:1.
+ */
 export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
+  const formatLabel = getExhibitFormatLabel(card);
+  const from = card.anchor_actor || (card as any).from || 'Elizabeth Holmes';
+  const rawRecipients: string[] =
+    card.to_actors ||
+    (card as any).toList ||
+    ((card as any).to ? [(card as any).to] : []);
+  const recipients = rawRecipients.filter((r) => r !== from);
+  const track = card.track || 'private_reality';
+  const exhibit = card.provenance?.exhibit || (card as any).exhibit || card.id || 'EXHIBIT';
+  const bates = card.provenance?.bates || card.bates || null;
+  const page = card.provenance?.page ?? (card as any).page ?? 1;
+  const timestamp = card.display_time || (card as any).timestamp || '';
+  const tags = filterDisplayTags(card.tags).map(formatTagLabel);
+
   return React.createElement(
     'div',
     {
       style: {
         width: '1200px',
         height: '630px',
-        backgroundColor: '#090d16',
+        backgroundColor: '#09090b',
         display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        padding: '36px 48px',
+        flexDirection: 'row',
+        padding: '24px 28px',
+        gap: '20px',
         fontFamily: 'Geist, sans-serif',
         boxSizing: 'border-box',
+        color: '#f4f4f5',
       },
     },
-    React.createElement(ExhibitDetailsCard, { data: card, isOg: true })
+    [
+      // Left Column: Metadata Card + Involved Custodians Card
+      React.createElement(
+        'div',
+        {
+          key: 'left-col',
+          style: {
+            width: '440px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            height: '100%',
+          },
+        },
+        [
+          React.createElement(ExhibitMetadataView, {
+            key: 'metadata-view',
+            exhibit,
+            track,
+            formatLabel,
+            bates,
+            page,
+            isSession: card.is_session,
+            messageCount: card.message_count,
+            audioFile: card.audio_file,
+            audioDuration: card.audio_duration,
+            timestamp,
+            tags,
+            isOpen: true,
+            isOg: true,
+            style: { flex: 1 },
+          }),
+          React.createElement(InvolvedCustodiansView, {
+            key: 'custodians-view',
+            from,
+            recipients,
+            isOpen: false,
+            isOg: true,
+          }),
+        ]
+      ),
+      // Right Column: Authentic Details Card
+      React.createElement(
+        'div',
+        {
+          key: 'right-col',
+          style: {
+            width: '684px',
+            height: '100%',
+            display: 'flex',
+          },
+        },
+        React.createElement(ExhibitDetailsCard, {
+          data: card,
+          isOg: true,
+          style: { width: '100%', height: '100%' },
+        })
+      ),
+    ]
   );
 }
 
@@ -299,9 +402,8 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        backgroundColor: '#090d16',
-        backgroundImage: 'linear-gradient(135deg, #0f172a 0%, #090d16 60%, #020617 100%)',
-        color: '#f8fafc',
+        backgroundColor: '#09090b',
+        color: '#f4f4f5',
         padding: '48px 56px',
         boxSizing: 'border-box',
         fontFamily: 'Geist, sans-serif',
@@ -318,62 +420,89 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
           React.createElement(
             'div',
             {
-              key: 'badge',
+              key: 'logo',
               style: {
-                padding: '7px 16px',
-                borderRadius: '9999px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: '#f87171',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
                 fontSize: '13px',
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
+                fontFamily: 'monospace',
+                letterSpacing: '0.08em',
+                color: '#71717a',
               },
             },
-            'Record Not Found'
+            'UNITED STATES DISTRICT COURT • NORTHERN DISTRICT OF CALIFORNIA'
           ),
           React.createElement(
             'div',
             {
-              key: 'docket',
-              style: { fontSize: '14px', color: '#94a3b8', fontWeight: 600 },
+              key: 'case',
+              style: {
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                color: '#71717a',
+              },
             },
-            'U.S. v. Elizabeth Holmes'
+            'CASE NO. 5:18-CR-00258-EJD'
           ),
         ]
       ),
       React.createElement(
         'div',
         {
-          key: 'center',
+          key: 'card',
           style: {
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
+            borderRadius: '20px',
+            padding: '36px 44px',
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(15, 23, 42, 0.8)',
-            border: '1px solid rgba(51, 65, 85, 0.7)',
-            borderLeft: '6px solid #ef4444',
-            borderRadius: '16px',
-            padding: '36px 42px',
+            gap: '16px',
           },
         },
         [
           React.createElement(
             'div',
             {
-              key: 'title',
-              style: { fontSize: '28px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' },
+              key: 'status',
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: '#f43f5e',
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+              },
             },
-            `Exhibit Record "${requestedId}" Not Found`
+            'EXHIBIT NOT FOUND IN ARCHIVE'
+          ),
+          React.createElement(
+            'div',
+            {
+              key: 'title',
+              style: {
+                fontSize: '28px',
+                fontWeight: 700,
+                color: '#f4f4f5',
+                lineHeight: 1.25,
+              },
+            },
+            `No admitted evidence matching "${requestedId}"`
           ),
           React.createElement(
             'div',
             {
               key: 'desc',
-              style: { fontSize: '18px', color: '#94a3b8', lineHeight: 1.5 },
+              style: {
+                fontSize: '15px',
+                color: '#a1a1aa',
+                lineHeight: 1.5,
+              },
             },
-            'The requested exhibit or card id could not be located in the Theranos public trial archive.'
+            'The requested court exhibit ID does not exist or has not been indexed into the Theranos trial evidence database.'
           ),
         ]
       ),
@@ -382,23 +511,21 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
         {
           key: 'footer',
           style: {
-            borderTop: '1px solid rgba(30, 41, 59, 0.85)',
+            borderTop: '1px solid #27272a',
             paddingTop: '18px',
             fontSize: '12px',
-            color: '#64748b',
+            color: '#71717a',
+            fontFamily: 'monospace',
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
           },
         },
-        'THERANOS TRIAL EVIDENCE ARCHIVE • 18-CR-258 (N.D. CAL.)'
+        'THERANOS TRIAL EVIDENCE ARCHIVE • U.S. v. HOLMES'
       ),
     ]
   );
 }
 
-/**
- * Builds an authentic dark-mode SVG dossier card using Satori.
- */
 export async function buildOgCardSvg(card: TimelineCard): Promise<string> {
   const jsx = buildOgCardJsx(card);
   const font = await loadFont();
