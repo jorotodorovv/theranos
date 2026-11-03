@@ -19,6 +19,7 @@ import { Highlight } from './Highlight';
 import { filterDisplayTags, formatTagLabel, cleanEvidenceQuote } from '../utils/formatters';
 import { resolveBlobUrl } from '../utils/blob';
 import { PhotoZoomModal } from './PhotoZoomModal';
+import { getPreviewMessages, getCardPillItems, getCardUniqueParticipants, isOutgoingChatMessage } from '../utils/cardPreview';
 
 interface EvidenceCardProps {
   card: TimelineCard;
@@ -28,32 +29,7 @@ interface EvidenceCardProps {
   searchQuery?: string;
 }
 
-/**
- * Selects up to 2 representative messages for a chat session card preview,
- * anchoring around the session's pivotal `anchor_quote` so the most important
- * exchange is always visible on the timeline card.
- */
-function getPreviewMessages(card: TimelineCard): SessionMessage[] {
-  const msgs = card.messages || [];
-  if (msgs.length <= 2) return msgs;
 
-  if (card.anchor_quote) {
-    const anchorIdx = msgs.findIndex(
-      (m) =>
-        m.text === card.anchor_quote ||
-        m.text.includes(card.anchor_quote!) ||
-        card.anchor_quote!.includes(m.text)
-    );
-    if (anchorIdx > 0) {
-      return [msgs[anchorIdx - 1], msgs[anchorIdx]];
-    }
-    if (anchorIdx === 0) {
-      return [msgs[0], msgs[1]];
-    }
-  }
-
-  return msgs.slice(0, 2);
-}
 
 const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   card,
@@ -98,14 +74,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
 
   const resolvedImageUrl = card.image ? resolveBlobUrl(card.image) : '';
 
-  const pillItems = useMemo(() => {
-    if (card.topics && card.topics.length > 0) {
-      return card.topics.slice(0, 3);
-    }
-    return filterDisplayTags(card.tags)
-      .slice(0, 3)
-      .map(formatTagLabel);
-  }, [card.topics, card.tags]);
+  const pillItems = useMemo(() => getCardPillItems(card), [card.topics, card.tags]);
 
   const previewMessages = useMemo(() => {
     if (!isChat) return [];
@@ -113,9 +82,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   }, [isChat, card]);
 
   const [isZoomed, setIsZoomed] = useState(false);
-  const uniqueParticipants = useMemo(() => {
-    return Array.from(new Set(card.participants));
-  }, [card.participants]);
+  const uniqueParticipants = useMemo(() => getCardUniqueParticipants(card), [card.participants]);
 
   return (
     <div
@@ -246,13 +213,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
           </div>
 
           {previewMessages.map((msg, idx) => {
-            const isSunny =
-              msg.from.includes('Sunny') || msg.from.includes('Balwani');
-            const isSenderSunny = Boolean(
-              card.anchor_actor &&
-                (card.anchor_actor.includes('Sunny') || card.anchor_actor.includes('Balwani'))
-            );
-            const isOutgoing = isSenderSunny ? isSunny : !isSunny;
+            const isOutgoing = isOutgoingChatMessage(msg, card);
             const timeShort =
               msg.display_time.split(/[•\u2022]/)[1]?.trim() || msg.display_time;
             const cleanedMsgText = cleanEvidenceQuote(msg.text, 'imessage') || msg.text;

@@ -2,10 +2,20 @@ import "./polyfill";
 import React from 'react';
 import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import type { TimelineCard } from '../types';
+import type { TimelineCard, SessionMessage } from '../types';
 import { hydrateCardWithDetail, type DbLike } from './timelineDb';
-import { cleanEvidenceQuote } from '../utils/formatters';
+import { cleanEvidenceQuote, formatTagLabel } from '../utils/formatters';
 import { extractCardShareInfo, formatActorsLine, extractCleanDate } from '../utils/xShare';
+import { classifyExhibitType } from '../utils/exhibitTypes';
+import {
+  getCardTrackMeta,
+  getPreviewMessages,
+  getCardPillItems,
+  getCardUniqueParticipants,
+  isOutgoingChatMessage,
+  getActorAvatarMeta,
+  type ActorAvatarSvgMeta,
+} from '../utils/cardPreview';
 
 export interface OgEnv {
   db?: DbLike;
@@ -734,74 +744,347 @@ function wrapSvgText(text: string, maxCharsPerLine = 54, maxLines = 4): string[]
 }
 
 /**
- * Builds a self-contained 1200x630 dark-mode SVG dossier card.
+ * Builds a self-contained 1200x630 dark-mode SVG dossier card that authentically
+ * mirrors the markup, elements, badges, and layout of EvidenceCard and ForensicInspectorDrawer.
  */
 export function buildOgCardSvg(card: TimelineCard): string {
-  const track = getTrackMeta(card.track) || {
-    label: "Court Exhibit",
-    color: "#38bdf8",
-  };
+  const track = getCardTrackMeta(card.track);
   const shareInfo = extractCardShareInfo(card);
-  const actorsLine = formatActorsLine(shareInfo.from, shareInfo.toList, shareInfo.channel);
-  const dateLine = extractCleanDate(shareInfo.displayTime || card.display_time || "") || card.display_time || "";
   const exhibitId = card.provenance?.exhibit || card.id.toUpperCase();
-  const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.title || "");
-  const quoteLines = wrapSvgText(rawQuote || "Official Trial Record", 54, 4);
+  const pageNum = card.provenance?.page || 1;
+  const exhibitType = classifyExhibitType(card);
+  const isChat = exhibitType === "message" || card.channel === "imessage";
+  const isAudio = exhibitType === "audio" || card.channel === "audio";
+  const isEmail = exhibitType === "email" || card.channel === "email";
+  const isPhoto = exhibitType === "photo" || Boolean(card.image);
+  const isSheet = exhibitType === "spreadsheet";
 
-  const quoteTspans = quoteLines
-    .map((line, i) => `<tspan x="120" dy="${i === 0 ? 0 : 38}">${escapeXml(line)}</tspan>`)
-    .join("");
+  // Channel badge label and color
+  let channelLabel = "DOCUMENT";
+  let channelColor = "#94a3b8";
+  let channelBg = "#1e293b";
+  let channelBorder = "#334155";
 
-  const channelLabel = card.channel === "imessage" ? "IMESSAGE" : (card.channel || "DOCUMENT").toUpperCase();
+  if (isAudio) {
+    channelLabel = "AUDIO";
+    channelColor = "#d8b4fe";
+    channelBg = "#3b0764";
+    channelBorder = "#7e22ce";
+  } else if (isPhoto) {
+    channelLabel = "PHOTO";
+    channelColor = "#7dd3fc";
+    channelBg = "#082f49";
+    channelBorder = "#0284c7";
+  } else if (isChat) {
+    channelLabel = card.is_session && card.message_count ? `${card.message_count} MSGS` : "IMESSAGE";
+    channelColor = "#7dd3fc";
+    channelBg = "#082f49";
+    channelBorder = "#0284c7";
+  } else if (isEmail) {
+    channelLabel = "EMAIL";
+    channelColor = "#93c5fd";
+    channelBg = "#1e293b";
+    channelBorder = "#3b82f6";
+  } else if (isSheet) {
+    channelLabel = (card.attachment?.type || "SPREADSHEET").toUpperCase();
+    channelColor = "#6ee7b7";
+    channelBg = "#064e3b";
+    channelBorder = "#059669";
+  } else if (card.channel === "news") {
+    channelLabel = "PRESS";
+    channelColor = "#fcd34d";
+    channelBg = "#451a03";
+    channelBorder = "#d97706";
+  }
+
+  // Sender and recipients resolution
+  const fromActor = (card as any).from || card.anchor_actor || shareInfo.from || "Elizabeth Holmes";
+  const participants = getCardUniqueParticipants(card);
+  const rawToList = (card.to_actors && card.to_actors.length > 0)
+    ? card.to_actors
+    : (shareInfo.toList && shareInfo.toList.length > 0)
+    ? shareInfo.toList
+    : (card as any).to ? [(card as any).to] : participants.filter(p => p !== fromActor);
+  const toList = rawToList.filter(p => p !== fromActor);
+
+  const displayActors = participants.length > 0
+    ? participants
+    : [fromActor, ...(toList.length > 0 ? toList : [])];
+
+  let actorsFooterText = "";
+  if (displayActors.length === 1) {
+    actorsFooterText = `${displayActors[0]} (Self-Note)`;
+  } else if (displayActors.length >= 2) {
+    actorsFooterText = displayActors.slice(0, 2).join(isChat ? " ↔ " : " → ");
+    if (displayActors.length > 2) {
+      actorsFooterText += ` (+${displayActors.length - 2})`;
+    }
+  }
+
+  const actorProfiles = displayActors.slice(0, 3).map((a) => getActorAvatarMeta(a));
+  const primaryRole = actorProfiles.map((p) => p.role).filter(Boolean).slice(0, 2).join(" • ");
+
+  // Topics and pills
+  const pillItems = getCardPillItems(card, 3);
+
+  // Clean title
+  const rawTitle = card.title || "Admitted Court Evidence Exhibit";
+  const displayTitle = rawTitle.length > 85 ? `${rawTitle.slice(0, 82).trim()}...` : rawTitle;
+  const dateLine = extractCleanDate(shareInfo.displayTime || card.display_time || "") || card.display_time || "";
+
+  // Badge widths and layout
+  const trackPillWidth = Math.max(160, track.label.length * 8.5 + 40);
+  const channelPillWidth = Math.max(90, channelLabel.length * 8.5 + 30);
+  const exhibitPillWidth = Math.max(120, exhibitId.length * 8.5 + 30);
+
+  const trackPillX = 60;
+  const channelPillX = trackPillX + trackPillWidth + 12;
+  const exhibitPillX = channelPillX + channelPillWidth + 12;
+
+  // Evidence body elements
+  let bodyContentSvg = "";
+
+  if (isChat) {
+    const previewMsgs = getPreviewMessages(card);
+    if (previewMsgs.length >= 2) {
+      const m1 = previewMsgs[0];
+      const m2 = previewMsgs[1];
+      const isM1Out = isOutgoingChatMessage(m1, card);
+      const isM2Out = isOutgoingChatMessage(m2, card);
+      const m1Text = cleanEvidenceQuote(m1.text, "imessage") || m1.text;
+      const m2Text = cleanEvidenceQuote(m2.text, "imessage") || m2.text;
+      const m1Lines = wrapSvgText(m1Text, 48, 3);
+      const m2Lines = wrapSvgText(m2Text, 48, 3);
+
+      const maxLen1 = Math.max(...m1Lines.map(l => l.length));
+      const maxLen2 = Math.max(...m2Lines.map(l => l.length));
+      const bWidth1 = Math.max(340, Math.min(620, maxLen1 * 10 + 44));
+      const bWidth2 = Math.max(340, Math.min(620, maxLen2 * 10 + 44));
+      const bHeight1 = m1Lines.length * 26 + 22;
+      const bHeight2 = m2Lines.length * 26 + 22;
+
+      const x1 = isM1Out ? 1120 - bWidth1 : 84;
+      const x2 = isM2Out ? 1120 - bWidth2 : 84;
+
+      bodyContentSvg = `
+      <!-- Authentic iOS Chat Preview (2 turns) -->
+      <g>
+        <rect x="60" y="180" width="1080" height="305" rx="16" fill="#070c18" stroke="#1e293b" stroke-width="1.5"/>
+        <line x1="60" y1="216" x2="1140" y2="216" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="84" cy="198" r="10" fill="#38bdf8" fill-opacity="0.2"/>
+        <text x="84" y="202" text-anchor="middle" fill="#38bdf8" font-family="Geist, Inter, sans-serif" font-size="9" font-weight="700">iOS</text>
+        <text x="104" y="202" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600">iMessage • Cellebrite Forensic Extraction • ${escapeXml(exhibitId)}</text>
+        <text x="1120" y="202" text-anchor="end" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">Admitted Court Evidence</text>
+
+        <!-- Message 1 -->
+        <g transform="translate(${x1}, 232)">
+          <text x="${isM1Out ? bWidth1 - 10 : 12}" y="-6" text-anchor="${isM1Out ? "end" : "start"}" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">${escapeXml(m1.from.split(" ")[0])} • ${escapeXml(m1.display_time.split(" ")[1] || "")}</text>
+          <rect width="${bWidth1}" height="${bHeight1}" rx="18" fill="${isM1Out ? "#007aff" : "#242b3d"}" stroke="${isM1Out ? "#007aff" : "#334155"}" stroke-width="1"/>
+          <!-- Tail -->
+          ${isM1Out 
+            ? `<path d="M ${bWidth1 - 12} ${bHeight1} C ${bWidth1 - 6} ${bHeight1} ${bWidth1 + 6} ${bHeight1 + 6} ${bWidth1 + 4} ${bHeight1 - 8} C ${bWidth1 + 2} ${bHeight1} ${bWidth1 - 4} ${bHeight1} ${bWidth1 - 12} ${bHeight1} Z" fill="#007aff"/>`
+            : `<path d="M 12 ${bHeight1} C 6 ${bHeight1} -6 ${bHeight1 + 6} -4 ${bHeight1 - 8} C -2 ${bHeight1} 4 ${bHeight1} 12 ${bHeight1} Z" fill="#242b3d"/>`
+          }
+          <text x="18" y="24" fill="${isM1Out ? "#ffffff" : "#f1f5f9"}" font-family="Geist, Inter, sans-serif" font-size="15.5" font-weight="500">
+            ${m1Lines.map((line, i) => `<tspan x="18" dy="${i === 0 ? 0 : 25}">${escapeXml(line)}</tspan>`).join("")}
+          </text>
+        </g>
+
+        <!-- Message 2 -->
+        <g transform="translate(${x2}, 350)">
+          <text x="${isM2Out ? bWidth2 - 10 : 12}" y="-6" text-anchor="${isM2Out ? "end" : "start"}" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">${escapeXml(m2.from.split(" ")[0])} • ${escapeXml(m2.display_time.split(" ")[1] || "")}</text>
+          <rect width="${bWidth2}" height="${bHeight2}" rx="18" fill="${isM2Out ? "#007aff" : "#242b3d"}" stroke="${isM2Out ? "#007aff" : "#334155"}" stroke-width="1"/>
+          <!-- Tail -->
+          ${isM2Out 
+            ? `<path d="M ${bWidth2 - 12} ${bHeight2} C ${bWidth2 - 6} ${bHeight2} ${bWidth2 + 6} ${bHeight2 + 6} ${bWidth2 + 4} ${bHeight2 - 8} C ${bWidth2 + 2} ${bHeight2} ${bWidth2 - 4} ${bHeight2} ${bWidth2 - 12} ${bHeight2} Z" fill="#007aff"/>`
+            : `<path d="M 12 ${bHeight2} C 6 ${bHeight2} -6 ${bHeight2 + 6} -4 ${bHeight2 - 8} C -2 ${bHeight2} 4 ${bHeight2} 12 ${bHeight2} Z" fill="#242b3d"/>`
+          }
+          <text x="18" y="24" fill="${isM2Out ? "#ffffff" : "#f1f5f9"}" font-family="Geist, Inter, sans-serif" font-size="15.5" font-weight="500">
+            ${m2Lines.map((line, i) => `<tspan x="18" dy="${i === 0 ? 0 : 25}">${escapeXml(line)}</tspan>`).join("")}
+          </text>
+        </g>
+      </g>`;
+    } else {
+      const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.title || "", "imessage") || card.anchor_quote || card.title || "";
+      const quoteLines = wrapSvgText(rawQuote, 52, 4);
+      bodyContentSvg = `
+      <!-- Single Chat Bubble View -->
+      <g>
+        <rect x="60" y="180" width="1080" height="305" rx="16" fill="#070c18" stroke="#1e293b" stroke-width="1.5"/>
+        <line x1="60" y1="216" x2="1140" y2="216" stroke="#1e293b" stroke-width="1"/>
+        <circle cx="84" cy="198" r="10" fill="#38bdf8" fill-opacity="0.2"/>
+        <text x="84" y="202" text-anchor="middle" fill="#38bdf8" font-family="Geist, Inter, sans-serif" font-size="9" font-weight="700">iOS</text>
+        <text x="104" y="202" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600">iMessage Session • Cellebrite Forensic Extraction</text>
+
+        <g transform="translate(84, 240)">
+          <text x="12" y="-6" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="500">${escapeXml(fromActor)}</text>
+          <rect width="900" height="180" rx="18" fill="#007aff"/>
+          <text x="24" y="38" fill="#ffffff" font-family="Geist, Inter, sans-serif" font-size="22" font-weight="500">
+            ${quoteLines.map((l, i) => `<tspan x="24" dy="${i === 0 ? 0 : 34}">${i === 0 ? "&#8220;" : ""}${escapeXml(l)}${i === quoteLines.length - 1 ? "&#8221;" : ""}</tspan>`).join("")}
+          </text>
+        </g>
+      </g>`;
+    }
+  } else if (isAudio) {
+    const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.transcript || card.title || "") || card.anchor_quote || card.title || "";
+    const quoteLines = wrapSvgText(rawQuote, 52, 3);
+    const audioName = card.audio_file || "Official Court Audio Recording";
+
+    bodyContentSvg = `
+    <!-- Audio Exhibit View -->
+    <g>
+      <rect x="60" y="180" width="1080" height="305" rx="16" fill="#140924" stroke="#4c1d95" stroke-width="1.5"/>
+      <!-- Audio Bar Header -->
+      <rect x="84" y="202" width="1032" height="60" rx="12" fill="#240c42" stroke="#6b21a8" stroke-width="1"/>
+      <circle cx="114" cy="232" r="18" fill="#9333ea"/>
+      <!-- Volume waveform symbol -->
+      <path d="M 108 227 L 112 227 L 116 223 L 116 241 L 112 237 L 108 237 Z" fill="#ffffff"/>
+      <path d="M 119 226 C 122 229 122 235 119 238" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <text x="144" y="228" fill="#ffffff" font-family="Geist, Inter, sans-serif" font-size="14" font-weight="700">${escapeXml(audioName)}</text>
+      <text x="144" y="246" fill="#c084fc" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">JURY EXHIBIT • ADMITTED COURT AUDIO RECORDING • ${escapeXml(card.provenance?.bates || exhibitId)}</text>
+
+      <!-- Verbatim Quote -->
+      <rect x="84" y="280" width="1032" height="175" rx="12" fill="#0d041a" stroke="#2e1065" stroke-width="1"/>
+      <rect x="84" y="280" width="6" height="175" rx="3" fill="#a855f7"/>
+      <text x="110" y="310" fill="#c084fc" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="1">VERBATIM COURTROOM TRANSCRIPT EXCERPT</text>
+      <text x="110" y="348" fill="#f3e8ff" font-family="Geist, Inter, sans-serif" font-size="22" font-style="italic" font-weight="500">
+        ${quoteLines.map((l, i) => `<tspan x="110" dy="${i === 0 ? 0 : 34}">${i === 0 ? "&#8220;" : ""}${escapeXml(l)}${i === quoteLines.length - 1 ? "&#8221;" : ""}</tspan>`).join("")}
+      </text>
+    </g>`;
+  } else if (isEmail) {
+    const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.body || card.title || "") || card.anchor_quote || card.title || "";
+    const quoteLines = wrapSvgText(rawQuote, 52, 3);
+    const emailRecipients = toList.length > 0 ? toList.join("; ") : "Sunny Balwani";
+
+    bodyContentSvg = `
+    <!-- Email View -->
+    <g>
+      <rect x="60" y="180" width="1080" height="305" rx="16" fill="#080d1a" stroke="#1e293b" stroke-width="1.5"/>
+      <!-- Envelope Header -->
+      <rect x="84" y="200" width="1032" height="85" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+      <text x="100" y="224" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="700">SUBJECT:</text>
+      <text x="170" y="224" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="13" font-weight="700">${escapeXml(displayTitle)}</text>
+      <text x="100" y="248" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="700">FROM:</text>
+      <text x="170" y="248" fill="#cbd5e1" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="500">${escapeXml(fromActor)}</text>
+      <text x="100" y="270" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="700">TO:</text>
+      <text x="170" y="270" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="500">${escapeXml(emailRecipients)}</text>
+
+      <!-- Email Body Excerpt -->
+      <rect x="84" y="298" width="1032" height="160" rx="10" fill="#0b1120" stroke="#1e293b" stroke-width="1"/>
+      <rect x="84" y="298" width="5" height="160" rx="2.5" fill="#6366f1"/>
+      <text x="110" y="340" fill="#f1f5f9" font-family="Geist, Inter, sans-serif" font-size="22" font-weight="500">
+        ${quoteLines.map((l, i) => `<tspan x="110" dy="${i === 0 ? 0 : 34}">${i === 0 ? "&#8220;" : ""}${escapeXml(l)}${i === quoteLines.length - 1 ? "&#8221;" : ""}</tspan>`).join("")}
+      </text>
+    </g>`;
+  } else {
+    // Document, Photo, Press, or General Court Exhibit
+    const rawQuote = cleanEvidenceQuote(card.anchor_quote || card.title || "Official Trial Record") || card.anchor_quote || card.title || "Official Trial Record";
+    const quoteLines = wrapSvgText(rawQuote, 52, 4);
+
+    bodyContentSvg = `
+    <!-- Admitted Document & Record Excerpt -->
+    <g>
+      <rect x="60" y="180" width="1080" height="305" rx="16" fill="#080d1a" stroke="#1e293b" stroke-width="1.5"/>
+      <rect x="60" y="180" width="6" height="305" rx="3" fill="${track.barColor}"/>
+      <text x="96" y="218" fill="${track.color}" font-family="Geist, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1">OFFICIAL ADMITTED EVIDENCE EXCERPT</text>
+      <text x="96" y="268" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="24" font-style="italic" font-weight="500">
+        ${quoteLines.map((l, i) => `<tspan x="96" dy="${i === 0 ? 0 : 36}">${i === 0 ? "&#8220;" : ""}${escapeXml(l)}${i === quoteLines.length - 1 ? "&#8221;" : ""}</tspan>`).join("")}
+      </text>
+    </g>`;
+  }
+
+  // Topic pills SVG
+  let pillsSvg = "";
+  let pillX = 60;
+  for (const pill of pillItems) {
+    const pillWidth = Math.min(220, pill.length * 8 + 20);
+    pillsSvg += `
+    <rect x="${pillX}" y="146" width="${pillWidth}" height="22" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <text x="${pillX + 10}" y="161" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">#${escapeXml(pill)}</text>
+    `;
+    pillX += pillWidth + 8;
+  }
+
+  // Actor Avatars definitions & circles
+  let actorGradientsDefs = "";
+  let avatarCirclesSvg = "";
+  actorProfiles.forEach((prof, i) => {
+    const gradId = `actGrad${i}`;
+    actorGradientsDefs += `
+    <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${prof.gradientColors[0]}"/>
+      <stop offset="100%" stop-color="${prof.gradientColors[1]}"/>
+    </linearGradient>`;
+
+    const cx = 86 + i * 26;
+    avatarCirclesSvg += `
+    <circle cx="${cx}" cy="542" r="16" fill="url(#${gradId})" stroke="#0b1120" stroke-width="2.5"/>
+    <text x="${cx}" y="546" text-anchor="middle" fill="#ffffff" font-family="Geist, Inter, sans-serif" font-size="10" font-weight="700 mono">${escapeXml(prof.initials)}</text>`;
+  });
+
+  const actorsTextX = 86 + actorProfiles.length * 26 + 10;
   const batesText = card.provenance?.bates
-    ? `BATES: ${escapeXml(card.provenance.bates)} • ADMITTED COURT EVIDENCE`
-    : "OFFICIAL TRIAL EVIDENCE RECORD • U.S. DISTRICT COURT";
+    ? `BATES: ${escapeXml(card.provenance.bates)}`
+    : `EXHIBIT: ${escapeXml(exhibitId)}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070a12"/>
-      <stop offset="100%" stop-color="#0d1424"/>
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="100%" stop-color="#0b1222"/>
     </linearGradient>
     <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.96"/>
-      <stop offset="100%" stop-color="#0b1120" stop-opacity="0.98"/>
+      <stop offset="0%" stop-color="#0e172a" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#090f1d" stop-opacity="0.99"/>
     </linearGradient>
+    ${actorGradientsDefs}
   </defs>
 
   <!-- Background -->
   <rect width="1200" height="630" fill="url(#bgGrad)"/>
 
   <!-- Card Container -->
-  <rect x="44" y="44" width="1112" height="542" rx="20" fill="url(#cardGrad)" stroke="#1e293b" stroke-width="2"/>
+  <rect x="36" y="26" width="1128" height="578" rx="20" fill="url(#cardGrad)" stroke="#1e293b" stroke-width="1.8"/>
+  <!-- Track Top Highlight -->
+  <path d="M 56 26 L 1144 26" stroke="${track.barColor}" stroke-width="3.5" stroke-linecap="round"/>
 
-  <!-- Track Badge Pill -->
-  <rect x="80" y="80" width="220" height="30" rx="6" fill="${track.color}" fill-opacity="0.15" stroke="${track.color}" stroke-opacity="0.5" stroke-width="1.5"/>
-  <text x="94" y="100" fill="${track.color}" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">${escapeXml(track.label.toUpperCase())}</text>
+  <!-- Header Row: Track Badge, Channel Badge, Exhibit ID, Timestamp -->
+  <!-- Track Badge -->
+  <rect x="${trackPillX}" y="48" width="${trackPillWidth}" height="28" rx="8" fill="${track.color}" fill-opacity="0.15" stroke="${track.color}" stroke-opacity="0.5" stroke-width="1.2"/>
+  <circle cx="${trackPillX + 14}" cy="62" r="3.5" fill="${track.color}"/>
+  <text x="${trackPillX + 26}" y="66" fill="${track.color}" font-family="Geist, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.2">${escapeXml(track.label.toUpperCase())}</text>
 
-  <!-- Channel Badge Pill -->
-  <rect x="312" y="80" width="110" height="30" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
-  <text x="326" y="100" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">${escapeXml(channelLabel)}</text>
+  <!-- Channel Badge -->
+  <rect x="${channelPillX}" y="48" width="${channelPillWidth}" height="28" rx="8" fill="${channelBg}" stroke="${channelBorder}" stroke-width="1.2"/>
+  <text x="${channelPillX + channelPillWidth / 2}" y="66" text-anchor="middle" fill="${channelColor}" font-family="Geist, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1">${escapeXml(channelLabel)}</text>
 
-  <!-- Court Exhibit ID Title -->
-  <text x="80" y="165" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.5">${escapeXml(exhibitId)}</text>
+  <!-- Exhibit ID Badge -->
+  <rect x="${exhibitPillX}" y="48" width="${exhibitPillWidth}" height="28" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.2"/>
+  <text x="${exhibitPillX + exhibitPillWidth / 2}" y="66" text-anchor="middle" fill="#f1f5f9" font-family="Geist, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8">${escapeXml(exhibitId)}</text>
 
-  <!-- Actors & Timestamp -->
-  <text x="80" y="210" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="20" font-weight="500">${escapeXml(actorsLine)}</text>
-  <text x="80" y="240" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="15">${escapeXml(dateLine)}</text>
+  <!-- Timestamp -->
+  <text x="1140" y="66" text-anchor="end" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="13" font-weight="500">${escapeXml(dateLine)}</text>
 
-  <!-- Quote Box with Accent Border -->
-  <rect x="80" y="275" width="1040" height="210" rx="14" fill="#0b1329" stroke="#1e293b" stroke-width="1.5"/>
-  <rect x="80" y="275" width="6" height="210" rx="3" fill="${track.color}"/>
+  <!-- Title -->
+  <text x="60" y="116" fill="#f8fafc" font-family="Geist, Inter, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.3">${escapeXml(displayTitle)}</text>
 
-  <text x="120" y="340" fill="#f1f5f9" font-family="Geist, Inter, sans-serif" font-size="25" font-style="italic" font-weight="500">
-    ${quoteTspans}
-  </text>
+  <!-- Topics / Pills -->
+  ${pillsSvg}
 
-  <!-- Bottom Divider & Footer -->
-  <line x1="80" y1="525" x2="1120" y2="525" stroke="#1e293b" stroke-width="1"/>
-  <text x="80" y="555" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">${batesText}</text>
-  <text x="1120" y="555" text-anchor="end" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="1">THERANOS FORENSIC ARCHIVE</text>
+  <!-- Evidence Body Component Area -->
+  ${bodyContentSvg}
+
+  <!-- Footer / Custodians & Provenance Row -->
+  <line x1="60" y1="506" x2="1140" y2="506" stroke="#1e293b" stroke-width="1.2"/>
+
+  <!-- Left: Custodians Avatars & Names -->
+  ${avatarCirclesSvg}
+  <text x="${actorsTextX}" y="538" fill="#f1f5f9" font-family="Geist, Inter, sans-serif" font-size="15" font-weight="700">${escapeXml(actorsFooterText)}</text>
+  <text x="${actorsTextX}" y="556" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="500">${escapeXml(primaryRole)}</text>
+
+  <!-- Right: Court Provenance -->
+  <text x="1140" y="538" text-anchor="end" fill="#94a3b8" font-family="Geist, Inter, sans-serif" font-size="13" font-weight="600" letter-spacing="0.5">PAGE ${pageNum} • ${batesText}</text>
+  <text x="1140" y="556" text-anchor="end" fill="#64748b" font-family="Geist, Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="1">THERANOS TRIAL EVIDENCE ARCHIVE • U.S. v. HOLMES</text>
 </svg>`;
 }
 
