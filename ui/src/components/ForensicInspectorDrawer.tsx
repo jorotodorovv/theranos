@@ -31,6 +31,8 @@ export { InvolvedCustodiansCard } from './InvolvedCustodiansCard';
 import { ExhibitMetadataCard } from './ExhibitMetadataCard';
 export { ExhibitMetadataCard } from './ExhibitMetadataCard';
 import { PhotoZoomModal } from './PhotoZoomModal';
+import { ExhibitDetailsCard } from './ExhibitDetailsCard';
+export { ExhibitDetailsCard } from './ExhibitDetailsCard';
 import {
   parseTranscriptTurns,
   resolveBlobUrls,
@@ -675,123 +677,46 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             </div>
           ) : isEmailExhibit ? (
             /* 4. EMAIL COMMUNICATION VIEW */
-            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 sm:p-6 mb-5 border border-slate-200/90 dark:border-zinc-800 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-slate-400 dark:text-zinc-500 pb-3 border-b border-slate-100 dark:border-zinc-800">
-                <span className="flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-300">
-                  <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  ADMITTED EMAIL COMMUNICATION
-                </span>
-                <span>{data.exhibit} (p. {data.page})</span>
-              </div>
-
-              {/* Email Envelope Header */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 space-y-1.5 text-xs">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
-                    Subject:
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-zinc-100">{data.title}</span>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
-                    From:
-                  </span>
-                  <span className="font-medium text-slate-800 dark:text-zinc-200">{data.from}</span>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
-                    To:
-                  </span>
-                  <span className="text-slate-700 dark:text-zinc-300">
-                    {recipients.length > 0 ? recipients.join('; ') : data.to}
-                  </span>
-                </div>
-                {data.timestamp && (
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[10px] mono uppercase font-semibold text-slate-400 w-14 shrink-0">
-                      Date:
-                    </span>
-                    <span className="mono text-[11px] text-slate-500 dark:text-zinc-400">{data.timestamp}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Email Body / Excerpt */}
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] mono uppercase text-slate-400 dark:text-zinc-500 font-semibold">
-                  Key Admitted Email Excerpt (Page {data.page})
-                </span>
-                <div className="p-4 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 text-xs sm:text-sm text-slate-800 dark:text-zinc-200 leading-relaxed border-l-4 border-l-indigo-500 shadow-sm whitespace-pre-wrap font-sans">
-                  {data.body || data.text}
-                </div>
-              </div>
-
-              {/* Linked Email Attachment if present (e.g. Trial Exh. 0143 email -> .xls attachment) */}
-              {data.attachment && (
-                <div className="pt-2">
-                  <div className="text-[10px] mono uppercase text-slate-400 font-semibold mb-1.5">
-                    Attached File in Email
-                  </div>
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 truncate">
-                          {data.attachment.filename}
-                        </div>
-                        {data.attachment.size && (
-                          <div className="text-[10px] mono text-slate-500">
-                            {data.attachment.size}
-                          </div>
-                        )}
-                      </div>
+            <ExhibitDetailsCard
+              data={data}
+              interactiveSlot={
+                data.attachment ? (
+                  <div className="pt-2">
+                    <div className="text-[10px] mono uppercase text-slate-400 font-semibold mb-1.5">
+                      Attached File in Email
                     </div>
-                    <a
-                      href={attachmentBlobUrl}
-                      download={data.attachment.filename}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0"
-                    >
-                      <Download className="w-3 h-3" />
-                      <span>Download</span>
-                    </a>
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-900 truncate">
+                            {data.attachment.filename}
+                          </div>
+                          {data.attachment.size && (
+                            <div className="text-[10px] mono text-slate-500">
+                              {data.attachment.size}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <a
+                        href={attachmentBlobUrl}
+                        download={data.attachment.filename}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-medium transition-colors ml-3 shrink-0"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download</span>
+                      </a>
+                    </div>
                   </div>
-                </div>
-              )}
-
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-3 border-t border-slate-200/60 dark:border-zinc-800 leading-normal">
-                Extracted from official trial email exhibit ({data.exhibit}, Page {data.page}). Open the raw PDF exhibit below to inspect the complete multi-page email chain and attachments.
-              </div>
-            </div>
+                ) : null
+              }
+            />
           ) : isArticleExhibit ? (
             /* 5. PUBLISHED NEWS / PRESS ARTICLE VIEW */
-            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 mb-5 border border-amber-200/80 dark:border-amber-900/60 shadow-sm space-y-4">
-              <div className="flex justify-between items-center text-[10px] mono text-amber-800 dark:text-amber-300 pb-3 border-b border-amber-100 dark:border-amber-900/60">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <Newspaper className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  PUBLISHED PRESS / MEDIA ARTICLE
-                </span>
-                <span>PUBLIC RECORD • {data.exhibit}</span>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-900 dark:text-zinc-100 text-base sm:text-lg leading-snug">
-                  {data.title}
-                </h4>
-                <div className="text-[11px] mono text-slate-500 dark:text-zinc-400 mt-1">
-                  By {data.from} {data.timestamp ? `• ${data.timestamp}` : ''}
-                </div>
-              </div>
-
-              <blockquote className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200 italic leading-relaxed p-4 rounded-xl bg-amber-50/50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/60 border-l-4 border-l-amber-600">
-                "{data.text}"
-              </blockquote>
-
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                Admitted media publication exhibit ({data.exhibit}) demonstrating public representations made regarding fingerstick blood testing technology.
-              </div>
-            </div>
+            <ExhibitDetailsCard data={data} />
           ) : isCellebriteChat ? (
             /* 6. AUTHENTIC iOS / SKYPE FORENSIC CHAT TRANSCRIPT VIEW */
             <div className="bg-white dark:bg-zinc-900 rounded-3xl p-5 mb-5 border border-slate-200/80 dark:border-zinc-800 shadow-md flex flex-col space-y-4 overflow-hidden">

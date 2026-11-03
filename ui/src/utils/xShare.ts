@@ -368,32 +368,38 @@ export async function copyCardImage(cardId: string): Promise<boolean> {
 
   const fetchBlob = async (): Promise<Blob> => {
     const res = await fetch(`/api/og?id=${encodeURIComponent(cardId)}`);
-    const contentType = res.headers.get("content-type") || "";
-    if (!res.ok && !contentType.includes("image/")) {
-      throw new Error(`Failed to fetch card image: ${res.statusText}`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch card image (${res.status}): ${res.statusText}`);
     }
     const blob = await res.blob();
     return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
   };
 
   try {
+    const blobPromise = fetchBlob();
+
     if (
       typeof navigator !== "undefined" &&
       navigator.clipboard &&
       typeof navigator.clipboard.write === "function" &&
       typeof ClipboardItem !== "undefined"
     ) {
+      let written = false;
       try {
-        // 1. Safari / WebKit: pass Promise<Blob> directly to preserve user gesture
+        // 1. Safari / WebKit (and Chrome 124+): pass Promise<Blob> directly to preserve user gesture
         const item = new ClipboardItem({
-          "image/png": fetchBlob(),
+          "image/png": blobPromise,
         });
         await navigator.clipboard.write([item]);
+        written = true;
         return true;
       } catch {
+        // If passing Promise<Blob> failed, await the in-flight blobPromise
+      }
+
+      if (!written) {
         try {
-          // 2. Chromium / Firefox: await resolved Blob first
-          const pngBlob = await fetchBlob();
+          const pngBlob = await blobPromise;
           const item = new ClipboardItem({ "image/png": pngBlob });
           await navigator.clipboard.write([item]);
           return true;
@@ -403,8 +409,8 @@ export async function copyCardImage(cardId: string): Promise<boolean> {
       }
     }
 
-    // 3. Fallback when ClipboardItem is not supported or context is insecure
-    const pngBlob = await fetchBlob();
+    // 2. Download fallback if clipboard is unavailable or rejected
+    const pngBlob = await blobPromise;
     downloadBlobFallback(pngBlob, `${cardId.replace(/[^a-zA-Z0-9_-]/g, "_")}-dossier.png`);
     return true;
   } catch (err) {
