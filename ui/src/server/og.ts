@@ -144,6 +144,8 @@ export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
       ? {
           fontBuffers,
           defaultFontFamily: 'Geist',
+          monospaceFamily: 'monospace',
+          sansSerifFamily: 'Geist',
           loadSystemFonts: false,
         }
       : undefined,
@@ -155,28 +157,54 @@ export async function renderSvgToPng(svg: string): Promise<Uint8Array> {
 /**
  * Generates candidate search variations for flexible exhibit lookup.
  * e.g., '0939' -> ['0939', 'Trial Exh. 0939', 'px-0939', 'PX-0939', '939']
+ * Also parses composite IDs like 'doc_2013-12-20T17:00:00Z_Trial Exh. 1348-1_p1'.
  */
 export function normalizeExhibitSearchTerms(id: string): string[] {
   if (!id) return [];
   const trimmed = id.trim();
   const set = new Set<string>([trimmed, trimmed.toLowerCase(), trimmed.toUpperCase()]);
 
+  // If id is a composite timeline ID (e.g. doc_<timestamp>_<exhibit>_p<page>)
+  const compositeMatch = trimmed.match(/^(?:doc|chat)_[^_]+_(.+?)(?:_p\d+)?$/i);
+  if (compositeMatch && compositeMatch[1]) {
+    const middle = compositeMatch[1].trim();
+    set.add(middle);
+    set.add(middle.toLowerCase());
+    set.add(middle.toUpperCase());
+    for (const term of normalizeExhibitSearchTerms(middle)) {
+      set.add(term);
+    }
+  }
+
   // Strip prefixes like "Trial Exh. ", "PX-", "px-", "Exhibit "
-  const bare = trimmed.replace(/^(trial\s*exh\.?\s*|px-?|exhibit-?)/i, '').trim();
+  let bare = trimmed.replace(/^(trial\s*exh\.?\s*|px-?|exhibit-?)/i, '').trim();
+  // Strip trailing " Photo", " (p. 1)", etc.
+  bare = bare.replace(/\s+(?:photo|\(p\.\s*\d+\))$/i, '').trim();
+
   if (bare) {
     set.add(bare);
     set.add(`Trial Exh. ${bare}`);
     set.add(`px-${bare.toLowerCase()}`);
     set.add(`PX-${bare.toUpperCase()}`);
 
-    if (/^\d+$/.test(bare)) {
-      const padded4 = bare.padStart(4, '0');
+    // If sub-exhibit like 1348-1, also add base exhibit 1348
+    const subMatch = bare.match(/^(\d+)(?:-\d+)?$/);
+    if (subMatch && subMatch[1]) {
+      const baseNum = subMatch[1];
+      set.add(baseNum);
+      set.add(`Trial Exh. ${baseNum}`);
+      set.add(`px-${baseNum}`);
+      set.add(`PX-${baseNum}`);
+
+      const padded4 = baseNum.padStart(4, '0');
       set.add(padded4);
       set.add(`Trial Exh. ${padded4}`);
       set.add(`px-${padded4}`);
       set.add(`PX-${padded4}`);
+      set.add(`${padded4}-1`);
+      set.add(`Trial Exh. ${padded4}-1`);
 
-      const unpadded = String(parseInt(bare, 10));
+      const unpadded = String(parseInt(baseNum, 10));
       set.add(unpadded);
       set.add(`Trial Exh. ${unpadded}`);
       set.add(`px-${unpadded}`);
@@ -266,17 +294,58 @@ export async function resolveExhibitRecord(
 }
 
 /**
- * Builds the JSX tree for the dark-mode 1200x630 PNG dossier card.
- * Uses `ExhibitDetailsCard` directly so changes in UI components automatically reflect in OG images.
+ * Determines exhibit format label matching the forensic inspector view.
+ */
+function extractSafeString(val: unknown, fallback: string = ''): string {
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'number') return String(val);
+  if (val && typeof val === 'object') {
+    return ((val as any).name || (val as any).actor || (val as any).title || (val as any).text || '').trim() || fallback;
+  }
+  return fallback;
+}
+
+/**
+ * Determines exhibit format label matching the forensic inspector view.
  */
 export function getExhibitFormatLabel(card: TimelineCard): string {
-  const channel = card.channel;
-  const isAudio = channel === 'audio' || Boolean(card.audio_file) || Boolean(card.audio_url);
-  const isPhoto = Boolean(card.image);
-  const isAttachment = Boolean(card.attachment);
-  const isEmail = channel === 'email';
-  const isArticle = channel === 'news';
-  const isChat = channel === 'imessage' || Boolean(card.is_session);
+  const channel = ((card as any).channel as string) || '';
+  const exhibit = card.provenance?.exhibit || (card as any).exhibit || '';
+  const isAudio =
+    channel === 'audio' ||
+    Boolean(card.audio_file) ||
+    Boolean((card as any).audio_url) ||
+    Boolean(card.provenance?.audio_file) ||
+    Boolean(Array.isArray(card.tags) && (card.tags.includes('audio') || card.tags.includes('recording') || card.tags.includes('deliberation'))) ||
+    Boolean(typeof exhibit === 'string' && (exhibit.includes('1348') || exhibit.includes('1349')));
+
+  const isPhoto =
+    channel === 'photo' ||
+    Boolean(card.image) ||
+    (card as any).exhibit_type === 'photo' ||
+    Boolean(card.filename && /photo/i.test(card.filename)) ||
+    Boolean(card.provenance?.filename && /photo/i.test(card.provenance.filename)) ||
+    (Array.isArray(card.tags) && card.tags.includes('photo'));
+
+  const isAttachment =
+    Boolean(card.attachment) ||
+    (card as any).exhibit_type === 'spreadsheet' ||
+    (Array.isArray(card.tags) && card.tags.includes('spreadsheet'));
+
+  const isChat =
+    !isAudio &&
+    !isPhoto &&
+    (channel === 'imessage' ||
+      channel === 'message' ||
+      channel === 'chat' ||
+      channel === 'skype' ||
+      Boolean(card.is_session) ||
+      Boolean(card.messages && card.messages.length > 0) ||
+      Boolean(typeof exhibit === 'string' && exhibit.includes('5387')) ||
+      (Array.isArray(card.tags) && (card.tags.includes('imessage') || card.tags.includes('skype'))));
+
+  const isEmail = !isAudio && !isPhoto && !isChat && (channel === 'email' || Boolean((card as any).body));
+  const isArticle = !isAudio && !isPhoto && !isChat && !isEmail && channel === 'news';
 
   if (isAudio) return 'AUDIO RECORDING (.WAV)';
   if (isPhoto) return 'COURT PHOTOGRAPH (PDF W/ IMAGE)';
@@ -284,32 +353,53 @@ export function getExhibitFormatLabel(card: TimelineCard): string {
     const ext = card.attachment?.type?.toUpperCase() || 'XLS';
     return `SPREADSHEET (${ext})`;
   }
+  if (isChat) return 'CELLEBRITE CHAT EXTRACTION';
   if (isEmail) return 'EMAIL COMMUNICATION';
   if (isArticle) return 'PUBLISHED MEDIA ARTICLE';
-  if (isChat) return 'CELLEBRITE CHAT EXTRACTION';
   const page = card.provenance?.page ?? (card as any).page ?? 1;
   return `COURT DOCUMENT (PAGE ${page})`;
 }
 
 /**
- * Builds the JSX tree for the dark-mode 1200x630 PNG dossier card.
- * Composes ExhibitMetadataView, InvolvedCustodiansView, and ExhibitDetailsCard
- * to mirror the authentic full card details view 1:1.
+ * Builds the JSX tree for the 1200x630 PNG dossier card.
+ * Supports both 'dark' and 'light' modes matching the user's active theme.
+ * Composes ExhibitMetadataView, InvolvedCustodiansView, and ExhibitDetailsCard.
  */
-export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
+export function buildOgCardJsx(card: TimelineCard, theme: 'light' | 'dark' = 'dark'): React.ReactElement {
+  const isDark = theme !== 'light';
   const formatLabel = getExhibitFormatLabel(card);
-  const from = card.anchor_actor || (card as any).from || 'Elizabeth Holmes';
-  const rawRecipients: string[] =
-    card.to_actors ||
-    (card as any).toList ||
-    ((card as any).to ? [(card as any).to] : []);
-  const recipients = rawRecipients.filter((r) => r !== from);
+  const from = extractSafeString(card.anchor_actor) || extractSafeString((card as any).from) || 'Elizabeth Holmes';
+
+  const rawRecipients: unknown[] = Array.isArray(card.to_actors)
+    ? card.to_actors
+    : Array.isArray((card as any).toList)
+    ? (card as any).toList
+    : Array.isArray((card as any).to)
+    ? (card as any).to
+    : typeof (card as any).to === 'string'
+    ? (card as any).to.split(/[;,]/)
+    : [];
+  const recipients = rawRecipients
+    .map((r) => extractSafeString(r))
+    .filter((r) => Boolean(r) && r !== from);
+
   const track = card.track || 'private_reality';
-  const exhibit = card.provenance?.exhibit || (card as any).exhibit || card.id || 'EXHIBIT';
-  const bates = card.provenance?.bates || card.bates || null;
-  const page = card.provenance?.page ?? (card as any).page ?? 1;
-  const timestamp = card.display_time || (card as any).timestamp || '';
-  const tags = filterDisplayTags(card.tags).map(formatTagLabel);
+  const exhibit = extractSafeString(card.provenance?.exhibit) || extractSafeString((card as any).exhibit) || extractSafeString(card.id) || 'EXHIBIT';
+  const bates = extractSafeString(card.provenance?.bates) || extractSafeString(card.bates) || null;
+  const page = typeof card.provenance?.page === 'number'
+    ? card.provenance.page
+    : typeof (card as any).page === 'number'
+    ? (card as any).page
+    : parseInt(String((card as any).page || '1'), 10) || 1;
+  const timestamp = extractSafeString(card.display_time) || extractSafeString((card as any).timestamp) || '';
+  const rawTags = Array.isArray(card.tags) ? card.tags : [];
+  const tags = filterDisplayTags(rawTags.map((t) => extractSafeString(t)).filter(Boolean)).map(formatTagLabel);
+  const audioFile =
+    extractSafeString(card.audio_file) ||
+    extractSafeString(card.provenance?.audio_file) ||
+    extractSafeString((card as any).audio_url) ||
+    null;
+  const audioDuration = extractSafeString(card.audio_duration) || extractSafeString((card as any).audio_duration) || null;
 
   return React.createElement(
     'div',
@@ -317,14 +407,14 @@ export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
       style: {
         width: '1200px',
         height: '630px',
-        backgroundColor: '#09090b',
+        backgroundColor: isDark ? '#09090b' : '#f8fafc',
         display: 'flex',
         flexDirection: 'row',
         padding: '24px 28px',
         gap: '20px',
         fontFamily: 'Geist, sans-serif',
         boxSizing: 'border-box',
-        color: '#f4f4f5',
+        color: isDark ? '#f4f4f5' : '#0f172a',
       },
     },
     [
@@ -351,12 +441,13 @@ export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
             page,
             isSession: card.is_session,
             messageCount: card.message_count,
-            audioFile: card.audio_file,
-            audioDuration: card.audio_duration,
+            audioFile: audioFile,
+            audioDuration: audioDuration,
             timestamp,
             tags,
             isOpen: true,
             isOg: true,
+            theme,
             style: { flex: 1 },
           }),
           React.createElement(InvolvedCustodiansView, {
@@ -365,6 +456,7 @@ export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
             recipients,
             isOpen: false,
             isOg: true,
+            theme,
           }),
         ]
       ),
@@ -382,6 +474,7 @@ export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
         React.createElement(ExhibitDetailsCard, {
           data: card,
           isOg: true,
+          theme,
           style: { width: '100%', height: '100%' },
         })
       ),
@@ -392,7 +485,9 @@ export function buildOgCardJsx(card: TimelineCard): React.ReactElement {
 /**
  * Builds the fallback JSX card when a requested exhibit id is not found.
  */
-export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
+export function buildFallbackCardJsx(requestedId: string, theme: 'light' | 'dark' = 'dark'): React.ReactElement {
+  const isDark = theme !== 'light';
+
   return React.createElement(
     'div',
     {
@@ -402,8 +497,8 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        backgroundColor: '#09090b',
-        color: '#f4f4f5',
+        backgroundColor: isDark ? '#09090b' : '#f8fafc',
+        color: isDark ? '#f4f4f5' : '#0f172a',
         padding: '48px 56px',
         boxSizing: 'border-box',
         fontFamily: 'Geist, sans-serif',
@@ -428,7 +523,7 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
                 fontSize: '13px',
                 fontFamily: 'monospace',
                 letterSpacing: '0.08em',
-                color: '#71717a',
+                color: isDark ? '#71717a' : '#64748b',
               },
             },
             'UNITED STATES DISTRICT COURT • NORTHERN DISTRICT OF CALIFORNIA'
@@ -440,7 +535,7 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
               style: {
                 fontSize: '12px',
                 fontFamily: 'monospace',
-                color: '#71717a',
+                color: isDark ? '#71717a' : '#64748b',
               },
             },
             'CASE NO. 5:18-CR-00258-EJD'
@@ -450,59 +545,63 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
       React.createElement(
         'div',
         {
-          key: 'card',
+          key: 'center',
           style: {
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
-            borderRadius: '20px',
-            padding: '36px 44px',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
+            backgroundColor: isDark ? '#18181b' : '#ffffff',
+            border: isDark ? '1px solid #27272a' : '1px solid #e2e8f0',
+            borderRadius: '16px',
+            padding: '36px 40px',
           },
         },
         [
           React.createElement(
             'div',
             {
-              key: 'status',
+              key: 'badge',
               style: {
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                color: '#f43f5e',
-                fontSize: '12px',
+                display: 'inline-flex',
+                alignSelf: 'flex-start',
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2',
+                border: isDark ? '1px solid rgba(239, 68, 68, 0.4)' : '#fca5a5',
+                color: isDark ? '#f87171' : '#b91c1c',
+                fontSize: '11px',
                 fontFamily: 'monospace',
                 fontWeight: 700,
+                padding: '4px 10px',
+                borderRadius: '9999px',
                 letterSpacing: '0.06em',
+                textTransform: 'uppercase',
               },
             },
-            'EXHIBIT NOT FOUND IN ARCHIVE'
+            'EXHIBIT NOT FOUND'
           ),
           React.createElement(
             'div',
             {
-              key: 'title',
+              key: 'heading',
               style: {
-                fontSize: '28px',
+                fontSize: '32px',
                 fontWeight: 700,
-                color: '#f4f4f5',
-                lineHeight: 1.25,
+                color: isDark ? '#f4f4f5' : '#0f172a',
+                letterSpacing: '-0.02em',
               },
             },
-            `No admitted evidence matching "${requestedId}"`
+            `Exhibit "${requestedId}" could not be located.`
           ),
           React.createElement(
             'div',
             {
               key: 'desc',
               style: {
-                fontSize: '15px',
-                color: '#a1a1aa',
-                lineHeight: 1.5,
+                fontSize: '16px',
+                color: isDark ? '#a1a1aa' : '#475569',
+                lineHeight: '1.5',
               },
             },
-            'The requested court exhibit ID does not exist or has not been indexed into the Theranos trial evidence database.'
+            'The requested court exhibit identifier does not match any admitted evidence in the archive database.'
           ),
         ]
       ),
@@ -511,10 +610,10 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
         {
           key: 'footer',
           style: {
-            borderTop: '1px solid #27272a',
+            borderTop: isDark ? '1px solid #27272a' : '1px solid #e2e8f0',
             paddingTop: '18px',
             fontSize: '12px',
-            color: '#71717a',
+            color: isDark ? '#71717a' : '#64748b',
             fontFamily: 'monospace',
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
@@ -526,8 +625,8 @@ export function buildFallbackCardJsx(requestedId: string): React.ReactElement {
   );
 }
 
-export async function buildOgCardSvg(card: TimelineCard): Promise<string> {
-  const jsx = buildOgCardJsx(card);
+export async function buildOgCardSvg(card: TimelineCard, theme: 'light' | 'dark' = 'dark'): Promise<string> {
+  const jsx = buildOgCardJsx(card, theme);
   const font = await loadFont();
   return await satori(jsx, {
     width: 1200,
@@ -537,10 +636,10 @@ export async function buildOgCardSvg(card: TimelineCard): Promise<string> {
 }
 
 /**
- * Builds a fallback 1200x630 dark-mode SVG for missing exhibits using Satori.
+ * Builds a fallback 1200x630 SVG for missing exhibits using Satori.
  */
-export async function buildFallbackCardSvg(requestedId: string): Promise<string> {
-  const jsx = buildFallbackCardJsx(requestedId);
+export async function buildFallbackCardSvg(requestedId: string, theme: 'light' | 'dark' = 'dark'): Promise<string> {
+  const jsx = buildFallbackCardJsx(requestedId, theme);
   const font = await loadFont();
   return await satori(jsx, {
     width: 1200,
@@ -549,16 +648,16 @@ export async function buildFallbackCardSvg(requestedId: string): Promise<string>
   });
 }
 
-export async function renderOgCardPng(card: TimelineCard): Promise<Uint8Array> {
-  const svg = await buildOgCardSvg(card);
+export async function renderOgCardPng(card: TimelineCard, theme: 'light' | 'dark' = 'dark'): Promise<Uint8Array> {
+  const svg = await buildOgCardSvg(card, theme);
   return await renderSvgToPng(svg);
 }
 
 /**
  * Renders a fallback 1200x630 PNG buffer when an exhibit is not found.
  */
-export async function renderFallbackOgPng(requestedId: string): Promise<Uint8Array> {
-  const svg = await buildFallbackCardSvg(requestedId);
+export async function renderFallbackOgPng(requestedId: string, theme: 'light' | 'dark' = 'dark'): Promise<Uint8Array> {
+  const svg = await buildFallbackCardSvg(requestedId, theme);
   return await renderSvgToPng(svg);
 }
 
@@ -657,5 +756,5 @@ export const OG_CDN_CACHE_HEADERS: Record<string, string> = {
   'Cloudflare-CDN-Control': 'public, max-age=31536000, immutable',
   'Cloudflare-CDN-Cache-Control': 'public, max-age=31536000, immutable',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };

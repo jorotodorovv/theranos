@@ -31,6 +31,8 @@ export const onRequestOptions = async (): Promise<Response> =>
 export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Response> => {
   const url = new URL(request.url);
   const id = url.searchParams.get('id')?.trim();
+  const themeParam = url.searchParams.get('theme')?.toLowerCase().trim();
+  const theme: 'light' | 'dark' = themeParam === 'light' ? 'light' : 'dark';
 
   if (!id) {
     return new Response(JSON.stringify({ error: 'Missing exhibit "id" query parameter' }), {
@@ -42,9 +44,10 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
     });
   }
 
-  // Canonicalize cache URL so query parameters hit deterministically
+  // Canonicalize cache URL so query parameters hit deterministically per exhibit and theme
   const canonicalUrl = new URL(url.origin + url.pathname);
   canonicalUrl.searchParams.set('id', id);
+  canonicalUrl.searchParams.set('theme', theme);
   const cacheKey = new Request(canonicalUrl.toString(), { method: 'GET' });
 
   const cache = (globalThis as any).caches?.default as EdgeCache | undefined;
@@ -55,7 +58,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
     const card = await resolveExhibitRecord(env, id);
 
     if (!card) {
-      const fallbackPng = await renderFallbackOgPng(id);
+      const fallbackPng = await renderFallbackOgPng(id, theme);
       return new Response(fallbackPng as any, {
         status: 404,
         headers: {
@@ -66,7 +69,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx): Promise<Re
       });
     }
 
-    const png = await renderOgCardPng(card);
+    const png = await renderOgCardPng(card, theme);
     const response = new Response(png as any, {
       status: 200,
       headers: OG_CDN_CACHE_HEADERS,
@@ -92,6 +95,8 @@ export const onRequestPost = async ({ request }: Ctx): Promise<Response> => {
   try {
     const body = (await request.json()) as any;
     const card = body?.card || body;
+    const theme: 'light' | 'dark' = body?.theme === 'light' ? 'light' : 'dark';
+
     if (!card || (!card.id && !card.exhibit)) {
       return new Response(JSON.stringify({ error: 'Missing card payload in POST body' }), {
         status: 400,
@@ -102,7 +107,7 @@ export const onRequestPost = async ({ request }: Ctx): Promise<Response> => {
       });
     }
 
-    const png = await renderOgCardPng(card);
+    const png = await renderOgCardPng(card, theme);
     return new Response(png as any, {
       status: 200,
       headers: OG_CDN_CACHE_HEADERS,

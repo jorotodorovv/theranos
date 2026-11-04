@@ -148,7 +148,9 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     if (!cardId || copyingImage) return;
     setCopyingImage(true);
     try {
-      const ok = await copyCardImage(cardId, data);
+      const isDark = typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
+      const theme: 'light' | 'dark' = isDark ? 'dark' : 'light';
+      const ok = await copyCardImage(cardId, data, theme);
       if (ok) {
         setCopiedImage(true);
         setTimeout(() => setCopiedImage(false), 2000);
@@ -160,6 +162,8 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
 
   if (!data) return null;
 
+  const isDarkTheme = typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
+  const currentTheme: 'light' | 'dark' = isDarkTheme ? 'dark' : 'light';
   const base = data.blobBaseUrl || blobBaseUrl;
 
   // Determine exact evidence category
@@ -679,6 +683,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             /* 4. EMAIL COMMUNICATION VIEW */
             <ExhibitDetailsCard
               data={data}
+              theme={currentTheme}
               interactiveSlot={
                 data.attachment ? (
                   <div className="pt-2">
@@ -716,7 +721,7 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
             />
           ) : isArticleExhibit ? (
             /* 5. PUBLISHED NEWS / PRESS ARTICLE VIEW */
-            <ExhibitDetailsCard data={data} />
+            <ExhibitDetailsCard data={data} theme={currentTheme} />
           ) : isCellebriteChat ? (
             /* 6. AUTHENTIC iOS / SKYPE FORENSIC CHAT TRANSCRIPT VIEW */
             <div className="bg-white dark:bg-zinc-900 rounded-3xl p-5 mb-5 border border-slate-200/80 dark:border-zinc-800 shadow-md flex flex-col space-y-4 overflow-hidden">

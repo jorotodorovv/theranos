@@ -365,24 +365,28 @@ function downloadBlobFallback(blob: Blob, filename: string): void {
  */
 export async function copyCardImage(
   cardId: string,
-  cardData?: TimelineCard | SelectedInspectorData
+  cardData?: TimelineCard | SelectedInspectorData,
+  theme: 'light' | 'dark' = 'dark'
 ): Promise<boolean> {
   if (!cardId && !cardData) return false;
   const id = cardId || (cardData as any)?.id || (cardData as any)?.exhibit;
 
   const fetchBlob = async (): Promise<Blob> => {
-    // 1. Try GET /api/og?id=<id> with credentials for auth-protected previews
+    // 1. Try GET /api/og?id=<id>&theme=<theme> with credentials for auth-protected previews
     if (id) {
       try {
-        const res = await fetch(`/api/og?id=${encodeURIComponent(id)}`, {
+        const res = await fetch(`/api/og?id=${encodeURIComponent(id)}&theme=${encodeURIComponent(theme)}`, {
           credentials: 'same-origin',
         });
         if (res.ok) {
-          const blob = await res.blob();
-          return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('image/png')) {
+            const blob = await res.blob();
+            return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+          }
         }
       } catch (getErr) {
-        console.warn("GET /api/og failed, attempting POST fallback:", getErr);
+        console.warn('GET /api/og failed, attempting POST fallback:', getErr);
       }
     }
 
@@ -392,15 +396,18 @@ export async function copyCardImage(
         const res = await fetch('/api/og', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ card: cardData }),
+          body: JSON.stringify({ card: cardData, theme }),
           credentials: 'same-origin',
         });
         if (res.ok) {
-          const blob = await res.blob();
-          return blob.type === "image/png" ? blob : new Blob([blob], { type: "image/png" });
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('image/png')) {
+            const blob = await res.blob();
+            return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+          }
         }
       } catch (postErr) {
-        console.warn("POST /api/og fallback failed:", postErr);
+        console.warn('POST /api/og fallback failed:', postErr);
       }
     }
 

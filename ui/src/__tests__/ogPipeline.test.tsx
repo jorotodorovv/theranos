@@ -84,6 +84,63 @@ describe('Dynamic OpenGraph Image Pipeline (/api/og)', () => {
     expect(jsx.props.style.backgroundColor).toBe('#09090b');
   });
 
+  it('renders a light-mode 1200x630 PNG dossier card when theme=light', async () => {
+    const png = await renderOgCardPng(sampleCard, 'light');
+    expect(png).toBeInstanceOf(Uint8Array);
+    expect(png.byteLength).toBeGreaterThan(10000);
+    expect(png[0]).toBe(0x89);
+
+    const jsx = buildOgCardJsx(sampleCard, 'light');
+    expect(jsx.props.style.backgroundColor).toBe('#f8fafc');
+  });
+
+  it('renders email, audio, and photo exhibit cards without crashing', async () => {
+    const emailCard: TimelineCard = {
+      ...sampleCard,
+      id: 'email-1',
+      channel: 'email',
+      anchor_actor: 'Elizabeth Holmes',
+      to_actors: ['Sunny Balwani', 'Christian Holmes'],
+      title: 'Email Regarding Lab Inspection',
+      anchor_quote: 'We need to make sure the lab looks completely standard.',
+      provenance: { exhibit: 'Trial Exh. 0042', page: 2 },
+    };
+    const emailPng = await renderOgCardPng(emailCard);
+    expect(emailPng).toBeInstanceOf(Uint8Array);
+    expect(emailPng[0]).toBe(0x89);
+
+    const audioCard: TimelineCard = {
+      ...sampleCard,
+      id: 'audio-1',
+      channel: 'audio',
+      audio_file: 'deliberations_tape.mp3',
+      anchor_actor: 'Elizabeth Holmes',
+      title: 'Secret Recording of Investor Call',
+      anchor_quote: 'Our partnerships with Walgreens and Safeway are comprehensive.',
+      tags: ['audio', 'recording'],
+      provenance: { exhibit: 'Trial Exh. 1348', page: 1 },
+    };
+    const audioPng = await renderOgCardPng(audioCard);
+    expect(audioPng).toBeInstanceOf(Uint8Array);
+    expect(audioPng[0]).toBe(0x89);
+
+    const photoCard: TimelineCard = {
+      ...sampleCard,
+      id: 'photo-1',
+      channel: 'photo',
+      image: '/photos/minilab_render.png',
+      anchor_actor: 'Theranos Design Team',
+      title: 'MiniLab Prototype Model 1.0',
+      anchor_quote: 'Archival photographic evidence admitted into court record.',
+      tags: ['photo'],
+      provenance: { exhibit: 'Trial Exh. 2011', page: 1 },
+    };
+    const photoPng = await renderOgCardPng(photoCard);
+    expect(photoPng).toBeInstanceOf(Uint8Array);
+    expect(photoPng[0]).toBe(0x89);
+  });
+
+
   it('renders fallback 1200x630 PNG when record is not found', async () => {
     const fallbackPng = await renderFallbackOgPng('missing-id');
     expect(fallbackPng).toBeInstanceOf(Uint8Array);
@@ -134,7 +191,7 @@ describe('Dynamic OpenGraph Image Pipeline (/api/og)', () => {
       headers: { 'Content-Type': 'image/png' },
     });
     const cacheMap = new Map<string, Response>();
-    cacheMap.set('https://theranos.deck/api/og?id=px-1003', cachedResponse);
+    cacheMap.set('https://theranos.deck/api/og?id=px-1003&theme=dark', cachedResponse);
 
     (globalThis as any).caches = {
       default: {
