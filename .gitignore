@@ -27,3 +27,5 @@ ui/db/*.db
 *.db-shm
 .ai_cache/
 data/
+
+_worker.bundle

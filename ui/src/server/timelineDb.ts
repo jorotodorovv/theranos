@@ -128,7 +128,7 @@ interface StoredCardDetail {
 
 export { toSearchTokens };
 
-function hydrateCardWithDetail(
+export function hydrateCardWithDetail(
   summaryJson: string,
   detailJson: string | null | undefined
 ): TimelineCard {

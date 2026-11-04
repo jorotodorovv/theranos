@@ -3,6 +3,72 @@ import { ChevronDown } from 'lucide-react';
 import { ActorAvatar, getActorProfile } from './ActorAvatar';
 import { hasSpecificActorWiki } from '../utils/actorWikiData';
 
+// Pure SVG Icon compatible with both React DOM and Satori (no React hooks / context)
+export const ChevronDownIcon: React.FC<{ size?: number; color?: string; style?: React.CSSProperties }> = ({
+  size = 14,
+  color = 'currentColor',
+  style,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+export const ActorAvatarCircle: React.FC<{
+  name: string;
+  size?: number;
+  borderColor?: string;
+  style?: React.CSSProperties;
+}> = ({
+  name = 'Unknown',
+  size = 22,
+  borderColor = '#18181b',
+  style,
+}) => {
+  const safeName = name || 'Unknown';
+  const profile = getActorProfile(safeName);
+  const initials = profile.initials || safeName.slice(0, 2).toUpperCase();
+  const colors = ['#4338ca', '#0369a1', '#b45309', '#047857', '#6d28d9', '#be123c'];
+  let hash = 0;
+  for (let i = 0; i < safeName.length; i++) hash = safeName.charCodeAt(i) + ((hash << 5) - hash);
+  const color = colors[Math.abs(hash) % colors.length];
+
+  return (
+    <div
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        minWidth: `${size}px`,
+        minHeight: `${size}px`,
+        borderRadius: '9999px',
+        backgroundColor: color,
+        border: `2px solid ${borderColor}`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#ffffff',
+        fontSize: size <= 24 ? '9px' : '11px',
+        fontWeight: 700,
+        fontFamily: 'sans-serif',
+        flexShrink: 0,
+        ...style,
+      }}
+    >
+      {initials}
+    </div>
+  );
+};
+
 export interface InvolvedCustodiansCardProps {
   from: string;
   recipients?: string[];
@@ -11,6 +77,171 @@ export interface InvolvedCustodiansCardProps {
   onToggle?: (isOpen: boolean) => void;
   onOpenActorWiki?: (actorName: string) => void;
 }
+
+export interface InvolvedCustodiansViewProps {
+  from: string;
+  recipients?: string[] | string;
+  isOpen?: boolean;
+  isOg?: boolean;
+  theme?: 'light' | 'dark';
+  className?: string;
+  style?: React.CSSProperties;
+  onToggle?: () => void;
+  onOpenActorWiki?: (actorName: string) => void;
+}
+
+/**
+ * OG / Satori view for Involved Custodians.
+ */
+function InvolvedCustodiansOgView({
+  from = 'Elizabeth Holmes',
+  recipients = [],
+  theme = 'dark',
+  style = {},
+}: InvolvedCustodiansViewProps) {
+  const isDark = theme !== 'light';
+  const safeFrom = from || 'Elizabeth Holmes';
+
+  const rawList: string[] = Array.isArray(recipients)
+    ? recipients.flatMap((r) => (typeof r === 'string' ? r.split(/[;,]/) : []))
+    : typeof recipients === 'string'
+    ? (recipients as string).split(/[;,]/)
+    : [];
+
+  const cleanRecipients = rawList
+    .map((r) => (typeof r === 'string' ? r.trim() : ''))
+    .filter(Boolean)
+    .filter((r) => r !== safeFrom && r !== 'All');
+
+  const uniqueActors = [safeFrom, ...cleanRecipients].filter(
+    (actor, idx, arr) => arr.indexOf(actor) === idx
+  );
+
+  const containerStyle: React.CSSProperties = {
+    backgroundColor: isDark ? '#18181b' : '#ffffff',
+    border: isDark ? '1px solid #27272a' : '1px solid #e2e8f0',
+    borderRadius: '16px',
+    padding: '16px 20px',
+    display: 'flex',
+    flexDirection: 'column',
+    boxSizing: 'border-box',
+    color: isDark ? '#f4f4f5' : '#0f172a',
+    gap: '12px',
+    ...style,
+  };
+
+  const avatarBorderColor = isDark ? '#18181b' : '#ffffff';
+
+  return (
+    <div style={containerStyle}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingBottom: '10px',
+          borderBottom: isDark ? '1px solid #27272a' : '1px solid #e2e8f0',
+          width: '100%',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              fontFamily: 'monospace',
+              color: isDark ? '#71717a' : '#64748b',
+              fontWeight: 700,
+              letterSpacing: '0.05em',
+            }}
+          >
+            INVOLVED CUSTODIANS &amp; WITNESSES
+          </span>
+          <span
+            style={{
+              backgroundColor: isDark ? '#27272a' : '#f1f5f9',
+              border: isDark ? '1px solid #3f3f46' : '1px solid #cbd5e1',
+              color: isDark ? '#d4d4d8' : '#334155',
+              borderRadius: '9999px',
+              padding: '1px 6px',
+              fontSize: '10px',
+              fontFamily: 'monospace',
+              fontWeight: 600,
+            }}
+          >
+            {uniqueActors.length}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {uniqueActors.slice(0, 3).map((actor, idx) => {
+          const profile = getActorProfile(actor);
+          return (
+            <div
+              key={`${actor}_${idx}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                backgroundColor: isDark ? '#09090b' : '#f8fafc',
+                border: isDark ? '1px solid #27272a' : '1px solid #e2e8f0',
+                borderRadius: '10px',
+                padding: '8px 12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ActorAvatarCircle name={actor} size={24} borderColor={avatarBorderColor} />
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ color: isDark ? '#f4f4f5' : '#0f172a', fontWeight: 600, fontSize: '12px' }}>
+                    {profile.name}
+                  </span>
+                  <span style={{ color: isDark ? '#71717a' : '#64748b', fontSize: '10px' }}>
+                    {profile.role}
+                  </span>
+                </div>
+              </div>
+              <span style={{ color: isDark ? '#71717a' : '#64748b', fontSize: '10px', fontFamily: 'monospace' }}>
+                {actor === safeFrom ? 'Sender' : 'Recipient'}
+              </span>
+            </div>
+          );
+        })}
+        {uniqueActors.length > 3 && (
+          <div style={{ display: 'flex', justifyContent: 'center', fontSize: '10.5px', color: isDark ? '#71717a' : '#64748b', fontFamily: 'monospace' }}>
+            +{uniqueActors.length - 3} additional custodians in evidence chain
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Universal Involved Custodians component: renders Satori view for OG,
+ * and full interactive DOM view for regular browser UI.
+ */
+export const InvolvedCustodiansView: React.FC<InvolvedCustodiansViewProps> = (props) => {
+  if (props.isOg) {
+    return <InvolvedCustodiansOgView {...props} />;
+  }
+
+  const normalizedRecipients: string[] = Array.isArray(props.recipients)
+    ? props.recipients
+    : typeof props.recipients === 'string'
+    ? props.recipients.split(/[;,]/).map((s) => s.trim()).filter(Boolean)
+    : [];
+
+  return (
+    <InvolvedCustodiansCard
+      from={props.from}
+      recipients={normalizedRecipients}
+      defaultOpen={props.isOpen}
+      className={props.className}
+      onToggle={props.onToggle}
+      onOpenActorWiki={props.onOpenActorWiki}
+    />
+  );
+};
 
 /**
  * Collapsible Involved Custodians & Witnesses card for forensic exhibit inspector.

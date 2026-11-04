@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * backed by PostgreSQL (POSTGRES_URL / DATABASE_URL) and upstream R2 / blob storage for media assets.
  */
 function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
+  let viteServer: any = null;
   const handle = async (req: any, res: any, next: any) => {
     if (req.url?.startsWith('/api/timeline')) {
       try {
@@ -47,6 +48,41 @@ function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
         res.statusCode = 500;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ error: err?.message || 'Timeline API failed' }));
+        return;
+      }
+    }
+
+    if (req.url?.startsWith('/api/og')) {
+      try {
+        const { onRequestGet, onRequestOptions } = await import('./functions/api/og');
+        const origin = `http://${req.headers.host || 'localhost:3000'}`;
+        const request = new Request(new URL(req.url, origin), { method: req.method || 'GET' });
+        if (req.method === 'OPTIONS') {
+          const response = await onRequestOptions();
+          res.statusCode = response.status;
+          response.headers.forEach((v, k) => res.setHeader(k, v));
+          res.end();
+          return;
+        }
+
+        const pgUrl = envVars.POSTGRES_URL || envVars.DATABASE_URL;
+        const response = await onRequestGet({
+          request,
+          env: {
+            POSTGRES_URL: pgUrl,
+            DATABASE_URL: pgUrl,
+          },
+          waitUntil: () => {},
+        });
+
+        res.statusCode = response.status;
+        response.headers.forEach((v, k) => res.setHeader(k, v));
+        res.end(Buffer.from(await response.arrayBuffer()));
+        return;
+      } catch (err: any) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: err?.message || 'OG API failed' }));
         return;
       }
     }
@@ -98,12 +134,42 @@ function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
       }
     }
 
+    const parsedUrl = new URL(req.url || '/', 'http://localhost:3000');
+    const recordId = parsedUrl.searchParams.get('record') || parsedUrl.searchParams.get('card') || parsedUrl.searchParams.get('cardId');
+    if (recordId && (parsedUrl.pathname === '/' || parsedUrl.pathname === '/index.html')) {
+      try {
+        const { resolveExhibitRecord, generateExhibitMetadata, injectMetaTagsIntoHtml } = await import('./src/server/og');
+        const pgUrl = envVars.POSTGRES_URL || envVars.DATABASE_URL;
+        const card = await resolveExhibitRecord({ POSTGRES_URL: pgUrl, DATABASE_URL: pgUrl }, recordId);
+        if (card) {
+          const fs = await import('node:fs');
+          const indexPath = path.resolve(__dirname, 'index.html');
+          if (fs.existsSync(indexPath)) {
+            let html = fs.readFileSync(indexPath, 'utf-8');
+            const origin = `http://${req.headers.host || 'localhost:3000'}`;
+            const meta = generateExhibitMetadata(card, origin);
+            html = injectMetaTagsIntoHtml(html, meta);
+            if (viteServer?.transformIndexHtml) {
+              html = await viteServer.transformIndexHtml(req.url, html);
+            }
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.end(html);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Vite OG record middleware warning:', err);
+      }
+    }
+
     return next();
   };
 
   return {
     name: 'vite-edge-api-plugin',
     configureServer(server) {
+      viteServer = server;
       server.middlewares.use(handle);
     },
     configurePreviewServer(server) {
