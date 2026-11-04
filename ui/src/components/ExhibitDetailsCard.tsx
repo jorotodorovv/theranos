@@ -293,20 +293,31 @@ export const ExhibitDetailsCard: React.FC<ExhibitDetailsCardProps> = ({
     (data as any).exhibit_type === 'spreadsheet' ||
     (Array.isArray((data as any).tags) && (data as any).tags.includes('spreadsheet'));
 
+  const isEmail =
+    !isAudio &&
+    !isPhoto &&
+    !isSpreadsheet &&
+    (channel === 'email' ||
+      Boolean((data as any).body) ||
+      Boolean((data as any).filename && /email/i.test((data as any).filename)) ||
+      Boolean((data as any).provenance?.filename && /email/i.test((data as any).provenance.filename)) ||
+      Boolean((data as any).title && /email/i.test((data as any).title)) ||
+      Boolean(Array.isArray((data as any).tags) && (data as any).tags.includes('email')) ||
+      (data as any).exhibit_type === 'email');
+
   const isChat =
     !isAudio &&
     !isPhoto &&
+    !isSpreadsheet &&
+    !isEmail &&
     (channel === 'imessage' ||
-      channel === 'message' ||
       channel === 'chat' ||
       channel === 'skype' ||
       Boolean((data as any).is_session) ||
-      Boolean((data as any).messages && (data as any).messages.length > 0) ||
       Boolean(typeof exhibit === 'string' && exhibit.includes('5387')) ||
       (Array.isArray((data as any).tags) && ((data as any).tags.includes('imessage') || (data as any).tags.includes('skype'))));
 
-  const isEmail = !isAudio && !isPhoto && !isChat && (channel === 'email' || Boolean((data as any).body));
-  const isArticle = !isAudio && !isPhoto && !isChat && !isEmail && channel === 'news';
+  const isArticle = !isAudio && !isPhoto && !isSpreadsheet && !isEmail && !isChat && channel === 'news';
 
   // Extract body/excerpt with fallbacks
   const rawBodyText =

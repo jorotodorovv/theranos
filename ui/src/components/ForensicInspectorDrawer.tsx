@@ -180,7 +180,16 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     (data.channel === 'imessage' ||
       (!data.channel && data.exhibit.includes('5387')));
   const isEmailExhibit =
-    !isAudioExhibit && !isPhotoExhibit && !isCellebriteChat && data.channel === 'email';
+    !isAudioExhibit &&
+    !isPhotoExhibit &&
+    !isCellebriteChat &&
+    (data.channel === 'email' ||
+      Boolean((data as any).body) ||
+      Boolean(data.filename && /email/i.test(data.filename)) ||
+      Boolean((data as any).provenance?.filename && /email/i.test((data as any).provenance.filename)) ||
+      Boolean(data.title && /email/i.test(data.title)) ||
+      Boolean(data.tags && data.tags.includes('email')) ||
+      (data as any).exhibit_type === 'email');
   const isArticleExhibit =
     !isAudioExhibit && !isPhotoExhibit && !isCellebriteChat && data.channel === 'news';
   const isAttachmentExhibit =

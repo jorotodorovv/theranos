@@ -395,4 +395,28 @@ describe('Frontend "Copy Image" button and clipboard API', () => {
     expect(html).toContain('aria-label="Copy exhibit dossier image to clipboard"');
     expect(html).toContain('SHARE ON X');
   });
+
+  it('renders authentic email layout and not a message log for email exhibits in details drawer', () => {
+    const emailData: SelectedInspectorData = {
+      id: 'email-42',
+      exhibit: 'Trial Exh. 0042',
+      page: 2,
+      title: 'Email Regarding Lab Inspection',
+      text: 'We need to make sure the lab looks completely standard.',
+      from: 'Elizabeth Holmes',
+      to: 'Sunny Balwani',
+      channel: 'email',
+      track: 'regulatory',
+    };
+
+    const html = renderToString(
+      <ForensicInspectorDrawer data={emailData} onClose={() => {}} />
+    );
+
+    expect(html).toContain('ADMITTED EMAIL COMMUNICATION');
+    expect(html).toContain('SUBJECT:');
+    expect(html).toContain('KEY ADMITTED EMAIL EXCERPT');
+    expect(html).not.toContain('Cellebrite Physical Extraction');
+    expect(html).not.toContain('iMessage • Cellebrite Extraction');
+  });
 });

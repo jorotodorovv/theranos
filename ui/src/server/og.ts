@@ -225,32 +225,40 @@ export async function queryExhibitFromNeon(
 
   const terms = normalizeExhibitSearchTerms(id);
 
-  if (pgConnStr.includes('neon.tech')) {
-    const { neon } = await import('@neondatabase/serverless');
-    const sql = neon(pgConnStr);
-    const rows = await sql.query(
-      'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id = ANY($1) OR c.exhibit = ANY($1) ORDER BY (c.id = $2) DESC, (c.exhibit = $2) DESC LIMIT 1',
-      [terms, id]
-    );
-    if (!rows || rows.length === 0) return null;
-    const r = rows[0] as { card_json: string; detail_json: string | null };
-    return hydrateCardWithDetail(r.card_json, r.detail_json);
+  try {
+    if (pgConnStr.includes('neon.tech')) {
+      const { neon } = await import('@neondatabase/serverless');
+      const sql = neon(pgConnStr);
+      const placeholders = terms.map((_, i) => `$${i + 1}`).join(', ');
+      const queryText = `SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id IN (${placeholders}) OR c.exhibit IN (${placeholders}) ORDER BY (c.id = $1) DESC LIMIT 1`;
+      const rows = await sql.query(queryText, terms as any[]);
+      if (!rows || rows.length === 0) return null;
+      const r = rows[0] as { card_json: string; detail_json: string | null };
+      return hydrateCardWithDetail(r.card_json, r.detail_json);
+    }
+  } catch (neonErr) {
+    console.warn('Neon query in queryExhibitFromNeon failed:', neonErr);
   }
 
-  const { Client } = await import('pg');
-  const client = new Client({ connectionString: pgConnStr });
-  await client.connect();
   try {
-    const res = await client.query(
-      'SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id = ANY($1) OR c.exhibit = ANY($1) ORDER BY (c.id = $2) DESC, (c.exhibit = $2) DESC LIMIT 1',
-      [terms, id]
-    );
-    if (!res.rows || res.rows.length === 0) return null;
-    const r = res.rows[0];
-    return hydrateCardWithDetail(r.card_json, r.detail_json);
-  } finally {
-    await client.end();
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: pgConnStr });
+    await client.connect();
+    try {
+      const placeholders = terms.map((_, i) => `$${i + 1}`).join(', ');
+      const queryText = `SELECT c.card_json, cd.detail_json FROM cards c LEFT JOIN card_details cd ON cd.card_id = c.id WHERE c.id IN (${placeholders}) OR c.exhibit IN (${placeholders}) ORDER BY (c.id = $1) DESC LIMIT 1`;
+      const res = await client.query(queryText, terms);
+      if (!res.rows || res.rows.length === 0) return null;
+      const r = res.rows[0];
+      return hydrateCardWithDetail(r.card_json, r.detail_json);
+    } finally {
+      await client.end();
+    }
+  } catch (pgErr) {
+    console.warn('pg query in queryExhibitFromNeon failed:', pgErr);
   }
+
+  return null;
 }
 
 /**
@@ -287,7 +295,11 @@ export async function resolveExhibitRecord(
     procEnv?.DATABASE_URL;
 
   if (pgConnStr) {
-    return await queryExhibitFromNeon(pgConnStr, id);
+    try {
+      return await queryExhibitFromNeon(pgConnStr, id);
+    } catch (err) {
+      console.warn('queryExhibitFromNeon error in resolveExhibitRecord:', err);
+    }
   }
 
   return null;
@@ -332,20 +344,31 @@ export function getExhibitFormatLabel(card: TimelineCard): string {
     (card as any).exhibit_type === 'spreadsheet' ||
     (Array.isArray(card.tags) && card.tags.includes('spreadsheet'));
 
+  const isEmail =
+    !isAudio &&
+    !isPhoto &&
+    !isAttachment &&
+    (channel === 'email' ||
+      Boolean((card as any).body) ||
+      Boolean(card.filename && /email/i.test(card.filename)) ||
+      Boolean(card.provenance?.filename && /email/i.test(card.provenance.filename)) ||
+      Boolean(card.title && /email/i.test(card.title)) ||
+      Boolean(Array.isArray(card.tags) && card.tags.includes('email')) ||
+      (card as any).exhibit_type === 'email');
+
   const isChat =
     !isAudio &&
     !isPhoto &&
+    !isAttachment &&
+    !isEmail &&
     (channel === 'imessage' ||
-      channel === 'message' ||
       channel === 'chat' ||
       channel === 'skype' ||
       Boolean(card.is_session) ||
-      Boolean(card.messages && card.messages.length > 0) ||
       Boolean(typeof exhibit === 'string' && exhibit.includes('5387')) ||
       (Array.isArray(card.tags) && (card.tags.includes('imessage') || card.tags.includes('skype'))));
 
-  const isEmail = !isAudio && !isPhoto && !isChat && (channel === 'email' || Boolean((card as any).body));
-  const isArticle = !isAudio && !isPhoto && !isChat && !isEmail && channel === 'news';
+  const isArticle = !isAudio && !isPhoto && !isAttachment && !isEmail && !isChat && channel === 'news';
 
   if (isAudio) return 'AUDIO RECORDING (.WAV)';
   if (isPhoto) return 'COURT PHOTOGRAPH (PDF W/ IMAGE)';
