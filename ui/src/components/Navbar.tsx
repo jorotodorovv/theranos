@@ -96,10 +96,10 @@ const NavbarImpl: React.FC<NavbarProps> = ({
 
   const statsPill = (
     <div
-      className="flex items-center gap-2 text-[11px] mono text-slate-600 dark:text-zinc-300 glass-card px-3.5 py-1.5 rounded-full border border-white/80 dark:border-white/10 shadow-sm select-none"
+      className="flex items-center gap-2 text-[11px] mono text-slate-600 dark:text-zinc-300 glass-card px-3.5 py-1.5 rounded-full border border-white/80 dark:border-white/[0.09] shadow-sm select-none"
       title={`${formattedTotal} ${pluralize(totals.records, 'record')} match the current filters (${describeCounts(totals)})`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
       <span className="font-semibold text-slate-900 dark:text-white">{formattedTotal}</span>
       <span className="text-slate-500 dark:text-zinc-400">{pluralize(totals.records, 'record')}</span>
     </div>
@@ -108,7 +108,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 glass-panel border-b border-white/70 dark:border-white/10 px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
+      className="sticky top-0 z-40 glass-panel border-b border-white/70 dark:border-white/[0.08] px-3 sm:px-6 lg:px-10 py-2.5 lg:py-3.5 mb-4 lg:mb-6"
     >
       <div className="max-w-[1700px] mx-auto flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
         {/* Brand & Identity */}
@@ -127,7 +127,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
             <span className="font-semibold max-[380px]:hidden">theranos</span>
           </div>
-          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 dark:text-zinc-400 mono font-medium border border-white/80 dark:border-white/10">
+          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 dark:text-zinc-400 mono font-medium border border-white/80 dark:border-white/[0.09]">
             TRIAL REPOSITORY
           </span>
         </div>
@@ -148,7 +148,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
                 }
               }}
               placeholder="Search records, quotes, actors, transcripts, Bates..."
-              className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 dark:placeholder-zinc-500 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-slate-400/40 dark:focus:ring-zinc-500/40 border border-white/80 dark:border-white/10 shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
+              className="w-full pl-10 pr-9 py-2 text-base lg:text-sm rounded-full glass-card placeholder-slate-400 dark:placeholder-zinc-500 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-slate-400/40 dark:focus:ring-white/15 border border-white/80 dark:border-white/[0.09] dark:focus:border-white/[0.2] shadow-sm [&::-webkit-search-cancel-button]:hidden truncate"
             />
             {searchQuery && (
               <button
@@ -173,8 +173,8 @@ const NavbarImpl: React.FC<NavbarProps> = ({
             onClick={() => setFiltersOpen((prev) => !prev)}
             className={`xl:hidden relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center border shadow-sm cursor-pointer transition-colors ${
               filtersOpen || activeFilterCount > 0
-                ? 'bg-slate-900 dark:bg-zinc-800 text-white border-slate-900 dark:border-zinc-700'
-                : 'glass-card text-slate-700 dark:text-zinc-200 border-white/90 dark:border-white/10'
+                ? 'bg-slate-900 dark:bg-white/[0.14] text-white border-slate-900 dark:border-white/[0.22]'
+                : 'glass-card text-slate-700 dark:text-zinc-200 border-white/90 dark:border-white/[0.09]'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
@@ -187,7 +187,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
 
           {/* Filters: a drop-down panel below lg, inline in the bar at lg+ */}
           <div
-            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:w-full max-xl:basis-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:pt-2.5 max-xl:mt-1 max-xl:border-t max-xl:border-slate-200/60 dark:max-xl:border-zinc-800/60`}
+            className={`${filtersOpen ? 'flex' : 'hidden'} xl:contents max-xl:w-full max-xl:basis-full max-xl:flex-wrap max-xl:items-center max-xl:gap-2 max-xl:pt-2.5 max-xl:mt-1 max-xl:border-t max-xl:border-slate-200/60 dark:max-xl:border-white/[0.08]`}
           >
             {/* Timeline Year Filter (on mobile behind the filter icon) */}
             <TimelineYearFilter

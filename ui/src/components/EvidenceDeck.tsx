@@ -44,26 +44,26 @@ const EMPTY_MOBILE_ITEMS: MobileStackItem[] = [];
 
 const TRACK_ACCENT_CLASSES = {
   public_representation: {
-    ring: 'group-hover/lineage:border-teal-400 group-hover/lineage:ring-teal-100/70 dark:group-hover/lineage:ring-teal-900/60',
-    dot: 'bg-teal-500 group-hover/lineage:bg-teal-600 group-hover/lineage:shadow-[0_0_6px_rgba(20,184,166,0.8)]',
-    line: 'from-teal-400/60 group-hover/lineage:from-teal-500 group-hover/lineage:to-teal-300',
+    ring: 'group-hover/lineage:border-teal-400 dark:group-hover/lineage:border-teal-400/70 group-hover/lineage:ring-teal-100/70 dark:group-hover/lineage:ring-teal-400/20',
+    dot: 'bg-teal-500 dark:bg-teal-400 group-hover/lineage:bg-teal-600 dark:group-hover/lineage:bg-teal-300 group-hover/lineage:shadow-[0_0_6px_rgba(20,184,166,0.8)] dark:group-hover/lineage:shadow-[0_0_6px_rgba(45,212,191,0.5)]',
+    line: 'from-teal-400/60 dark:from-teal-400/45 group-hover/lineage:from-teal-500 dark:group-hover/lineage:from-teal-400 group-hover/lineage:to-teal-300 dark:group-hover/lineage:to-teal-400/60',
   },
   regulatory: {
-    ring: 'group-hover/lineage:border-violet-400 group-hover/lineage:ring-violet-100/70 dark:group-hover/lineage:ring-violet-900/60',
-    dot: 'bg-violet-500 group-hover/lineage:bg-violet-600 group-hover/lineage:shadow-[0_0_6px_rgba(139,92,246,0.8)]',
-    line: 'from-violet-400/60 group-hover/lineage:from-violet-500 group-hover/lineage:to-violet-300',
+    ring: 'group-hover/lineage:border-violet-400 dark:group-hover/lineage:border-violet-400/70 group-hover/lineage:ring-violet-100/70 dark:group-hover/lineage:ring-violet-400/20',
+    dot: 'bg-violet-500 dark:bg-violet-400 group-hover/lineage:bg-violet-600 dark:group-hover/lineage:bg-violet-300 group-hover/lineage:shadow-[0_0_6px_rgba(139,92,246,0.8)] dark:group-hover/lineage:shadow-[0_0_6px_rgba(167,139,250,0.5)]',
+    line: 'from-violet-400/60 dark:from-violet-400/45 group-hover/lineage:from-violet-500 dark:group-hover/lineage:from-violet-400 group-hover/lineage:to-violet-300 dark:group-hover/lineage:to-violet-400/60',
   },
   private_reality: {
-    ring: 'group-hover/lineage:border-rose-400 group-hover/lineage:ring-rose-100/70 dark:group-hover/lineage:ring-rose-900/60',
-    dot: 'bg-rose-500 group-hover/lineage:bg-rose-600 group-hover/lineage:shadow-[0_0_6px_rgba(244,63,94,0.8)]',
-    line: 'from-rose-400/60 group-hover/lineage:from-rose-500 group-hover/lineage:to-rose-300',
+    ring: 'group-hover/lineage:border-rose-400 dark:group-hover/lineage:border-rose-400/70 group-hover/lineage:ring-rose-100/70 dark:group-hover/lineage:ring-rose-400/20',
+    dot: 'bg-rose-500 dark:bg-rose-400 group-hover/lineage:bg-rose-600 dark:group-hover/lineage:bg-rose-300 group-hover/lineage:shadow-[0_0_6px_rgba(244,63,94,0.8)] dark:group-hover/lineage:shadow-[0_0_6px_rgba(251,113,133,0.5)]',
+    line: 'from-rose-400/60 dark:from-rose-400/45 group-hover/lineage:from-rose-500 dark:group-hover/lineage:from-rose-400 group-hover/lineage:to-rose-300 dark:group-hover/lineage:to-rose-400/60',
   },
 } as const;
 
 const TRACK_LINE_COLORS = {
-  public_representation: 'via-teal-400/50',
-  regulatory: 'via-violet-400/50',
-  private_reality: 'via-rose-400/50',
+  public_representation: 'via-teal-400/50 dark:via-teal-400/30',
+  regulatory: 'via-violet-400/50 dark:via-violet-400/30',
+  private_reality: 'via-rose-400/50 dark:via-rose-400/30',
 } as const;
 
 function renderColumnLineSegments(
@@ -521,13 +521,13 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
           >
             <div
               style={{ left: '-27px' }}
-              className={`absolute w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center transition-all duration-200 ${accent.ring} group-hover/lineage:ring-4 group-hover/lineage:scale-110`}
+              className={`absolute w-3.5 h-3.5 rounded-full bg-white dark:bg-[#13151a] border border-slate-300/80 dark:border-white/[0.14] shadow-xs flex items-center justify-center transition-all duration-200 ${accent.ring} group-hover/lineage:ring-4 group-hover/lineage:scale-110`}
             >
               <div className={`w-1.5 h-1.5 rounded-full transition-all duration-200 ${accent.dot}`} />
             </div>
             <div
               style={{ left: '-13px', width: '14px' }}
-              className={`absolute h-[1.5px] bg-gradient-to-r ${accent.line} to-slate-200 dark:to-zinc-800 rounded-full transition-all duration-200`}
+              className={`absolute h-[1.5px] bg-gradient-to-r ${accent.line} to-slate-200 dark:to-white/[0.08] rounded-full transition-all duration-200`}
             />
           </div>
 
@@ -556,19 +556,19 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               onClick={() => onSelectTrack?.(selectedTrack === 'public_representation' ? 'all' : 'public_representation')}
               className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
                 selectedTrack === 'public_representation'
-                  ? 'bg-white dark:bg-zinc-900 border-teal-300 dark:border-teal-500/80 ring-2 ring-teal-500/60 shadow-md'
+                  ? 'bg-white dark:bg-[#191d24] border-teal-300 dark:border-teal-400/45 ring-2 ring-teal-500/60 dark:ring-1 dark:ring-teal-400/35 shadow-md'
                   : selectedTrack !== 'all'
-                  ? 'opacity-55 hover:opacity-100 hover:border-teal-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
-                  : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-teal-300/70 hover:shadow-md'
+                  ? 'opacity-55 hover:opacity-100 hover:border-teal-300/70 dark:hover:border-teal-400/35 border-white/80 dark:border-white/[0.06] bg-white/50 dark:bg-[#12141a]/60'
+                  : 'border-white/80 dark:border-white/[0.08] bg-white/70 dark:bg-[#16181e]/85 backdrop-blur-md hover:border-teal-300/70 dark:hover:border-teal-400/35 hover:shadow-md'
               }`}
               title={selectedTrack === 'public_representation' ? 'Click to show all paths' : 'Click to filter to Public Representation'}
             >
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-teal-500 via-teal-400 to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-teal-500 via-teal-400 to-transparent dark:opacity-75" />
               <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
                 <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-30"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500 shadow-[0_0_8px_rgba(20,184,166,0.7)]"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-30 dark:opacity-20"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-teal-500 dark:bg-teal-400 shadow-[0_0_8px_rgba(20,184,166,0.7)] dark:shadow-[0_0_6px_rgba(45,212,191,0.45)]"></span>
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -576,15 +576,15 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                         Public Representation
                       </h2>
                       {selectedTrack === 'public_representation' && (
-                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-semibold shrink-0">
+                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-teal-100 dark:bg-teal-400/15 text-teal-800 dark:text-teal-300 dark:border dark:border-teal-400/25 font-semibold shrink-0">
                           ACTIVE
                         </span>
                       )}
                     </div>
-                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Media, press & public claims</p>
+                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-400 font-normal truncate">Media, press & public claims</p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
+                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-teal-50 dark:bg-teal-400/10 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-400/20 shadow-2xs" title={trackBadge('public_representation', publicCards).title}>
                   <span>{trackBadge('public_representation', publicCards).label}</span>
                 </span>
               </div>
@@ -595,19 +595,19 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               onClick={() => onSelectTrack?.(selectedTrack === 'regulatory' ? 'all' : 'regulatory')}
               className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
                 selectedTrack === 'regulatory'
-                  ? 'bg-white dark:bg-zinc-900 border-violet-300 dark:border-violet-500/80 ring-2 ring-violet-500/60 shadow-md'
+                  ? 'bg-white dark:bg-[#191d24] border-violet-300 dark:border-violet-400/45 ring-2 ring-violet-500/60 dark:ring-1 dark:ring-violet-400/35 shadow-md'
                   : selectedTrack !== 'all'
-                  ? 'opacity-55 hover:opacity-100 hover:border-violet-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
-                  : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-violet-300/70 hover:shadow-md'
+                  ? 'opacity-55 hover:opacity-100 hover:border-violet-300/70 dark:hover:border-violet-400/35 border-white/80 dark:border-white/[0.06] bg-white/50 dark:bg-[#12141a]/60'
+                  : 'border-white/80 dark:border-white/[0.08] bg-white/70 dark:bg-[#16181e]/85 backdrop-blur-md hover:border-violet-300/70 dark:hover:border-violet-400/35 hover:shadow-md'
               }`}
               title={selectedTrack === 'regulatory' ? 'Click to show all paths' : 'Click to filter to Regulatory & Audits'}
             >
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-violet-400 to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-violet-400 to-transparent dark:opacity-75" />
               <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
                 <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-30"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.7)]"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-30 dark:opacity-20"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500 dark:bg-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.7)] dark:shadow-[0_0_6px_rgba(167,139,250,0.45)]"></span>
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -615,15 +615,15 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                         Regulatory & Audits
                       </h2>
                       {selectedTrack === 'regulatory' && (
-                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 font-semibold shrink-0">
+                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-violet-100 dark:bg-violet-400/15 text-violet-800 dark:text-violet-300 dark:border dark:border-violet-400/25 font-semibold shrink-0">
                           ACTIVE
                         </span>
                       )}
                     </div>
-                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">FDA, CMS & inspection audits</p>
+                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-400 font-normal truncate">FDA, CMS & inspection audits</p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
+                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-violet-50 dark:bg-violet-400/10 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-400/20 shadow-2xs" title={trackBadge('regulatory', regulatoryCards).title}>
                   <span>{trackBadge('regulatory', regulatoryCards).label}</span>
                 </span>
               </div>
@@ -634,19 +634,19 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               onClick={() => onSelectTrack?.(selectedTrack === 'private_reality' ? 'all' : 'private_reality')}
               className={`glass-card relative overflow-hidden rounded-2xl ml-8 p-2 sm:p-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3.5 border shadow-sm transition-all cursor-pointer ${
                 selectedTrack === 'private_reality'
-                  ? 'bg-white dark:bg-zinc-900 border-rose-300 dark:border-rose-500/80 ring-2 ring-rose-500/60 shadow-md'
+                  ? 'bg-white dark:bg-[#191d24] border-rose-300 dark:border-rose-400/45 ring-2 ring-rose-500/60 dark:ring-1 dark:ring-rose-400/35 shadow-md'
                   : selectedTrack !== 'all'
-                  ? 'opacity-55 hover:opacity-100 hover:border-rose-300/70 border-white/80 dark:border-white/10 bg-white/50 dark:bg-zinc-900/50'
-                  : 'border-white/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md hover:border-rose-300/70 hover:shadow-md'
+                  ? 'opacity-55 hover:opacity-100 hover:border-rose-300/70 dark:hover:border-rose-400/35 border-white/80 dark:border-white/[0.06] bg-white/50 dark:bg-[#12141a]/60'
+                  : 'border-white/80 dark:border-white/[0.08] bg-white/70 dark:bg-[#16181e]/85 backdrop-blur-md hover:border-rose-300/70 dark:hover:border-rose-400/35 hover:shadow-md'
               }`}
               title={selectedTrack === 'private_reality' ? 'Click to show all paths' : 'Click to filter to Private Reality'}
             >
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-rose-500 via-rose-400 to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-rose-500 via-rose-400 to-transparent dark:opacity-75" />
               <div className="flex items-center justify-between gap-1.5 xl:gap-2.5 h-full">
                 <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-30"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-30 dark:opacity-20"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 dark:bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.7)] dark:shadow-[0_0_6px_rgba(251,113,133,0.45)]"></span>
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -654,15 +654,15 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                         Private Reality
                       </h2>
                       {selectedTrack === 'private_reality' && (
-                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 font-semibold shrink-0">
+                        <span className="hidden sm:inline text-[9px] mono px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-400/15 text-rose-800 dark:text-rose-300 dark:border dark:border-rose-400/25 font-semibold shrink-0">
                           ACTIVE
                         </span>
                       )}
                     </div>
-                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-500 font-normal truncate">Internal comms & lab truth</p>
+                    <p className="hidden md:block text-[10px] text-slate-400 dark:text-zinc-400 font-normal truncate">Internal comms & lab truth</p>
                   </div>
                 </div>
-                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
+                <span className="shrink-0 text-[10px] xl:text-[11px] mono font-semibold px-1.5 sm:px-2 xl:px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-50 dark:bg-rose-400/10 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-400/20 shadow-2xs" title={trackBadge('private_reality', privateCards).title}>
                   <span>{trackBadge('private_reality', privateCards).label}</span>
                 </span>
               </div>
@@ -699,9 +699,9 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                 >
                   {/* Horizontal Era Guide Lines that scroll with timeline canvas */}
                   <div className="absolute top-[17px] left-0 right-0 flex items-center pointer-events-none px-6">
-                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-200 dark:via-zinc-800 to-slate-300/70 dark:to-zinc-700/70" />
+                    <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-200 dark:via-white/[0.07] to-slate-300/70 dark:to-white/[0.12]" />
                     <div className="w-[420px] max-w-[50%] shrink-0" />
-                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-200 dark:via-zinc-800 to-slate-300/70 dark:to-zinc-700/70" />
+                    <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-slate-200 dark:via-white/[0.07] to-slate-300/70 dark:to-white/[0.12]" />
                   </div>
 
                   {/* Sticky Era Milestone Badge: slides just under the timeline fixed scrubber */}
@@ -710,7 +710,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                     className="flex items-center justify-center pointer-events-none px-4 transition-[top] duration-200"
                   >
                     <div
-                      className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-200 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.5)] border border-slate-200/90 dark:border-zinc-800 backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] dark:hover:shadow-[0_4px_16px_rgba(0,0,0,0.7)] hover:border-slate-300 dark:hover:border-zinc-700 hover:scale-[1.01]"
+                      className="relative pointer-events-auto mx-4 mt-2 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/95 dark:bg-[#16181f]/95 text-slate-800 dark:text-zinc-200 shadow-[0_2px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl transition-all duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.1)] dark:hover:shadow-[0_6px_24px_rgba(0,0,0,0.7)] hover:border-slate-300 dark:hover:border-white/[0.18] hover:scale-[1.01]"
                       title={marker.era.summary}
                     >
                       {/* Steady Glow Dot matching era color */}
@@ -744,13 +744,13 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               {publicSegments}
 
               {selectedTrack !== 'all' && selectedTrack !== 'public_representation' ? (
-                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
-                  <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Public path filtered</div>
+                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-400 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-white/[0.08]">
+                  <div className="font-semibold text-slate-600 dark:text-zinc-200 mb-1">Public path filtered</div>
                   <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Public representation records hidden</p>
                   <button
                     type="button"
                     onClick={() => onSelectTrack?.('public_representation')}
-                    className="px-3 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 font-semibold text-xs cursor-pointer transition-colors"
+                    className="px-3 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/60 dark:bg-teal-400/10 dark:text-teal-300 dark:hover:bg-teal-400/20 dark:border-teal-400/25 font-semibold text-xs cursor-pointer transition-colors"
                   >
                     Switch to Public
                   </button>
@@ -772,13 +772,13 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               {regulatorySegments}
 
               {selectedTrack !== 'all' && selectedTrack !== 'regulatory' ? (
-                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
-                  <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Regulatory path filtered</div>
+                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-400 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-white/[0.08]">
+                  <div className="font-semibold text-slate-600 dark:text-zinc-200 mb-1">Regulatory path filtered</div>
                   <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Regulatory inspection records hidden</p>
                   <button
                     type="button"
                     onClick={() => onSelectTrack?.('regulatory')}
-                    className="px-3 py-1 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 font-semibold text-xs cursor-pointer transition-colors"
+                    className="px-3 py-1 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200/60 dark:bg-violet-400/10 dark:text-violet-300 dark:hover:bg-violet-400/20 dark:border-violet-400/25 font-semibold text-xs cursor-pointer transition-colors"
                   >
                     Switch to Regulatory
                   </button>
@@ -800,13 +800,13 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               {privateSegments}
 
               {selectedTrack !== 'all' && selectedTrack !== 'private_reality' ? (
-                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-500 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-zinc-800">
-                  <div className="font-semibold text-slate-600 dark:text-zinc-300 mb-1">Private path filtered</div>
+                <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400 dark:text-zinc-400 mono ml-8 mt-12 border border-dashed border-slate-200 dark:border-white/[0.08]">
+                  <div className="font-semibold text-slate-600 dark:text-zinc-200 mb-1">Private path filtered</div>
                   <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">Private reality internal comms hidden</p>
                   <button
                     type="button"
                     onClick={() => onSelectTrack?.('private_reality')}
-                    className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 font-semibold text-xs cursor-pointer transition-colors"
+                    className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 dark:bg-rose-400/10 dark:text-rose-300 dark:hover:bg-rose-400/20 dark:border-rose-400/25 font-semibold text-xs cursor-pointer transition-colors"
                   >
                     Switch to Private
                   </button>
@@ -828,7 +828,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
         <div className="lg:hidden relative pl-7 sm:pl-8 space-y-4">
           {/* Mobile Vertical Lineage Spine */}
           <div
-            className="absolute left-2.5 sm:left-3 top-0 bottom-0 w-[1.5px] bg-slate-200/90 dark:bg-zinc-800 pointer-events-none rounded-full"
+            className="absolute left-2.5 sm:left-3 top-0 bottom-0 w-[1.5px] bg-slate-200/90 dark:bg-white/[0.08] pointer-events-none rounded-full"
             style={{ zIndex: 1 }}
           />
 
@@ -839,7 +839,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
               </div>
             ) : (
               <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-zinc-500 mono flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                <Loader2 className="w-4 h-4 animate-spin text-slate-400 dark:text-zinc-500" />
                 <span>Loading chronological records...</span>
               </div>
             )
@@ -857,7 +857,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                       id={`era-marker-mobile-${era.year}`}
                       data-era-year={era.year}
                       style={{ top: `${stickyDockTop}px` }}
-                      className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24 transition-[top] duration-200"
+                      className="sticky z-20 -ml-10 sm:-ml-14 -mr-3 sm:-mr-6 bg-white/95 dark:bg-[#111318]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.08] shadow-xs py-1.5 px-3 sm:px-6 flex items-center justify-center gap-2 text-slate-800 dark:text-zinc-200 text-[11px] pointer-events-auto scroll-mt-24 transition-[top] duration-200"
                       title={era.summary}
                     >
                       <span
@@ -868,7 +868,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                         }}
                       />
                       <span className="mono font-bold uppercase tracking-wider text-slate-900 dark:text-zinc-100 shrink-0">{era.name}</span>
-                      <span className="text-slate-300">•</span>
+                      <span className="text-slate-300 dark:text-zinc-600">•</span>
                       <span className="font-medium text-slate-600 dark:text-zinc-300 truncate">
                         {era.milestone}
                       </span>
@@ -884,18 +884,18 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                     >
                       {/* Mobile Lineage Dot */}
                       <div className="absolute -left-[22px] sm:-left-[27px] top-[26px] flex items-center pointer-events-none">
-                        <div className="w-3.5 h-3.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-300/80 dark:border-zinc-700 shadow-xs flex items-center justify-center">
+                        <div className="w-3.5 h-3.5 rounded-full bg-white dark:bg-[#13151a] border border-slate-300/80 dark:border-white/[0.14] shadow-xs flex items-center justify-center">
                           <div
                             className={`w-1.5 h-1.5 rounded-full ${
                               isPublic
-                                ? 'bg-teal-500 shadow-[0_0_4px_rgba(20,184,166,0.6)]'
+                                ? 'bg-teal-500 dark:bg-teal-400 shadow-[0_0_4px_rgba(20,184,166,0.6)] dark:shadow-[0_0_4px_rgba(45,212,191,0.45)]'
                                 : isRegulatory
-                                ? 'bg-violet-500 shadow-[0_0_4px_rgba(139,92,246,0.6)]'
-                                : 'bg-rose-500 shadow-[0_0_4px_rgba(244,63,94,0.6)]'
+                                ? 'bg-violet-500 dark:bg-violet-400 shadow-[0_0_4px_rgba(139,92,246,0.6)] dark:shadow-[0_0_4px_rgba(167,139,250,0.45)]'
+                                : 'bg-rose-500 dark:bg-rose-400 shadow-[0_0_4px_rgba(244,63,94,0.6)] dark:shadow-[0_0_4px_rgba(251,113,133,0.45)]'
                             }`}
                           />
                         </div>
-                        <div className="w-[10px] h-[1.5px] bg-slate-200 dark:bg-zinc-800" />
+                        <div className="w-[10px] h-[1.5px] bg-slate-200 dark:bg-white/[0.08]" />
                       </div>
 
                       <EvidenceCard
@@ -925,7 +925,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
       {/* Infinite Scroll Buffering / Loading State */}
       {isFetchingNextPage && (
         <div className="flex items-center justify-center py-10 gap-3 text-slate-500 dark:text-zinc-400 animate-pulse">
-          <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
+          <Loader2 className="w-5 h-5 animate-spin text-teal-600 dark:text-teal-400" />
           <span className="text-xs mono tracking-wide">
             Buffering incoming chronological cards ahead of scroll...
           </span>
@@ -935,11 +935,11 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
       {/* End of Timeline Indicator */}
       {!hasNextPage && sortedCards.length > 0 && (
         <div className="flex items-center justify-center py-12 text-slate-400 text-center">
-          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-r from-transparent to-slate-300/80 dark:to-zinc-700/80" />
+          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-r from-transparent to-slate-300/80 dark:to-white/[0.12]" />
           <span className="px-3 sm:px-4 text-[10px] sm:text-[11px] mono text-slate-400 dark:text-zinc-500 tracking-wider uppercase">
             Timeline Chronicle Complete • {sortedCards.length} {pluralize(sortedCards.length, 'card')} loaded
           </span>
-          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-l from-transparent to-slate-300/80 dark:to-zinc-700/80" />
+          <div className="h-[1px] w-8 sm:w-24 shrink-0 bg-gradient-to-l from-transparent to-slate-300/80 dark:to-white/[0.12]" />
         </div>
       )}
     </div>

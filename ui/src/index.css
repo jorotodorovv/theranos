@@ -33,46 +33,50 @@ html.lenis body {
 }
 
 /* Glassmorphism Classes */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 12px 40px 0 rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
+@layer components {
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 12px 40px 0 rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
 
-.dark .glass-panel {
-  background: rgba(20, 20, 22, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
+  .dark .glass-panel {
+    background: rgba(15, 16, 21, 0.82);
+    backdrop-filter: blur(28px) saturate(140%);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 16px 48px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
 
-.glass-card {
-  background: rgba(255, 255, 255, 0.52);
-  /* No backdrop-filter here: dozens of cards each re-blurring the page behind them on every scroll
-     frame is what tanked the frame rate. The background is nudged more opaque to compensate. */
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
+  .glass-card {
+    background: rgba(255, 255, 255, 0.52);
+    /* No backdrop-filter here: dozens of cards each re-blurring the page behind them on every scroll
+       frame is what tanked the frame rate. The background is nudged more opaque to compensate. */
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-.dark .glass-card {
-  background: rgba(28, 28, 31, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
+  .dark .glass-card {
+    background: rgba(23, 24, 30, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  }
 
-.glass-card:hover {
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
-}
+  .glass-card:hover {
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
 
-.dark .glass-card:hover {
-  background: rgba(38, 38, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  .dark :where(.glass-card):hover {
+    background: rgba(31, 33, 41, 0.9);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
 }
 
 .ambient-orb {
@@ -90,7 +94,7 @@ html.lenis body {
 }
 
 .dark .ambient-orb {
-  opacity: 0.2;
+  opacity: 0.45;
 }
 
 /* Evidence Chat Bubble Styles for Deck & Inspector Drawer */
@@ -100,12 +104,17 @@ html.lenis body {
 }
 
 .dark .bubble-sunny {
-  background-color: #27272a;
+  background-color: #26272e;
   color: #f4f4f5;
 }
 
 .bubble-elizabeth {
   background: linear-gradient(180deg, #1d8cf8 0%, #007aff 100%);
+  color: #ffffff;
+}
+
+.dark .bubble-elizabeth {
+  background: linear-gradient(180deg, #1b74e4 0%, #1462cc 100%);
   color: #ffffff;
 }
 
@@ -199,9 +208,9 @@ mark.search-hit {
 }
 
 .dark mark.search-hit {
-  background: rgba(234, 179, 8, 0.38);
-  color: #fef08a;
-  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.3);
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.28);
 }
 
 /* Suppress per-element CSS transitions while switching themes so thousands of nodes do not

@@ -434,11 +434,11 @@ function TimelineApp() {
   }, []);
 
   return (
-    <div className="relative min-h-screen text-slate-900 dark:text-zinc-100 bg-[#f8fafc] dark:bg-gradient-to-b dark:from-[#141416] dark:via-[#0d0d0f] dark:to-[#070708]">
+    <div className="relative isolate min-h-screen text-slate-900 dark:text-zinc-100 bg-[#f8fafc] dark:bg-[#09090c]">
       {/* Ambient Cleanroom Glass Glow Orbs */}
-      <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 dark:bg-zinc-800/35 -top-32 -left-32"></div>
-      <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 dark:bg-zinc-700/25 top-1/3 -right-24"></div>
-      <div className="ambient-orb w-[360px] h-[360px] sm:w-[750px] sm:h-[750px] bg-rose-100/35 dark:bg-neutral-800/30 -bottom-48 left-1/4"></div>
+      <div className="ambient-orb w-[320px] h-[320px] sm:w-[650px] sm:h-[650px] bg-teal-200/40 dark:bg-teal-500/[0.11] -top-32 -left-32"></div>
+      <div className="ambient-orb w-[280px] h-[280px] sm:w-[550px] sm:h-[550px] bg-amber-100/45 dark:bg-violet-500/[0.09] top-1/3 -right-24"></div>
+      <div className="ambient-orb w-[360px] h-[360px] sm:w-[750px] sm:h-[750px] bg-rose-100/35 dark:bg-rose-500/[0.08] -bottom-48 left-1/4"></div>
 
       {/* Navigation Bar */}
       <Navbar
@@ -474,8 +474,8 @@ function TimelineApp() {
             </span>
           </div>
         ) : error ? (
-          <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center border-rose-300 dark:border-rose-900/60 dark:bg-rose-950/20 break-words">
-            <h3 className="font-semibold text-rose-700 dark:text-rose-400 text-sm mb-1">
+          <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto text-center border-rose-300 dark:border-rose-400/25 dark:bg-rose-500/[0.07] break-words">
+            <h3 className="font-semibold text-rose-700 dark:text-rose-300 text-sm mb-1">
               Failed to load exhibits
             </h3>
             <p className="text-xs text-slate-600 dark:text-zinc-400 mono">{error}</p>
@@ -489,7 +489,7 @@ function TimelineApp() {
                   Filtering by:
                 </span>
                 {selectedDateRange && (
-                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60">
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-white/[0.1] text-white dark:text-zinc-100 text-xs font-medium shadow-sm border border-transparent dark:border-white/[0.15]">
                     <Calendar className="w-3 h-3 text-emerald-400" />
                     <span>
                       {selectedDateRange[0] <= '2005-12' && selectedDateRange[1] <= '2005-12'
@@ -511,14 +511,14 @@ function TimelineApp() {
                   </span>
                 )}
                 {selectedTrack !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60">
+                  <span className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-white/[0.1] text-white dark:text-zinc-100 text-xs font-medium shadow-sm border border-transparent dark:border-white/[0.15]">
                     <span
                       className={`w-2 h-2 rounded-full ${
                         selectedTrack === 'public_representation'
-                          ? 'bg-teal-400 shadow-[0_0_6px_rgba(20,184,166,0.8)]'
+                          ? 'bg-teal-400 shadow-[0_0_6px_rgba(45,212,191,0.55)]'
                           : selectedTrack === 'regulatory'
-                          ? 'bg-violet-400 shadow-[0_0_6px_rgba(139,92,246,0.8)]'
-                          : 'bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.8)]'
+                          ? 'bg-violet-400 shadow-[0_0_6px_rgba(167,139,250,0.55)]'
+                          : 'bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.55)]'
                       }`}
                     />
                     <span>
@@ -543,7 +543,7 @@ function TimelineApp() {
                   return (
                     <span
                       key={actor}
-                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-sm border border-transparent dark:border-zinc-700/60"
+                      className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-white/[0.1] text-white dark:text-zinc-100 text-xs font-medium shadow-sm border border-transparent dark:border-white/[0.15]"
                     >
                       <span>{prof.shortName}</span>
                       <button
@@ -575,16 +575,16 @@ function TimelineApp() {
             {isFeatured && showFeatured && (
               <section
                 aria-label="Curated records overview"
-                className="mb-6 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-none px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="mb-6 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.05)] px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500 dark:bg-teal-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-violet-500 dark:bg-violet-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
                     </span>
-                    <span className="mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 dark:text-zinc-500">
+                    <span className="mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 dark:text-zinc-400">
                       Curated Index / {cards.length} of {totals.records.toLocaleString()} records
                     </span>
                   </div>
@@ -603,10 +603,10 @@ function TimelineApp() {
                       setBrowseAll(true);
                       scrollToTop();
                     }}
-                    className="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer"
+                    className="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white/[0.11] dark:hover:bg-white/[0.18] dark:border dark:border-white/[0.16] text-white dark:text-zinc-100 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
                   >
                     <span>Browse all {totals.records.toLocaleString()} records</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white dark:group-hover:text-zinc-900" />
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white dark:group-hover:text-white" />
                   </button>
                 </div>
               </section>

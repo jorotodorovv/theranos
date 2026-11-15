@@ -25,21 +25,21 @@ export const TIMELINE_TRACKS: TrackOption[] = [
     label: 'Public Representation',
     shortLabel: 'Public',
     description: 'Media, press & public claims',
-    dotColor: 'bg-teal-500',
+    dotColor: 'bg-teal-500 dark:bg-teal-400',
   },
   {
     id: 'regulatory',
     label: 'Regulatory & Audits',
     shortLabel: 'Regulatory',
     description: 'FDA, CMS & inspection audits',
-    dotColor: 'bg-violet-500',
+    dotColor: 'bg-violet-500 dark:bg-violet-400',
   },
   {
     id: 'private_reality',
     label: 'Private Reality',
     shortLabel: 'Private',
     description: 'Internal comms & lab truth',
-    dotColor: 'bg-rose-500',
+    dotColor: 'bg-rose-500 dark:bg-rose-400',
   },
 ];
 
@@ -89,8 +89,8 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex items-center gap-2 pl-3 pr-3.5 py-1.5 rounded-full transition-all border shadow-sm cursor-pointer select-none ${
           isActive
-            ? 'bg-slate-900 dark:bg-zinc-800 text-white border-slate-900 dark:border-zinc-700 ring-2 ring-slate-900/15 dark:ring-white/10'
-            : 'glass-card text-slate-800 dark:text-zinc-200 border-white/90 dark:border-white/10 hover:bg-white dark:hover:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
+            ? 'bg-slate-900 dark:bg-white/[0.14] text-white border-slate-900 dark:border-white/[0.22] ring-2 ring-slate-900/15 dark:ring-white/[0.08]'
+            : 'glass-card text-slate-800 dark:text-zinc-200 border-white/90 dark:border-white/[0.09] hover:bg-white dark:hover:bg-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.16]'
         }`}
       >
         {isActive ? (
@@ -103,7 +103,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
             />
           </span>
         ) : (
-          <GitFork className="w-3.5 h-3.5 text-slate-500" />
+          <GitFork className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
         )}
         <span className="text-xs font-semibold tracking-tight whitespace-nowrap">
           {!isActive ? 'Timeline Path' : currentTrackInfo?.shortLabel ?? 'Timeline Path'}
@@ -115,7 +115,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
               onSelectTrack('all');
             }}
             title="Clear timeline path filter"
-            className="p-0.5 rounded-full hover:bg-white/20 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="p-0.5 rounded-full hover:bg-white/20 dark:hover:bg-white/[0.16] text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </span>
@@ -129,8 +129,8 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2.5 w-[300px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
-          <div className="p-3.5 bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div className="absolute right-0 mt-2.5 w-[300px] max-w-[92vw] max-xl:left-3 max-xl:right-3 sm:max-xl:left-6 sm:max-xl:right-6 max-xl:w-auto max-xl:max-w-none max-xl:top-full max-xl:mt-1 rounded-2xl bg-white dark:bg-[#13151b] border border-slate-200 dark:border-white/[0.1] shadow-2xl z-50 overflow-hidden ring-1 ring-slate-900/10 dark:ring-white/[0.06] animate-in fade-in zoom-in-95 duration-150">
+          <div className="p-3.5 bg-slate-50 dark:bg-[#0d0e13] border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between">
             <div>
               <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 tracking-tight">Timeline Path</h4>
               <p className="text-[10px] mono text-slate-500 dark:text-zinc-400 font-medium">Filter by narrative track</p>
@@ -142,7 +142,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                   onSelectTrack('all');
                   setOpen(false);
                 }}
-                className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors cursor-pointer"
+                className="text-[11px] mono font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-300 dark:hover:text-rose-200 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-400/10 hover:bg-rose-100 dark:hover:bg-rose-400/20 border border-transparent dark:border-rose-400/20 transition-colors cursor-pointer"
               >
                 Reset All
               </button>
@@ -166,27 +166,27 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                   }}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer ${
                     selected
-                      ? 'bg-slate-900 dark:bg-zinc-800 text-white border border-slate-800 dark:border-zinc-700'
-                      : 'hover:bg-slate-50 dark:hover:bg-zinc-800/60 text-slate-900 dark:text-zinc-100 border border-transparent hover:border-slate-200 dark:hover:border-zinc-700'
+                      ? 'bg-slate-900 dark:bg-white/[0.11] text-white border border-slate-800 dark:border-white/[0.18]'
+                      : 'hover:bg-slate-50 dark:hover:bg-white/[0.05] text-slate-900 dark:text-zinc-100 border border-transparent hover:border-slate-200 dark:hover:border-white/[0.09]'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {track.id === 'all' ? (
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100 dark:bg-zinc-800'
+                          selected ? 'bg-slate-800 dark:bg-white/[0.12] ring-1 ring-white/20' : 'bg-slate-100 dark:bg-white/[0.07]'
                         }`}
                       >
                         <div className="flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                          <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-teal-500 dark:bg-teal-400" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-violet-500 dark:bg-violet-400" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
                         </div>
                       </div>
                     ) : (
                       <span
                         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-slate-800 ring-1 ring-white/20' : 'bg-slate-100 dark:bg-zinc-800'
+                          selected ? 'bg-slate-800 dark:bg-white/[0.12] ring-1 ring-white/20' : 'bg-slate-100 dark:bg-white/[0.07]'
                         }`}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full ${track.dotColor}`} />
@@ -196,7 +196,7 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                       <div className="text-sm font-bold leading-tight">{track.label}</div>
                       <div
                         className={`text-[11px] font-medium truncate ${
-                          selected ? 'text-slate-300' : 'text-slate-500 dark:text-zinc-400'
+                          selected ? 'text-slate-300 dark:text-zinc-300' : 'text-slate-500 dark:text-zinc-400'
                         }`}
                       >
                         {track.description}
@@ -208,8 +208,8 @@ export const TimelinePathFilter: React.FC<TimelinePathFilterProps> = ({
                       <span
                         className={`text-[10px] mono font-semibold px-2 py-0.5 rounded-full border ${
                           selected
-                            ? 'bg-slate-800 text-slate-300 border-slate-700'
-                            : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                            ? 'bg-slate-800 dark:bg-white/[0.12] text-slate-300 dark:text-zinc-200 border-slate-700 dark:border-white/[0.16]'
+                            : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-white/[0.1]'
                         }`}
                       >
                         {count.toLocaleString()}

@@ -31,9 +31,9 @@ interface ColLayout {
 }
 /** Stack order bottom -> top; colors match the three evidence columns below. */
 const TRACK_SEGMENTS = [
-  { key: 'private_reality', label: 'Private', bar: 'bg-rose-500', dim: 'bg-rose-200' },
-  { key: 'public_representation', label: 'Public', bar: 'bg-teal-500', dim: 'bg-teal-200' },
-  { key: 'regulatory', label: 'Regulatory', bar: 'bg-violet-500', dim: 'bg-violet-200' },
+  { key: 'private_reality', label: 'Private', bar: 'bg-rose-500 dark:bg-rose-400/80', dim: 'bg-rose-200' },
+  { key: 'public_representation', label: 'Public', bar: 'bg-teal-500 dark:bg-teal-400/75', dim: 'bg-teal-200' },
+  { key: 'regulatory', label: 'Regulatory', bar: 'bg-violet-500 dark:bg-violet-400/80', dim: 'bg-violet-200' },
 ] as const;
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -488,13 +488,13 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
       if (sum <= 0) return [];
       const segments = [];
       if (privateCount > 0) {
-        segments.push({ key: "private_reality", count: privateCount, pct: (privateCount / sum) * 100, bar: "bg-rose-500" });
+        segments.push({ key: "private_reality", count: privateCount, pct: (privateCount / sum) * 100, bar: "bg-rose-500 dark:bg-rose-400/80" });
       }
       if (publicCount > 0) {
-        segments.push({ key: "public_representation", count: publicCount, pct: (publicCount / sum) * 100, bar: "bg-teal-500" });
+        segments.push({ key: "public_representation", count: publicCount, pct: (publicCount / sum) * 100, bar: "bg-teal-500 dark:bg-teal-400/75" });
       }
       if (regulatoryCount > 0) {
-        segments.push({ key: "regulatory", count: regulatoryCount, pct: (regulatoryCount / sum) * 100, bar: "bg-violet-500" });
+        segments.push({ key: "regulatory", count: regulatoryCount, pct: (regulatoryCount / sum) * 100, bar: "bg-violet-500 dark:bg-violet-400/80" });
       }
       return segments;
     },
@@ -539,13 +539,13 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
     const segments = [];
     if (trackSum > 0) {
       if (privateCount > 0) {
-        segments.push({ key: "private_reality", count: privateCount, pct: (privateCount / trackSum) * 100, bar: "bg-rose-500" });
+        segments.push({ key: "private_reality", count: privateCount, pct: (privateCount / trackSum) * 100, bar: "bg-rose-500 dark:bg-rose-400/80" });
       }
       if (publicCount > 0) {
-        segments.push({ key: "public_representation", count: publicCount, pct: (publicCount / trackSum) * 100, bar: "bg-teal-500" });
+        segments.push({ key: "public_representation", count: publicCount, pct: (publicCount / trackSum) * 100, bar: "bg-teal-500 dark:bg-teal-400/75" });
       }
       if (regulatoryCount > 0) {
-        segments.push({ key: "regulatory", count: regulatoryCount, pct: (regulatoryCount / trackSum) * 100, bar: "bg-violet-500" });
+        segments.push({ key: "regulatory", count: regulatoryCount, pct: (regulatoryCount / trackSum) * 100, bar: "bg-violet-500 dark:bg-violet-400/80" });
       }
     }
 
@@ -580,7 +580,7 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
     >
       <div
         ref={cardRef}
-        className="w-full glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 dark:border-white/10 shadow-sm relative select-none"
+        className="w-full glass-panel rounded-2xl p-4 sm:p-6 border border-white/80 dark:border-white/[0.08] shadow-sm relative select-none"
       >
         {/* Top Controls Bar */}
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs mono text-slate-500 dark:text-zinc-400 mb-3 sm:mb-5 gap-2 sm:gap-3 min-h-[32px]">
@@ -600,9 +600,9 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                       >
                         {activeRange && (
                           <>
-                            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
+                            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-white/[0.14] text-white border border-transparent dark:border-white/[0.2] font-medium shadow-sm flex items-center gap-1.5 tabular-nums transition-all duration-150">
                               <span>Showing {displayLabel}</span>
-                              <span className="text-slate-400 font-normal">
+                              <span className="text-slate-400 dark:text-zinc-300 font-normal">
                                 ({selectedExhibitsCount.toLocaleString()}{' '}
                                 {selectedExhibitsCount === 1 ? 'record' : 'records'})
                               </span>
@@ -615,7 +615,7 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                             <button
                               type="button"
                               onClick={clearSelection}
-                              className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+                              className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/[0.07] hover:bg-slate-300 dark:hover:bg-white/[0.13] text-slate-700 dark:text-zinc-200 border border-transparent dark:border-white/[0.1] transition-colors flex items-center gap-1 cursor-pointer shrink-0"
                               title="Reset date filter"
                             >
                               <span>Reset</span>
@@ -626,7 +626,7 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                       </div>
 
                       {!activeRange && (
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 transition-opacity duration-200">
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400 border border-transparent dark:border-white/[0.07] transition-opacity duration-200">
                           <span className="hidden sm:inline">Drag across or click two months to select range</span>
                           <span className="sm:hidden">Drag or tap months · tap a year</span>
                         </span>
@@ -648,10 +648,10 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                             }}
                             className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-all cursor-pointer ${
                               isCurrent
-                                ? 'bg-slate-900 dark:bg-zinc-800 text-white shadow-xs font-semibold ring-1 ring-slate-800 dark:ring-zinc-700'
+                                ? 'bg-slate-900 dark:bg-white/[0.14] text-white shadow-xs font-semibold ring-1 ring-slate-800 dark:ring-white/[0.22]'
                                 : isAnyTrackFiltered
-                                ? 'text-slate-400 opacity-60 hover:opacity-100 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
+                                ? 'text-slate-400 dark:text-zinc-500 opacity-60 hover:opacity-100 hover:bg-slate-100 dark:hover:bg-white/[0.06]'
+                                : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06]'
                             }`}
                             title={isCurrent ? `Active: ${t.label} path (Click to show all)` : `Filter to ${t.label} path`}
                           >
@@ -667,7 +667,7 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                             e.stopPropagation();
                             setSelectedTrack?.('all');
                           }}
-                          className="text-[9px] font-semibold text-rose-600 hover:text-rose-700 underline ml-1 cursor-pointer"
+                          className="text-[9px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300 underline ml-1 cursor-pointer"
                         >
                           Show all
                         </button>
@@ -683,10 +683,10 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                     <div
                       ref={bubbleRef}
                       style={{ opacity: 0, pointerEvents: 'none' }}
-                      className="absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-zinc-800 text-white text-[10px] mono font-medium shadow-md border border-transparent dark:border-zinc-700 flex items-center gap-1.5 transition-[opacity,transform] duration-150 ease-out will-change-transform"
+                      className="absolute -top-3 left-0 z-30 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-slate-900 dark:bg-[#1a1c24] text-white text-[10px] mono font-medium shadow-md border border-transparent dark:border-white/[0.14] flex items-center gap-1.5 transition-[opacity,transform] duration-150 ease-out will-change-transform"
                     >
                       <span ref={bubbleLabelRef} />
-                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-400 dark:text-zinc-500">•</span>
                       <span ref={bubbleCountRef} className="text-slate-300" />
                     </div>
 
@@ -731,15 +731,15 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                                 ? `${
                                     activeRange && !isPre2006Active
                                       ? "opacity-30"
-                                      : "opacity-100 group-hover/bar:brightness-90"
+                                      : "opacity-100 group-hover/bar:brightness-90 dark:group-hover/bar:brightness-110"
                                   } ${
                                     isPre2006Active
-                                      ? "shadow-md ring-2 ring-slate-400/40"
+                                      ? "shadow-md ring-2 ring-slate-400/40 dark:ring-white/45"
                                       : ""
                                   }`
                                 : activeRange && !isPre2006Active
-                                ? "bg-slate-200/30 dark:bg-zinc-800/40 opacity-20"
-                                : "bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400"
+                                ? "bg-slate-200/30 dark:bg-white/[0.05] opacity-20"
+                                : "bg-slate-300/60 dark:bg-white/[0.08] group-hover/bar:bg-slate-400 dark:group-hover/bar:bg-white/[0.2]"
                             }`}
                           >
                             {pre2006Stats.segments.map((seg) => (
@@ -778,15 +778,15 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                                       ? `${
                                           yrDimmed
                                             ? "opacity-30"
-                                            : "opacity-100 group-hover/bar:brightness-90"
+                                            : "opacity-100 group-hover/bar:brightness-90 dark:group-hover/bar:brightness-110"
                                         } ${
                                           isPre2006Active
-                                            ? "shadow-md ring-2 ring-slate-400/40"
+                                            ? "shadow-md ring-2 ring-slate-400/40 dark:ring-white/45"
                                             : ""
                                         }`
                                       : yrDimmed
-                                      ? "bg-slate-200/30 dark:bg-zinc-800/40 opacity-20"
-                                      : "bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400"
+                                      ? "bg-slate-200/30 dark:bg-white/[0.05] opacity-20"
+                                      : "bg-slate-300/60 dark:bg-white/[0.08] group-hover/bar:bg-slate-400 dark:group-hover/bar:bg-white/[0.2]"
                                   }`}
                                 >
                                   {yrSegments.map((seg) => (
@@ -837,12 +837,12 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                                 }}
                                 className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-[opacity,filter,background-color] duration-150 ease-out ${
                                   yearCount > 0
-                                    ? `${yearDimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
-                                        isYearSelected ? 'shadow-md ring-2 ring-slate-400/40' : ''
+                                    ? `${yearDimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90 dark:group-hover/bar:brightness-110'} ${
+                                        isYearSelected ? 'shadow-md ring-2 ring-slate-400/40 dark:ring-white/45' : ''
                                       }`
                                     : yearDimmed
-                                    ? 'bg-slate-200/30 dark:bg-zinc-800/40 opacity-20'
-                                    : 'bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400'
+                                    ? 'bg-slate-200/30 dark:bg-white/[0.05] opacity-20'
+                                    : 'bg-slate-300/60 dark:bg-white/[0.08] group-hover/bar:bg-slate-400 dark:group-hover/bar:bg-white/[0.2]'
                                 }`}
                               >
                                 {yearSegments.map((seg) => (
@@ -879,12 +879,12 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                                       style={{ height: `${heightPercent}%`, minHeight: '2px' }}
                                       className={`w-full rounded-t-sm overflow-hidden flex flex-col-reverse transition-[opacity,filter,background-color] duration-150 ease-out ${
                                         count > 0
-                                          ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90'} ${
-                                              inSelection ? 'shadow-md ring-2 ring-slate-400/40' : ''
+                                          ? `${dimmed ? 'opacity-30' : 'opacity-100 group-hover/bar:brightness-90 dark:group-hover/bar:brightness-110'} ${
+                                              inSelection ? 'shadow-md ring-2 ring-slate-400/40 dark:ring-white/45' : ''
                                             }`
                                           : dimmed
-                                          ? 'bg-slate-200/30 dark:bg-zinc-800/40 opacity-20'
-                                          : 'bg-slate-300/60 dark:bg-zinc-700/60 group-hover/bar:bg-slate-400'
+                                          ? 'bg-slate-200/30 dark:bg-white/[0.05] opacity-20'
+                                          : 'bg-slate-300/60 dark:bg-white/[0.08] group-hover/bar:bg-slate-400 dark:group-hover/bar:bg-white/[0.2]'
                                       }`}
                                     >
                                       {segments.map((seg) => (
@@ -917,8 +917,8 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                           }}
                           className={`text-[10px] sm:text-xs mono font-semibold transition-[transform,background-color,color,box-shadow] cursor-pointer px-0 md:px-2.5 py-2 sm:py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
                             isPre2006Active
-                              ? "bg-slate-900 dark:bg-zinc-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-zinc-700"
-                              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800"
+                              ? "bg-slate-900 dark:bg-white/[0.14] text-white shadow-sm ring-1 ring-slate-800 dark:ring-white/[0.22]"
+                              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05]"
                           }`}
                           title={`Click to filter to records from 2000-2005 (${pre2006Stats.total.toLocaleString()} records)`}
                         >
@@ -950,10 +950,10 @@ const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
                               }}
                               className={`text-[10px] sm:text-xs mono font-semibold transition-[transform,background-color,color,box-shadow] cursor-pointer px-0 md:px-2.5 py-2 sm:py-1 rounded-md flex items-center justify-center gap-1.5 w-full hover:scale-105 active:scale-95 ${
                                 isYearFullySelected
-                                  ? 'bg-slate-900 dark:bg-zinc-800 text-white shadow-sm ring-1 ring-slate-800 dark:ring-zinc-700'
+                                  ? 'bg-slate-900 dark:bg-white/[0.14] text-white shadow-sm ring-1 ring-slate-800 dark:ring-white/[0.22]'
                                   : isYearPartiallySelected
-                                  ? 'bg-slate-200 dark:bg-zinc-800 text-slate-900 dark:text-white font-bold'
-                                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800'
+                                  ? 'bg-slate-200 dark:bg-white/[0.08] text-slate-900 dark:text-zinc-100 font-bold ring-1 ring-transparent dark:ring-white/[0.12]'
+                                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05]'
                               }`}
                               title={
                                 ERA_MILESTONES[yr]

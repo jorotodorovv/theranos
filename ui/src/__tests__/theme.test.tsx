@@ -4,6 +4,9 @@ import { renderToString } from "react-dom/server";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useViewTransitionTheme } from "../components/theme-toggle";
 import { Navbar } from "../components/Navbar";
+import { EvidenceDeck } from "../components/EvidenceDeck";
+import { ForensicInspectorDrawer } from "../components/ForensicInspectorDrawer";
+import { hydrateTracksFromDb, TRACK_DEFINITIONS } from "../utils/exhibitTypes";
 import { getInitialTheme } from "../hooks/useTheme";
 import fs from "fs";
 import path from "path";
@@ -178,5 +181,144 @@ describe("ThemeToggle and Dark Mode Support", () => {
     } finally {
       globalThis.document = originalDocument;
     }
+  });
+
+  it("layers glass utilities in index.css so dark utility borders and hover borders are never overridden", () => {
+    const indexCssPath = path.resolve(__dirname, "../index.css");
+    const css = fs.readFileSync(indexCssPath, "utf-8");
+    const layerStart = css.indexOf("@layer components {");
+    expect(layerStart).toBeGreaterThan(-1);
+    const panelPos = css.indexOf(".dark .glass-panel", layerStart);
+    const cardPos = css.indexOf(".dark .glass-card", layerStart);
+    const hoverPos = css.indexOf(".dark :where(.glass-card):hover", layerStart);
+    expect(panelPos).toBeGreaterThan(layerStart);
+    expect(cardPos).toBeGreaterThan(layerStart);
+    expect(hoverPos).toBeGreaterThan(layerStart);
+    expect(css).toContain("rgba(31, 33, 41, 0.9)");
+  });
+
+  it("hydrates legacy DB tracks with dark-mode utility classes without losing existing ones", () => {
+    const originalRegulatory = { ...TRACK_DEFINITIONS.regulatory };
+    try {
+      hydrateTracksFromDb([
+        {
+          id: "regulatory",
+          label: "Regulatory & Audits",
+          shortLabel: "Regulatory",
+          badgeClass: "bg-amber-50 border-amber-200 text-amber-800",
+          cardBadgeClass: "bg-violet-50/80 border-violet-200/70 text-violet-700",
+          hoverBorderClass: "hover:border-violet-500/60",
+          barColor: "#f59e0b",
+          sortOrder: 2,
+        },
+      ]);
+
+      expect(TRACK_DEFINITIONS.regulatory.badgeClass).toContain("dark:bg-violet-400/10");
+      expect(TRACK_DEFINITIONS.regulatory.badgeClass).toContain("dark:text-violet-300");
+      expect(TRACK_DEFINITIONS.regulatory.cardBadgeClass).toContain("dark:border-violet-400/20");
+      expect(TRACK_DEFINITIONS.regulatory.hoverBorderClass).toContain("dark:hover:border-violet-400/45");
+    } finally {
+      TRACK_DEFINITIONS.regulatory = originalRegulatory;
+    }
+  });
+
+  it("renders harmonized dark mode classes in EvidenceDeck track cards and switch buttons", () => {
+    const html = renderToString(
+      <EvidenceDeck
+        cards={[]}
+        trackTotals={{
+          public_representation: { records: 10, cards: 5, exhibits: 2 },
+          regulatory: { records: 8, cards: 4, exhibits: 2 },
+          private_reality: { records: 12, cards: 6, exhibits: 3 },
+        }}
+        onSelectCard={() => {}}
+        selectedTrack="public_representation"
+      />
+    );
+
+    expect(html).toContain("dark:bg-[#191d24]");
+    expect(html).toContain("dark:bg-violet-400/10");
+    expect(html).toContain("dark:border-violet-400/25");
+    expect(html).toContain("dark:bg-rose-400/10");
+  });
+
+  it("renders dark-mode text, attachment badges, and matching iMessage SVG tail fills in ForensicInspectorDrawer", () => {
+    const docHtml = renderToString(
+      <ForensicInspectorDrawer
+        onClose={() => {}}
+        data={{
+          exhibit: "TX-900",
+          page: 12,
+          title: "Standalone Court Filing",
+          text: "Filing excerpt",
+          from: "Elizabeth Holmes",
+          to: "Board",
+          channel: "document",
+          track: "regulatory",
+        }}
+      />
+    );
+    expect(docHtml).toContain("dark:text-zinc-100");
+    expect(docHtml).toContain("dark:bg-[#0d0e13]/90");
+
+    const emailWithAttachmentHtml = renderToString(
+      <ForensicInspectorDrawer
+        onClose={() => {}}
+        data={{
+          exhibit: "TX-143",
+          page: 3,
+          title: "Financial projections",
+          text: "See attached workbook.",
+          from: "Elizabeth Holmes",
+          to: "Sunny Balwani",
+          channel: "email",
+          track: "private_reality",
+          attachment: {
+            filename: "model.xlsx",
+            url: "attachments/model.xlsx",
+            type: "xlsx",
+            size: "120 KB",
+          },
+        }}
+      />
+    );
+    expect(emailWithAttachmentHtml).toContain("dark:text-zinc-100");
+    expect(emailWithAttachmentHtml).toContain("dark:bg-emerald-500/20");
+
+    const chatHtml = renderToString(
+      <ForensicInspectorDrawer
+        onClose={() => {}}
+        data={{
+          exhibit: "TX-5387",
+          page: 1,
+          title: "iMessage session",
+          text: "First",
+          from: "Elizabeth Holmes",
+          to: "Sunny Balwani",
+          channel: "imessage",
+          track: "private_reality",
+          messages: [
+            {
+              from: "Elizabeth Holmes",
+              to: ["Sunny Balwani"],
+              timestamp_utc: "2015-01-01T10:00:00Z",
+              display_time: "Jan 1, 2015 • 10:00 AM",
+              text: "Outgoing message",
+              page: 1,
+            },
+            {
+              from: "Sunny Balwani",
+              to: ["Elizabeth Holmes"],
+              timestamp_utc: "2015-01-01T10:01:00Z",
+              display_time: "Jan 1, 2015 • 10:01 AM",
+              text: "Incoming message",
+              page: 1,
+            },
+          ],
+        }}
+      />
+    );
+    expect(chatHtml).toContain("dark:fill-[#1462cc]");
+    expect(chatHtml).toContain("dark:fill-[#26272e]");
   });
 });
