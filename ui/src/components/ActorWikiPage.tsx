@@ -111,19 +111,19 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
   };
 
   const categoryColor: Record<string, string> = {
-    Executive: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border-rose-200 dark:border-rose-900',
-    'Board Member': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900',
-    Whistleblower: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900',
-    'Key Witness': 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-900',
-    'Legal & Regulatory': 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border-purple-200 dark:border-purple-900',
-    Journalist: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 border-sky-200 dark:border-sky-900',
-    Partner: 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300 border-teal-200 dark:border-teal-900',
-    'Scientist & Staff': 'bg-slate-100 text-slate-800 dark:bg-zinc-800 dark:text-zinc-200 border-slate-200 dark:border-zinc-700',
+    Executive: 'bg-rose-100 text-rose-800 dark:bg-rose-400/10 dark:text-rose-300 border-rose-200 dark:border-rose-400/25',
+    'Board Member': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-400/10 dark:text-indigo-300 border-indigo-200 dark:border-indigo-400/25',
+    Whistleblower: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300 border-emerald-200 dark:border-emerald-400/25',
+    'Key Witness': 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300 border-amber-200 dark:border-amber-400/25',
+    'Legal & Regulatory': 'bg-purple-100 text-purple-800 dark:bg-purple-400/10 dark:text-purple-300 border-purple-200 dark:border-purple-400/25',
+    Journalist: 'bg-sky-100 text-sky-800 dark:bg-sky-400/10 dark:text-sky-300 border-sky-200 dark:border-sky-400/25',
+    Partner: 'bg-teal-100 text-teal-800 dark:bg-teal-400/10 dark:text-teal-300 border-teal-200 dark:border-teal-400/25',
+    'Scientist & Staff': 'bg-slate-100 text-slate-800 dark:bg-white/[0.06] dark:text-zinc-200 border-slate-200 dark:border-white/[0.1]',
   };
 
   const badgeClass =
     categoryColor[entry.category] ||
-    'bg-slate-100 text-slate-800 dark:bg-zinc-800 dark:text-zinc-200 border-slate-200 dark:border-zinc-700';
+    'bg-slate-100 text-slate-800 dark:bg-white/[0.06] dark:text-zinc-200 border-slate-200 dark:border-white/[0.1]';
 
   return (
     <div
@@ -133,17 +133,17 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
       data-testid="actor-wiki-page"
       data-lenis-prevent
       tabIndex={-1}
-      className={`fixed inset-0 z-[60] bg-white dark:bg-zinc-950 overflow-y-auto overscroll-contain touch-pan-y antialiased select-text ${className}`}
+      className={`fixed inset-0 z-[60] bg-white dark:bg-[#09090c] overflow-y-auto overscroll-contain touch-pan-y antialiased select-text ${className}`}
     >
       {/* Top Sticky Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-slate-200/90 dark:border-zinc-800 px-4 sm:px-6 py-3 transition-colors">
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#09090c]/88 backdrop-blur-md border-b border-slate-200/90 dark:border-white/[0.08] px-4 sm:px-6 py-3 transition-colors">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onClose}
               data-testid="actor-wiki-back-button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white border border-transparent dark:border-white/[0.09] text-xs font-medium transition-colors cursor-pointer shrink-0"
               title="Return to Exhibit Details"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
               type="button"
               onClick={onClose}
               data-testid="actor-wiki-close-button"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
               aria-label="Close Actor Wiki"
             >
               <X className="w-5 h-5" />
@@ -183,13 +183,13 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Hero Title Section */}
-        <div className="border-b border-slate-200 dark:border-zinc-800 pb-6 mb-8">
+        <div className="border-b border-slate-200 dark:border-white/[0.08] pb-6 mb-8">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="text-xs mono uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-semibold">
               HISTORICAL ACTOR DOSSIER
             </span>
             {entry.courtCase && (
-              <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+              <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/[0.09]">
                 U.S. DISTRICT COURT (N.D. CAL.)
               </span>
             )}
@@ -223,8 +223,8 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
               onClick={() => scrollToSection(sec.id)}
               className={`px-3 py-1.5 rounded-full border whitespace-nowrap transition-colors cursor-pointer ${
                 activeSection === sec.id
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 font-semibold'
-                  : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white/[0.14] dark:text-white dark:border-white/[0.22] font-semibold'
+                  : 'bg-white dark:bg-white/[0.04] text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-200'
               }`}
             >
               {sec.label}
@@ -244,7 +244,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
             </section>
 
             {/* 2. Biography & Early Life */}
-            <section id="biography" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+            <section id="biography" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
               <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 <span>Biography &amp; Background</span>
@@ -256,18 +256,18 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 
             {/* 3. Key Achievements & Honors */}
             {entry.keyAchievements && entry.keyAchievements.length > 0 && (
-              <section id="achievements" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+              <section id="achievements" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
                 <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <Award className="w-5 h-5 text-amber-500" />
+                  <Award className="w-5 h-5 text-amber-500 dark:text-amber-400" />
                   <span>Key Achievements &amp; Highlights</span>
                 </h2>
                 <ul className="space-y-2.5">
                   {entry.keyAchievements.map((item, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800/80 text-sm sm:text-[15px] leading-snug"
+                      className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] text-sm sm:text-[15px] leading-snug"
                     >
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0 mt-1.5" />
+                      <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0 mt-1.5" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -276,7 +276,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
             )}
 
             {/* 4. Role & History at Theranos */}
-            <section id="history" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+            <section id="history" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
               <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
                 <span>Role at Theranos &amp; Internal History</span>
@@ -287,9 +287,9 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
             </section>
 
             {entry.downfallAndScandal && (
-              <section id="downfall" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+              <section id="downfall" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
                 <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <AlertCircle className="w-5 h-5 text-rose-500" />
+                  <AlertCircle className="w-5 h-5 text-rose-500 dark:text-rose-400" />
                   <span>The Downfall &amp; Regulatory Investigations</span>
                 </h2>
                 <div className="text-sm sm:text-base leading-relaxed space-y-3 text-slate-700 dark:text-zinc-300">
@@ -300,13 +300,13 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 
             {/* 6. Trial Proceedings & Legal Convictions */}
             {(entry.courtCase || entry.trialStatus || entry.criminalVerdict || entry.sentence || entry.trialAndLegal) && (
-              <section id="trial" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+              <section id="trial" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
                 <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                   <Scale className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                   <span>Federal Criminal Trial, Verdict &amp; Legal Outcome</span>
                 </h2>
                 {(entry.courtCase || entry.trialStatus || entry.criminalVerdict || entry.sentence || entry.currentStatus) && (
-                  <div className="p-4 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-900/60 space-y-2 text-xs sm:text-sm">
+                  <div className="p-4 rounded-xl bg-purple-50/60 dark:bg-purple-400/[0.07] border border-purple-200/80 dark:border-purple-400/20 space-y-2 text-xs sm:text-sm">
                     {entry.courtCase && (
                       <div className="font-semibold text-purple-900 dark:text-purple-300 mono text-xs">
                         {entry.courtCase}
@@ -328,7 +328,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
                       </div>
                     )}
                     {entry.currentStatus && (
-                      <div className="text-slate-800 dark:text-zinc-200 pt-1 border-t border-purple-200/60 dark:border-purple-900/40">
+                      <div className="text-slate-800 dark:text-zinc-200 pt-1 border-t border-purple-200/60 dark:border-purple-400/15">
                         <strong className="text-purple-900 dark:text-purple-300">Incarceration / Location:</strong> {entry.currentStatus}
                       </div>
                     )}
@@ -344,16 +344,16 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 
             {/* 7. Famous Quotes & Courtroom Statements */}
             {entry.famousQuotes && entry.famousQuotes.length > 0 && (
-              <section id="quotes" className="space-y-4 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+              <section id="quotes" className="space-y-4 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
                 <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <Quote className="w-5 h-5 text-indigo-500" />
+                  <Quote className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
                   <span>Notable Quotes &amp; Courtroom Transcripts</span>
                 </h2>
                 <div className="space-y-3">
                   {entry.famousQuotes.map((q, idx) => (
                     <blockquote
                       key={idx}
-                      className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xs border-l-4 border-l-indigo-500 space-y-2"
+                      className="p-4 rounded-xl bg-white dark:bg-[#13151b]/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs border-l-4 border-l-indigo-500 dark:border-l-indigo-400 space-y-2"
                     >
                       <p className="text-sm sm:text-[15px] italic text-slate-800 dark:text-zinc-200 font-serif leading-relaxed">
                         &ldquo;{q.quote}&rdquo;
@@ -370,7 +370,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 
             {/* 8. Key Trial Exhibits in Archive */}
             {entry.keyExhibits && entry.keyExhibits.length > 0 && (
-              <section id="exhibits" className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-900 scroll-mt-20">
+              <section id="exhibits" className="space-y-3 pt-4 border-t border-slate-100 dark:border-white/[0.07] scroll-mt-20">
                 <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                   <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   <span>Key Admitted Exhibits in Archive</span>
@@ -379,7 +379,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
                   {entry.keyExhibits.map((exh, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 p-3 rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs mono text-slate-700 dark:text-zinc-300"
+                      className="flex items-center gap-2 p-3 rounded-lg bg-slate-50 dark:bg-[#13151b]/90 border border-slate-200 dark:border-white/[0.08] text-xs mono text-slate-700 dark:text-zinc-300"
                     >
                       <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span className="truncate">{exh}</span>
@@ -392,9 +392,9 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
 
           {/* RIGHT COLUMN: WIKIPEDIA-STYLE INFOBOX CARD (4 Columns) */}
           <aside className="lg:col-span-4 order-1 lg:order-2">
-            <div className="sticky top-20 rounded-2xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="sticky top-20 rounded-2xl bg-slate-50 dark:bg-[#13151b]/95 border border-slate-200 dark:border-white/[0.08] p-4 sm:p-5 shadow-sm space-y-4">
               {/* Infobox Header */}
-              <div className="text-center pb-3 border-b border-slate-200 dark:border-zinc-800">
+              <div className="text-center pb-3 border-b border-slate-200 dark:border-white/[0.08]">
                 <h3 className="font-serif font-bold text-lg sm:text-xl text-slate-900 dark:text-zinc-100">
                   {entry.name}
                 </h3>
@@ -404,7 +404,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
               </div>
 
               {/* Portrait Photo with Fallback to Initials */}
-              <div className="relative aspect-square rounded-xl overflow-hidden bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center shadow-inner">
+              <div className="relative aspect-square rounded-xl overflow-hidden bg-white dark:bg-[#09090c] border border-slate-200 dark:border-white/[0.09] flex items-center justify-center shadow-inner">
                 {hasPhoto ? (
                   <img
                     src={resolvedPhoto}
@@ -430,7 +430,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
               </div>
 
               {/* Quick Facts Dossier Table */}
-              <div className="text-xs divide-y divide-slate-200/80 dark:divide-zinc-800">
+              <div className="text-xs divide-y divide-slate-200/80 dark:divide-white/[0.07]">
                 <div className="py-2 flex justify-between gap-2">
                   <span className="font-semibold text-slate-500 dark:text-zinc-400 shrink-0">
                     Category:
@@ -531,7 +531,7 @@ export const ActorWikiPage: React.FC<ActorWikiPageProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+                className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white/[0.11] dark:hover:bg-white/[0.18] dark:border dark:border-white/[0.16] dark:text-zinc-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Return to Exhibit Details</span>

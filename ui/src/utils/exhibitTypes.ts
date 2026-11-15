@@ -32,9 +32,9 @@ export const TRACK_DEFINITIONS: Record<string, TrackCatalogItem> = {
     id: 'public_representation',
     label: 'Public Representation',
     shortLabel: 'Public',
-    badgeClass: 'bg-teal-50 border-teal-200 text-teal-800',
-    cardBadgeClass: 'bg-teal-50/80 border-teal-200/70 text-teal-700',
-    hoverBorderClass: 'hover:border-teal-500/60',
+    badgeClass: 'bg-teal-50 border-teal-200 text-teal-800 dark:bg-teal-400/10 dark:border-teal-400/25 dark:text-teal-300',
+    cardBadgeClass: 'bg-teal-50/80 border-teal-200/70 text-teal-700 dark:bg-teal-400/10 dark:border-teal-400/20 dark:text-teal-300',
+    hoverBorderClass: 'hover:border-teal-500/60 dark:hover:border-teal-400/45',
     barColor: '#14b8a6',
     sortOrder: 1,
   },
@@ -42,9 +42,9 @@ export const TRACK_DEFINITIONS: Record<string, TrackCatalogItem> = {
     id: 'regulatory',
     label: 'Regulatory & Audits',
     shortLabel: 'Regulatory',
-    badgeClass: 'bg-amber-50 border-amber-200 text-amber-800',
-    cardBadgeClass: 'bg-violet-50/80 border-violet-200/70 text-violet-700',
-    hoverBorderClass: 'hover:border-violet-500/60',
+    badgeClass: 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-violet-400/10 dark:border-violet-400/25 dark:text-violet-300',
+    cardBadgeClass: 'bg-violet-50/80 border-violet-200/70 text-violet-700 dark:bg-violet-400/10 dark:border-violet-400/20 dark:text-violet-300',
+    hoverBorderClass: 'hover:border-violet-500/60 dark:hover:border-violet-400/45',
     barColor: '#f59e0b',
     sortOrder: 2,
   },
@@ -52,21 +52,34 @@ export const TRACK_DEFINITIONS: Record<string, TrackCatalogItem> = {
     id: 'private_reality',
     label: 'Private Reality',
     shortLabel: 'Private',
-    badgeClass: 'bg-rose-50 border-rose-200 text-rose-800',
-    cardBadgeClass: 'bg-rose-50/80 border-rose-200/70 text-rose-700',
-    hoverBorderClass: 'hover:border-rose-500/60',
+    badgeClass: 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-400/10 dark:border-rose-400/25 dark:text-rose-300',
+    cardBadgeClass: 'bg-rose-50/80 border-rose-200/70 text-rose-700 dark:bg-rose-400/10 dark:border-rose-400/20 dark:text-rose-300',
+    hoverBorderClass: 'hover:border-rose-500/60 dark:hover:border-rose-400/45',
     barColor: '#f43f5e',
     sortOrder: 3,
   },
 };
 
+function mergeDarkClasses(incoming: string | undefined, fallback: string | undefined): string {
+  const base = incoming || fallback || '';
+  if (!fallback || /\bdark:/.test(base)) return base;
+  const darkTokens = fallback
+    .split(/\s+/)
+    .filter((token) => token.startsWith('dark:'));
+  return darkTokens.length > 0 ? `${base} ${darkTokens.join(' ')}`.trim() : base;
+}
+
 export function hydrateTracksFromDb(tracks: TrackCatalogItem[] | undefined): void {
   if (!tracks || tracks.length === 0) return;
   for (const t of tracks) {
     if (t.id) {
+      const defaults = TRACK_DEFINITIONS[t.id];
       TRACK_DEFINITIONS[t.id] = {
-        ...(TRACK_DEFINITIONS[t.id] || {}),
+        ...(defaults || {}),
         ...t,
+        badgeClass: mergeDarkClasses(t.badgeClass, defaults?.badgeClass),
+        cardBadgeClass: mergeDarkClasses(t.cardBadgeClass, defaults?.cardBadgeClass),
+        hoverBorderClass: mergeDarkClasses(t.hoverBorderClass, defaults?.hoverBorderClass),
       };
     }
   }

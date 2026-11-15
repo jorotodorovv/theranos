@@ -77,7 +77,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
         tabIndex={0}
         aria-expanded={false}
         aria-label="Expand Involved Custodians & Witnesses"
-        className={`glass-card rounded-2xl border border-white/90 dark:border-zinc-800 p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 dark:hover:border-zinc-700 shadow-xs group select-none ${className}`}
+        className={`glass-card rounded-2xl border border-white/90 dark:border-white/[0.08] p-4 sm:p-4.5 mb-5 transition-all cursor-pointer hover:border-slate-300 dark:hover:border-white/[0.16] shadow-xs group select-none ${className}`}
       >
         {/* Header Row */}
         <div className="flex items-center justify-between gap-3">
@@ -85,7 +85,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
             <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
               INVOLVED CUSTODIANS & WITNESSES
             </span>
-            <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700 shrink-0">
+            <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-white/[0.1] shrink-0">
               {totalCount}
             </span>
           </div>
@@ -112,7 +112,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                 );
               })}
               {uniqueActors.length > 3 && (
-                <span className="w-6 h-6 rounded-full bg-slate-800 text-[10px] text-white flex items-center justify-center font-bold ring-2 ring-white dark:ring-zinc-900 shrink-0">
+                <span className="w-6 h-6 rounded-full bg-slate-800 dark:bg-zinc-800 text-[10px] text-white flex items-center justify-center font-bold ring-2 ring-white dark:ring-[#17181e] shrink-0">
                   {`+${uniqueActors.length - 3}`}
                 </span>
               )}
@@ -125,7 +125,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
         </div>
 
         {/* Compact Summary Row */}
-        <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs">
+        <div className="pt-2.5 mt-2.5 border-t border-slate-100 dark:border-white/[0.07] flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 truncate">
             <span className="text-[10px] mono text-slate-400 dark:text-zinc-500 font-semibold shrink-0 uppercase">
               FROM:
@@ -151,7 +151,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[11px] mono text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-800 dark:group-hover:text-indigo-300 font-medium shrink-0">
+          <span className="text-[11px] mono text-indigo-600 dark:text-sky-400 group-hover:text-indigo-800 dark:group-hover:text-sky-300 font-medium shrink-0">
             Show cards &rarr;
           </span>
         </div>
@@ -165,7 +165,7 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
       data-testid="involved-custodians-opened"
       role="region"
       aria-label="Involved Custodians & Witnesses"
-      className={`glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90 dark:border-zinc-800 shadow-xs transition-all ${className}`}
+      className={`glass-card rounded-2xl p-5 mb-5 space-y-4 border border-white/90 dark:border-white/[0.08] shadow-xs transition-all ${className}`}
     >
       {/* Header Row with Collapse Button */}
       <button
@@ -179,12 +179,12 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
           <span className="text-xs mono text-slate-500 dark:text-zinc-400 uppercase tracking-wider font-bold truncate">
             INVOLVED CUSTODIANS & WITNESSES
           </span>
-          <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700 shrink-0">
+          <span className="text-[10px] mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-white/[0.1] shrink-0">
             {totalCount}
           </span>
         </div>
 
-        <span className="text-[11px] mono text-slate-500 group-hover:text-slate-800 flex items-center gap-1 font-semibold shrink-0 transition-colors">
+        <span className="text-[11px] mono text-slate-500 dark:text-zinc-400 group-hover:text-slate-800 dark:group-hover:text-zinc-200 flex items-center gap-1 font-semibold shrink-0 transition-colors">
           <span className="hidden sm:inline">COLLAPSE</span>
           <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300 transition-transform duration-200 rotate-180" />
         </span>
@@ -214,9 +214,9 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                     title: `View ${senderProfile.name}'s historical dossier & trial wiki`,
                   }
                 : {})}
-              className={`flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xs transition-all duration-150 ${
+              className={`flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-[#0d0e13]/85 border border-slate-200/90 dark:border-white/[0.08] shadow-xs transition-all duration-150 ${
                 canOpenSenderWiki
-                  ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600/70 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-indigo-950/25 group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500'
+                  ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-sky-400/35 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-sky-400/[0.05] group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-sky-400'
                   : 'cursor-default'
               }`}
             >
@@ -229,14 +229,14 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div
                     className={`text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight transition-colors ${
-                      canOpenSenderWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-indigo-400' : ''
+                      canOpenSenderWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-sky-300' : ''
                     }`}
                   >
                     {senderProfile.name}
                   </div>
                   {canOpenSenderWiki && (
                     <span
-                      className="text-[10px] mono text-indigo-600 dark:text-indigo-400 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 transition-colors"
+                      className="text-[10px] mono text-indigo-600 dark:text-sky-300 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-sky-200 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-sky-400/10 border border-indigo-200/60 dark:border-sky-400/20 shrink-0 transition-colors"
                     >
                       Wiki &rarr;
                     </span>
@@ -282,9 +282,9 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                         title: `View ${prof.name}'s historical dossier & trial wiki`,
                       }
                     : {})}
-                  className={`flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs transition-all duration-150 ${
+                  className={`flex items-center gap-3.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-[#0d0e13]/85 border border-slate-200/80 dark:border-white/[0.08] shadow-xs transition-all duration-150 ${
                     canOpenRecWiki
-                      ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600/70 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-indigo-950/25 group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500'
+                      ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-sky-400/35 hover:shadow-md hover:bg-indigo-50/25 dark:hover:bg-sky-400/[0.05] group/profile-card focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-sky-400'
                       : 'cursor-default'
                   }`}
                 >
@@ -297,14 +297,14 @@ export const InvolvedCustodiansCard: React.FC<InvolvedCustodiansCardProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div
                         className={`text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight transition-colors ${
-                          canOpenRecWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-indigo-400' : ''
+                          canOpenRecWiki ? 'group-hover/profile-card:text-indigo-600 dark:group-hover/profile-card:text-sky-300' : ''
                         }`}
                       >
                         {prof.name}
                       </div>
                       {canOpenRecWiki && (
                         <span
-                          className="text-[10px] mono text-indigo-600 dark:text-indigo-400 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-indigo-300 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 shrink-0 transition-colors"
+                          className="text-[10px] mono text-indigo-600 dark:text-sky-300 group-hover/profile-card:text-indigo-700 dark:group-hover/profile-card:text-sky-200 font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-sky-400/10 border border-indigo-200/60 dark:border-sky-400/20 shrink-0 transition-colors"
                         >
                           Wiki &rarr;
                         </span>
