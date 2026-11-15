@@ -25,6 +25,31 @@ export interface SmoothScrollOptions {
   smoothWheel?: boolean;
 }
 
+export interface LenisBoundsTarget {
+  dimensions?: {
+    resize?: () => void;
+  };
+  isScrolling?: boolean | string;
+  limit: number;
+  targetScroll: number;
+  animatedScroll: number;
+  actualScroll: number;
+}
+
+/**
+ * Refreshes Lenis document/container scroll bounds after incremental content grows
+ * without calling `lenis.resize()`, which resets `targetScroll = actualScroll` and
+ * kills active wheel/glide momentum.
+ */
+export function syncLenisScrollBounds(lenis: LenisBoundsTarget | null | undefined): void {
+  if (!lenis) return;
+  lenis.dimensions?.resize?.();
+  if (!lenis.isScrolling && lenis.limit >= 0 && lenis.targetScroll > lenis.limit) {
+    lenis.targetScroll = lenis.limit;
+    lenis.animatedScroll = lenis.actualScroll;
+  }
+}
+
 export function useSmoothScroll(options: SmoothScrollOptions = {}) {
   const lenisRef = useRef<Lenis | null>(null);
 

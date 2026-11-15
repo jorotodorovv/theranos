@@ -34,7 +34,7 @@ interface NavbarProps {
   trackMonthDensity?: Record<string, Record<string, number>>;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
+const NavbarImpl: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
   onSearchSubmit,
@@ -235,3 +235,5 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
+
+export const Navbar = React.memo(NavbarImpl);

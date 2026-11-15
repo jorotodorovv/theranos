@@ -88,21 +88,51 @@ export function parseCardDateTime(card: TimelineCard): ParsedCardDateTime {
   };
 }
 
-export function estimateCardHeight(card: TimelineCard): number {
-  return estimateBaseCardHeight(card) + (card.featured ? 34 : 0);
+const parsedDateTimeCache = new WeakMap<TimelineCard, ParsedCardDateTime>();
+
+function parseCardDateTimeCached(card: TimelineCard): ParsedCardDateTime {
+  let cached = parsedDateTimeCache.get(card);
+  if (!cached) {
+    cached = parseCardDateTime(card);
+    parsedDateTimeCache.set(card, cached);
+  }
+  return cached;
 }
 
-function estimateBaseCardHeight(card: TimelineCard): number {
+export function estimateCardHeight(card: TimelineCard): number {
+  let height = 108; // Card vertical padding + header + footer
+  if (card.featured) height += 42;
+  height += (card.title?.length ?? 0) > 48 ? 40 : 22;
+
+  if ((card.topics && card.topics.length > 0) || (card.tags && card.tags.length > 0)) {
+    height += 26;
+  }
+
   if (card.channel === 'audio') {
-    return 310;
+    height += 76;
+    const quoteText = card.anchor_quote || card.transcript;
+    if (quoteText) {
+      height += Math.min(4, Math.max(1, Math.ceil(quoteText.length / 55))) * 19 + 14;
+    }
+  } else if (card.channel === 'imessage' && card.messages && card.messages.length > 0) {
+    height += card.messages.length > 1 ? 195 : 120;
+    if (card.message_count > 2 || card.messages.length > 2) {
+      height += 26;
+    }
+  } else if (card.anchor_quote) {
+    height += Math.min(4, Math.max(1, Math.ceil(card.anchor_quote.length / 55))) * 19 + 14;
   }
-  if (card.channel === 'imessage') {
-    return card.messages.length > 1 ? 290 : 230;
+
+  if (card.image) {
+    // 16:9 aspect-video thumbnail box + bottom margin
+    height += 260;
   }
-  if (card.anchor_quote) {
-    return 210;
+
+  if (card.attachment) {
+    height += 74;
   }
-  return 160;
+
+  return height;
 }
 
 export interface EraMarkerLayout {
@@ -119,30 +149,41 @@ export interface TimelineLayoutResult {
   eraMarkers: EraMarkerLayout[];
 }
 
+export interface PreparedTimelineSort {
+  sortedCards: TimelineCard[];
+  parsedById: Record<string, ParsedCardDateTime>;
+}
+
+export interface DesktopTrackLayoutResult {
+  positions: Record<string, number>;
+  totalHeight: number;
+  eraMarkers: EraMarkerLayout[];
+}
+
+export interface MobileStackItem {
+  card: TimelineCard;
+  y: number;
+  height: number;
+  era: EraInfo | null;
+  isNewYear: boolean;
+}
+
 export const SAME_COLUMN_GAP = 16; // Matches Tailwind space-y-4 (1rem)
+const MOBILE_ERA_MARKER_STEP = 44; // Sticky banner height + vertical gap
 
 /**
- * Calculates vertical y positions for all cards across the 3 timeline columns
- * based on time, date, month, and year so cards are chronologically aligned
- * across columns without overlapping within any column.
+ * Parses and chronologically sorts cards independently of card pixel heights so
+ * ResizeObserver height updates never re-parse dates or re-sort the full array.
  */
-export function calculateTimelineLayout(
-  cards: TimelineCard[],
-  cardHeights: Record<string, number>
-): TimelineLayoutResult {
+export function prepareTimelineSort(cards: TimelineCard[]): PreparedTimelineSort {
   if (cards.length === 0) {
-    return {
-      sortedCards: [],
-      positions: {},
-      parsedById: {},
-      totalHeight: 0,
-      eraMarkers: [],
-    };
+    return { sortedCards: [], parsedById: {} };
   }
 
   const parsedById: Record<string, ParsedCardDateTime> = {};
-  for (const card of cards) {
-    parsedById[card.id] = parseCardDateTime(card);
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    parsedById[card.id] = parseCardDateTimeCached(card);
   }
 
   const sortedCards = [...cards].sort((a, b) => {
@@ -151,10 +192,33 @@ export function calculateTimelineLayout(
     if (pa.timestampMs !== pb.timestampMs) {
       return pa.timestampMs - pb.timestampMs;
     }
-    const utcCmp = a.start_time_utc.localeCompare(b.start_time_utc);
-    if (utcCmp !== 0) return utcCmp;
-    return a.id.localeCompare(b.id);
+    if (a.start_time_utc !== b.start_time_utc) {
+      return a.start_time_utc < b.start_time_utc ? -1 : 1;
+    }
+    if (a.id !== b.id) {
+      return a.id < b.id ? -1 : 1;
+    }
+    return 0;
   });
+
+  return { sortedCards, parsedById };
+}
+
+/**
+ * Computes desktop 3-column positions from pre-sorted cards and known card heights.
+ */
+export function layoutSortedTimeline(
+  sortedCards: TimelineCard[],
+  parsedById: Record<string, ParsedCardDateTime>,
+  cardHeights: Record<string, number>
+): DesktopTrackLayoutResult {
+  if (sortedCards.length === 0) {
+    return {
+      positions: {},
+      totalHeight: 0,
+      eraMarkers: [],
+    };
+  }
 
   const eraMarkers: EraMarkerLayout[] = [];
   const seenEraYears = new Set<number>();
@@ -249,10 +313,76 @@ export function calculateTimelineLayout(
   }
 
   return {
+    positions,
+    totalHeight: overallMaxBottom + 40,
+    eraMarkers,
+  };
+}
+
+/**
+ * Computes single-column cumulative vertical positions for mobile/tablet buffering.
+ */
+export function calculateMobileStackLayout(
+  sortedCards: TimelineCard[],
+  parsedById: Record<string, ParsedCardDateTime>,
+  cardHeights: Record<string, number>
+): MobileStackItem[] {
+  if (sortedCards.length === 0) return [];
+
+  const items: MobileStackItem[] = new Array(sortedCards.length);
+  let y = 0;
+  let prevEraYear: number | null = null;
+
+  for (let i = 0; i < sortedCards.length; i++) {
+    const card = sortedCards[i];
+    const parsed = parsedById[card.id];
+    const era = parsed ? getEraForYear(parsed.year) : null;
+    const isNewYear = Boolean(era && (prevEraYear === null || era.year !== prevEraYear));
+    if (era) prevEraYear = era.year;
+
+    if (isNewYear) {
+      y += MOBILE_ERA_MARKER_STEP;
+    }
+
+    const height = cardHeights[card.id] ?? estimateCardHeight(card);
+    items[i] = { card, y, height, era, isNewYear };
+    y += height + SAME_COLUMN_GAP;
+  }
+
+  return items;
+}
+
+/**
+ * Calculates vertical y positions for all cards across the 3 timeline columns
+ * based on time, date, month, and year so cards are chronologically aligned
+ * across columns without overlapping within any column.
+ */
+export function calculateTimelineLayout(
+  cards: TimelineCard[],
+  cardHeights: Record<string, number>
+): TimelineLayoutResult {
+  if (cards.length === 0) {
+    return {
+      sortedCards: [],
+      positions: {},
+      parsedById: {},
+      totalHeight: 0,
+      eraMarkers: [],
+    };
+  }
+
+  const { sortedCards, parsedById } = prepareTimelineSort(cards);
+  const { positions, totalHeight, eraMarkers } = layoutSortedTimeline(
+    sortedCards,
+    parsedById,
+    cardHeights
+  );
+
+  return {
     sortedCards,
     positions,
     parsedById,
-    totalHeight: overallMaxBottom + 40,
+    totalHeight,
     eraMarkers,
   };
 }

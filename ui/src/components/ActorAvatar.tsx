@@ -53,7 +53,7 @@ const SIZE_STYLES = {
  * Perfectly aligns inside flex rows whether rendering a photo or initials.
  * Supports interactive clicks to navigate to the actor's history wiki.
  */
-export const ActorAvatar: React.FC<ActorAvatarProps> = ({
+const ActorAvatarImpl: React.FC<ActorAvatarProps> = ({
   name,
   size = 'md',
   active = false,
@@ -101,7 +101,7 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
       } ${className}`}
     >
       <div
-        className={`w-full h-full aspect-square rounded-full relative overflow-hidden flex items-center justify-center transition-all duration-150 box-border shrink-0 ${
+        className={`w-full h-full aspect-square rounded-full relative overflow-hidden flex items-center justify-center transition-[transform,box-shadow] duration-150 box-border shrink-0 ${
           active
             ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-zinc-950 shadow-md scale-105 z-10'
             : isInteractive
@@ -135,3 +135,5 @@ export const ActorAvatar: React.FC<ActorAvatarProps> = ({
     </div>
   );
 };
+
+export const ActorAvatar = React.memo(ActorAvatarImpl);

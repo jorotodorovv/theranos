@@ -85,7 +85,7 @@ function parseMessageTime(displayTime: string): { date: string; time: string } {
   return { date: displayTime, time: '' };
 }
 
-export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = ({
+const ForensicInspectorDrawerImpl: React.FC<ForensicInspectorDrawerProps> = ({
   data,
   onClose,
   blobBaseUrl = DEFAULT_BLOB_BASE_URL,
@@ -1021,3 +1021,5 @@ export const ForensicInspectorDrawer: React.FC<ForensicInspectorDrawerProps> = (
     </div>
   );
 };
+
+export const ForensicInspectorDrawer = React.memo(ForensicInspectorDrawerImpl);
