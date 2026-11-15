@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import {
   QueryClient,
   QueryClientProvider,
   QueryClientContext,
 } from '@tanstack/react-query';
-import { useSmoothScroll } from './hooks/useSmoothScroll';
+import { useSmoothScroll, syncLenisScrollBounds } from './hooks/useSmoothScroll';
 import { useTimelineDeck } from './hooks/useTimelineDeck';
 import { Navbar } from './components/Navbar';
 import { TimelineScrubber } from './components/TimelineScrubber';
@@ -129,6 +129,30 @@ function TimelineApp() {
   const [inspectorData, setInspectorData] = useState<SelectedInspectorData | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [selectedActorWiki, setSelectedActorWiki] = useState<string | null>(null);
+  const [deepLinkCardId, setDeepLinkCardId] = useState<string | null>(() => getCardIdFromUrl());
+  const pendingDeepLinkScrollRef = useRef<string | null>(getCardIdFromUrl());
+
+  // Only mount TimelineScrubber on xl+ viewports in the browser (keep true during SSR)
+  const [isXlDesktop, setIsXlDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia('(min-width: 1280px)').matches;
+    }
+    return window.innerWidth >= 1280;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const handleChange = () => setIsXlDesktop(mq.matches);
+    handleChange();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
 
   // Debounce search input (350ms) so typing phrases fires 1 database query instead of 1 per keystroke
   useEffect(() => {
@@ -218,46 +242,15 @@ function TimelineApp() {
     featured: showFeatured,
   });
 
-  // Keep smooth scroll boundaries updated when cards load or filter sets change
+  // Keep smooth scroll bounds in sync when batches load or filters change without resetting glide momentum
   useEffect(() => {
-    if (!loading && lenisRef.current) {
-      const timer = setTimeout(() => {
-        lenisRef.current?.resize();
-      }, 60);
-      return () => clearTimeout(timer);
-    }
-  }, [cards.length, loading, lenisRef]);
-
-  // Preload exhibit card pages ahead of viewport scroll with animation-frame throttle
-  useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage || loading) return;
-
-    let scheduled = false;
-    const handlePreloadAhead = () => {
-      if (scheduled) return;
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
-        if (!hasNextPage || isFetchingNextPage || loading) return;
-        const scrollY = window.scrollY;
-        const viewportHeight = window.innerHeight;
-        const totalDocHeight = document.documentElement.scrollHeight;
-        const distanceToBottom = totalDocHeight - (scrollY + viewportHeight);
-
-        // Preload threshold: within 1400px of bottom triggers next page ahead of scroll
-        if (distanceToBottom <= 1400) {
-          fetchNextPage();
-        }
-      });
-    };
-
-    window.addEventListener('scroll', handlePreloadAhead, { passive: true });
-    handlePreloadAhead();
-
-    return () => {
-      window.removeEventListener('scroll', handlePreloadAhead);
-    };
-  }, [hasNextPage, isFetchingNextPage, loading, fetchNextPage, cards.length]);
+    if (loading || !lenisRef.current) return;
+    syncLenisScrollBounds(lenisRef.current);
+    const rafId = window.requestAnimationFrame(() => {
+      syncLenisScrollBounds(lenisRef.current);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [cards, loading, lenisRef]);
 
   const handleToggleActor = useCallback((actor: string) => {
     setSelectedActors((prev) =>
@@ -269,15 +262,23 @@ function TimelineApp() {
     setSelectedActors([]);
   }, []);
 
-  const handleToggleExhibitType = (type: string) => {
+  const handleToggleExhibitType = useCallback((type: string) => {
     setSelectedExhibitTypes((prev) =>
       prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
     );
-  };
+  }, []);
 
-  const handleClearExhibitTypes = () => {
+  const handleClearExhibitTypes = useCallback(() => {
     setSelectedExhibitTypes([]);
-  };
+  }, []);
+
+  const handleOpenActorWiki = useCallback((actorName: string) => {
+    setSelectedActorWiki(actorName);
+  }, []);
+
+  const handleCloseActorWiki = useCallback(() => {
+    setSelectedActorWiki(null);
+  }, []);
 
   const handleSelectCard = useCallback(async (card: TimelineCard, updateUrl = true) => {
     if (updateUrl) {
@@ -316,9 +317,26 @@ function TimelineApp() {
     }
   }, []);
 
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+
   const handleCloseInspector = useCallback(() => {
+    pendingDeepLinkScrollRef.current = null;
+    setDeepLinkCardId(null);
     setInspectorData(null);
     updateUrlCardParam(null, true);
+  }, []);
+
+  const pinnedCardId = inspectorData?.id ?? deepLinkCardId;
+
+  const scrollDeepLinkCardOnce = useCallback((cardId: string) => {
+    if (typeof document === 'undefined') return false;
+    const escapedId = cardId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const selector = `[data-card-id="${escapedId}"]`;
+    if (!document.querySelector(selector)) return false;
+    pendingDeepLinkScrollRef.current = null;
+    scrollToElement(selector, -120);
+    return true;
   }, []);
 
   const loadCardById = useCallback(async (cardId: string, updateUrl = false) => {
@@ -331,14 +349,14 @@ function TimelineApp() {
     const cachedCard = cardDetailCache.get(cardId);
     if (cachedCard) {
       setInspectorData(cardToInspectorData(cachedCard));
-      scrollToElement(`[data-card-id="${cardId}"]`, -120);
+      scrollDeepLinkCardOnce(cardId);
       return;
     }
 
-    const inMemoryCard = cards.find((c) => c.id === cardId);
+    const inMemoryCard = cardsRef.current.find((c) => c.id === cardId);
     if (inMemoryCard) {
       handleSelectCard(inMemoryCard, false);
-      scrollToElement(`[data-card-id="${cardId}"]`, -120);
+      scrollDeepLinkCardOnce(cardId);
       return;
     }
 
@@ -351,7 +369,7 @@ function TimelineApp() {
         cardDetailCache.set(payload.card.id, payload.card);
         setInspectorData(cardToInspectorData(payload.card));
         setTimeout(() => {
-          scrollToElement(`[data-card-id="${cardId}"]`, -120);
+          scrollDeepLinkCardOnce(cardId);
         }, 150);
       }
     } catch {
@@ -359,12 +377,13 @@ function TimelineApp() {
     } finally {
       setIsLoadingDetail(false);
     }
-  }, [cards, handleSelectCard]);
+  }, [handleSelectCard, scrollDeepLinkCardOnce]);
 
   // Deep-link initial hydration from URL (?card=... / ?cardId=... / ?record=...)
   useEffect(() => {
     const cardIdFromUrl = getCardIdFromUrl();
     if (cardIdFromUrl) {
+      pendingDeepLinkScrollRef.current = cardIdFromUrl;
       loadCardById(cardIdFromUrl, false);
     }
   }, [loadCardById]);
@@ -374,9 +393,12 @@ function TimelineApp() {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
       const cardIdFromUrl = getCardIdFromUrl();
+      setDeepLinkCardId(cardIdFromUrl);
       if (cardIdFromUrl) {
+        pendingDeepLinkScrollRef.current = cardIdFromUrl;
         loadCardById(cardIdFromUrl, false);
       } else {
+        pendingDeepLinkScrollRef.current = null;
         setInspectorData(null);
       }
     };
@@ -385,16 +407,17 @@ function TimelineApp() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [loadCardById]);
 
-  // If a card was linked in URL, ensure it scrolls into view when timeline cards finish loading
+  // If a card was linked in URL, scroll to it once when its card element finishes mounting
   useEffect(() => {
-    const cardIdFromUrl = getCardIdFromUrl();
-    if (cardIdFromUrl && cards.length > 0) {
-      const timer = setTimeout(() => {
-        scrollToElement(`[data-card-id="${cardIdFromUrl}"]`, -120);
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [cards]);
+    const targetId = pendingDeepLinkScrollRef.current;
+    if (!targetId || cards.length === 0) return;
+    if (!cards.some((c) => c.id === targetId)) return;
+
+    const timer = setTimeout(() => {
+      scrollDeepLinkCardOnce(targetId);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [cards, pinnedCardId, scrollDeepLinkCardOnce]);
 
   const handleResetAll = useCallback(() => {
     setSelectedDateRange(null);
@@ -590,7 +613,7 @@ function TimelineApp() {
             )}
 
             {/* Timeline Scrubber (desktop view; revealed when browsing records) */}
-            {!showFeatured && (
+            {!showFeatured && isXlDesktop && (
               <div className="hidden xl:block">
                 <TimelineScrubber
                   selectedDateRange={selectedDateRange}
@@ -618,6 +641,7 @@ function TimelineApp() {
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
               onLoadMore={fetchNextPage}
+              pinnedCardId={pinnedCardId}
             />
           </>
         )}
@@ -634,14 +658,14 @@ function TimelineApp() {
         data={inspectorData}
         onClose={handleCloseInspector}
         isLoadingDetail={isLoadingDetail}
-        onOpenActorWiki={(actorName) => setSelectedActorWiki(actorName)}
+        onOpenActorWiki={handleOpenActorWiki}
       />
 
       {/* Dedicated Historical Actor Dossier & Wiki Page */}
       {selectedActorWiki && (
         <ActorWikiPage
           actorName={selectedActorWiki}
-          onClose={() => setSelectedActorWiki(null)}
+          onClose={handleCloseActorWiki}
         />
       )}
     </div>

@@ -332,9 +332,10 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
             alt={card.title}
             className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
             loading="lazy"
+            decoding="async"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 pointer-events-none"></div>
-          <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs flex items-center gap-1 pointer-events-none">
+          <span className="absolute bottom-2 left-2 text-[10px] mono font-medium text-white px-2 py-0.5 rounded-full bg-black/75 flex items-center gap-1 pointer-events-none">
             <Camera className="w-3 h-3" /> Court Photo Evidence
           </span>
           <button
@@ -343,7 +344,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
               e.stopPropagation();
               setIsZoomed(true);
             }}
-            className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 hover:bg-black/85 text-white backdrop-blur-xs transition-colors cursor-pointer shadow-xs"
+            className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-black/90 text-white transition-colors cursor-pointer shadow-xs"
             title="Zoom in photo"
             aria-label="Zoom in photo"
           >
@@ -352,7 +353,7 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
         </div>
       )}
 
-      {isPhoto && (
+      {isPhoto && isZoomed && (
         <PhotoZoomModal
           isOpen={isZoomed}
           onClose={() => setIsZoomed(false)}

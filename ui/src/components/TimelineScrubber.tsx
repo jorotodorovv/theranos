@@ -56,7 +56,7 @@ function formatMonth(key: string): string {
   return `${MONTH_NAMES_SHORT[parseInt(m, 10) - 1]} ${y}`;
 }
 
-export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
+const TimelineScrubberImpl: React.FC<TimelineScrubberProps> = ({
   selectedDateRange,
   setSelectedDateRange,
   monthDensity,
@@ -973,3 +973,5 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     </div>
   );
 };
+
+export const TimelineScrubber = React.memo(TimelineScrubberImpl);
