@@ -211,6 +211,7 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
     top: -WINDOW_BEHIND,
     bottom: WINDOW_AHEAD + 1000,
   });
+  const updateViewportRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -234,11 +235,13 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
       });
     };
 
+    updateViewportRef.current = updateViewport;
     window.addEventListener('scroll', updateViewport, { passive: true });
     window.addEventListener('resize', updateViewport, { passive: true });
     updateViewport();
 
     return () => {
+      updateViewportRef.current = () => {};
       window.removeEventListener('scroll', updateViewport);
       window.removeEventListener('resize', updateViewport);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
@@ -380,6 +383,10 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
     if (!showMobile) return EMPTY_MOBILE_ITEMS;
     return calculateMobileStackLayout(sortedCards, parsedById, cardHeights);
   }, [showMobile, sortedCards, parsedById, cardHeights]);
+
+  useEffect(() => {
+    updateViewportRef.current();
+  }, [cards, totalHeight]);
 
   const isCardBuffered = useCallback(
     (y: number, h: number) => {

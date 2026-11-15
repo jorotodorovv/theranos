@@ -250,7 +250,7 @@ function TimelineApp() {
       syncLenisScrollBounds(lenisRef.current);
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [cards.length, loading, lenisRef]);
+  }, [cards, loading, lenisRef]);
 
   const handleToggleActor = useCallback((actor: string) => {
     setSelectedActors((prev) =>
@@ -327,11 +327,15 @@ function TimelineApp() {
     updateUrlCardParam(null, true);
   }, []);
 
+  const pinnedCardId = inspectorData?.id ?? deepLinkCardId;
+
   const scrollDeepLinkCardOnce = useCallback((cardId: string) => {
     if (typeof document === 'undefined') return false;
-    if (!document.querySelector(`[data-card-id="${cardId}"]`)) return false;
+    const escapedId = cardId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const selector = `[data-card-id="${escapedId}"]`;
+    if (!document.querySelector(selector)) return false;
     pendingDeepLinkScrollRef.current = null;
-    scrollToElement(`[data-card-id="${cardId}"]`, -120);
+    scrollToElement(selector, -120);
     return true;
   }, []);
 
@@ -413,7 +417,7 @@ function TimelineApp() {
       scrollDeepLinkCardOnce(targetId);
     }, 100);
     return () => clearTimeout(timer);
-  }, [cards, scrollDeepLinkCardOnce]);
+  }, [cards, pinnedCardId, scrollDeepLinkCardOnce]);
 
   const handleResetAll = useCallback(() => {
     setSelectedDateRange(null);
@@ -637,7 +641,7 @@ function TimelineApp() {
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
               onLoadMore={fetchNextPage}
-              pinnedCardId={inspectorData?.id ?? deepLinkCardId}
+              pinnedCardId={pinnedCardId}
             />
           </>
         )}
