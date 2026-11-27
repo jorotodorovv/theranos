@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import type { ActorAccountSummary } from '../types';
+import type { ActorAccountSummary, TagCatalogItem } from '../types';
 import { ActorAccountSwitcherTrigger } from './ActorAccountFilter';
 import { ExhibitTypeFilter } from './ExhibitTypeFilter';
+import { TopicFilter } from './TopicFilter';
 import { TimelinePathFilter, type TimelineTrack } from './TimelinePathFilter';
 import { TimelineYearFilter } from './TimelineYearFilter';
 import { ThemeToggle } from './ThemeToggle';
@@ -18,6 +19,11 @@ interface NavbarProps {
   selectedExhibitTypes: string[];
   onToggleExhibitType: (type: string) => void;
   onClearExhibitTypes: () => void;
+  selectedTags?: string[];
+  onToggleTag?: (tag: string) => void;
+  onClearTags?: () => void;
+  tagCatalog?: TagCatalogItem[];
+  tagCounts?: Record<string, number>;
   onResetAll?: () => void;
   selectedTrack?: TimelineTrack;
   setSelectedTrack?: (t: TimelineTrack) => void;
@@ -34,6 +40,10 @@ interface NavbarProps {
   trackMonthDensity?: Record<string, Record<string, number>>;
 }
 
+const NO_TAGS: string[] = [];
+const NO_TAG_CATALOG: TagCatalogItem[] = [];
+const NO_TAG_COUNTS: Record<string, number> = {};
+
 const NavbarImpl: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
@@ -44,6 +54,11 @@ const NavbarImpl: React.FC<NavbarProps> = ({
   selectedExhibitTypes,
   onToggleExhibitType,
   onClearExhibitTypes,
+  selectedTags = NO_TAGS,
+  onToggleTag,
+  onClearTags,
+  tagCatalog = NO_TAG_CATALOG,
+  tagCounts = NO_TAG_COUNTS,
   onResetAll,
   selectedTrack = 'all',
   setSelectedTrack,
@@ -91,6 +106,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
   const activeFilterCount =
     selectedActors.length +
     selectedExhibitTypes.length +
+    selectedTags.length +
     (selectedTrack !== 'all' ? 1 : 0) +
     (selectedDateRange ? 1 : 0);
 
@@ -119,6 +135,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
               setSearchQuery('');
               onClearActors();
               onClearExhibitTypes();
+              onClearTags?.();
               setSelectedTrack?.('all');
               onSelectDateRange?.(null);
               onResetAll?.();
@@ -127,7 +144,7 @@ const NavbarImpl: React.FC<NavbarProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.7)] animate-pulse"></span>
             <span className="font-semibold max-[380px]:hidden">theranos</span>
           </div>
-          <span className="hidden md:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 dark:text-zinc-400 mono font-medium border border-white/80 dark:border-white/[0.09]">
+          <span className="hidden md:inline xl:hidden 2xl:inline text-[11px] px-2.5 py-0.5 rounded-full glass-card text-slate-500 dark:text-zinc-400 mono font-medium border border-white/80 dark:border-white/[0.09]">
             TRIAL REPOSITORY
           </span>
         </div>
@@ -221,6 +238,16 @@ const NavbarImpl: React.FC<NavbarProps> = ({
               onToggleType={onToggleExhibitType}
               onClearTypes={onClearExhibitTypes}
             />
+
+            {onToggleTag && onClearTags && (
+              <TopicFilter
+                selectedTags={selectedTags}
+                onToggleTag={onToggleTag}
+                onClearTags={onClearTags}
+                catalog={tagCatalog}
+                counts={tagCounts}
+              />
+            )}
 
             <div className="xl:hidden ml-auto">{statsPill}</div>
           </div>

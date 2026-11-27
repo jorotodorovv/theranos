@@ -25,8 +25,13 @@ interface EvidenceCardProps {
   onSelect: (card: TimelineCard) => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+  selectedTags?: string[];
+  /** Clicking a tag pill toggles that topic filter. */
+  onToggleTag?: (tag: string) => void;
   searchQuery?: string;
 }
+
+const NO_TAGS: string[] = [];
 
 /**
  * Selects up to 2 representative messages for a chat session card preview,
@@ -60,6 +65,8 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
   onSelect,
   selectedActors = [],
   onToggleActor,
+  selectedTags = NO_TAGS,
+  onToggleTag,
   searchQuery = '',
 }) => {
   const isAudio = card.channel === 'audio';
@@ -98,14 +105,19 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
 
   const resolvedImageUrl = card.image ? resolveBlobUrl(card.image) : '';
 
-  const pillItems = useMemo(() => {
+  // Audio clips show their free-text topics; everything else shows its tags, which double as filters.
+  // Tags in the active topic filter go first so a card always shows why it matched.
+  const pillItems = useMemo<Array<{ label: string; tag: string | null }>>(() => {
     if (card.topics && card.topics.length > 0) {
-      return card.topics.slice(0, 3);
+      return card.topics.slice(0, 3).map((label) => ({ label, tag: null }));
     }
-    return filterDisplayTags(card.tags)
-      .slice(0, 3)
-      .map(formatTagLabel);
-  }, [card.topics, card.tags]);
+    const tags = filterDisplayTags(card.tags);
+    const ordered = [
+      ...tags.filter((t) => selectedTags.includes(t.toLowerCase())),
+      ...tags.filter((t) => !selectedTags.includes(t.toLowerCase())),
+    ];
+    return ordered.slice(0, 3).map((tag) => ({ label: formatTagLabel(tag), tag: tag.toLowerCase() }));
+  }, [card.topics, card.tags, selectedTags]);
 
   const previewMessages = useMemo(() => {
     if (!isChat) return [];
@@ -217,14 +229,40 @@ const EvidenceCardImpl: React.FC<EvidenceCardProps> = ({
       {/* Topics / Categorization Tags Pills */}
       {pillItems.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2.5">
-          {pillItems.map((pill, i) => (
-            <span
-              key={i}
-              className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.05] text-slate-600 dark:text-zinc-300 border border-slate-200/70 dark:border-white/[0.08] font-medium"
-            >
-              <Highlight text={pill} query={searchQuery} />
-            </span>
-          ))}
+          {pillItems.map((pill, i) => {
+            const label = <Highlight text={pill.label} query={searchQuery} />;
+            if (!pill.tag || !onToggleTag) {
+              return (
+                <span
+                  key={i}
+                  className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.05] text-slate-600 dark:text-zinc-300 border border-slate-200/70 dark:border-white/[0.08] font-medium"
+                >
+                  {label}
+                </span>
+              );
+            }
+            const tag = pill.tag;
+            const active = selectedTags.includes(tag);
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={active}
+                title={active ? `Remove topic filter: ${pill.label}` : `Show all records tagged ${pill.label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleTag(tag);
+                }}
+                className={`text-[9.5px] px-2 py-0.5 rounded-full border font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300/80 dark:bg-emerald-400/10 dark:text-emerald-200 dark:border-emerald-400/30'
+                    : 'bg-slate-100 dark:bg-white/[0.05] text-slate-600 dark:text-zinc-300 border-slate-200/70 dark:border-white/[0.08] hover:bg-slate-200/80 hover:text-slate-900 dark:hover:bg-white/[0.1] dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       )}
 

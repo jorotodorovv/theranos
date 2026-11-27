@@ -180,7 +180,9 @@ export interface DeckFilterOptions {
   selectedActor?: string | null; // Backward compatibility
   selectedActors?: string[]; // Multiple selection
   selectedTrack?: 'all' | 'private_reality' | 'public_representation' | 'regulatory';
-  selectedTag?: string | null;
+  selectedTag?: string | null; // Backward compatibility
+  /** Topic tags; a card matches when it carries any of them. */
+  selectedTags?: string[];
   selectedExhibitTypes?: string[];
   inactivityThresholdHours?: number;
   /** Request the curated front-page shortlist instead of the filtered timeline. */

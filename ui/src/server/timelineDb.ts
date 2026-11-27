@@ -17,6 +17,7 @@ import { hydrateErasFromDb, type EraInfo } from '../utils/eras';
 import { getActorWikiData, hydrateActorWikiFromDb, type ActorWikiEntry } from '../utils/actorWikiData';
 import { resolveBlobUrl } from '../utils/blob';
 import { toSearchTokens } from '../utils/search';
+import { selectedTagKeys } from '../utils/tags';
 import type { CountSummary } from '../utils/counts';
 import { REASON_LABELS } from '../utils/notability';
 
@@ -157,6 +158,8 @@ interface FilterScope {
   date: boolean;
   /** Apply the selected actors. */
   actors: boolean;
+  /** Apply the selected tags (defaults to true). */
+  tags?: boolean;
 }
 
 function selectedActorKeys(params: TimelineQueryParams): string[] {
@@ -188,9 +191,10 @@ function buildFilters(params: TimelineQueryParams, scope: FilterScope) {
     binds.push(params.selectedTrack);
   }
 
-  if (params.selectedTag) {
-    where.push('c.id IN (SELECT card_id FROM card_tags WHERE tag = ?)');
-    binds.push(params.selectedTag);
+  const tags = scope.tags === false ? [] : selectedTagKeys(params);
+  if (tags.length > 0) {
+    where.push(`c.id IN (SELECT card_id FROM card_tags WHERE tag IN (${tags.map(() => '?').join(', ')}))`);
+    binds.push(...tags);
   }
 
   const typeClauses = EXHIBIT_TYPES.filter((t) =>
@@ -707,7 +711,21 @@ async function executeTimelineQuery(
   const full = buildFilters(params, { date: true, actors: true });
   const noDate = buildFilters(params, { date: false, actors: true });
   const noActor = buildFilters(params, { date: true, actors: false });
+  const noTag = buildFilters(params, { date: true, actors: true, tags: false });
   const hasActorFilter = selectedActorKeys(params).length > 0;
+
+  // Unfiltered tag counts come from the catalog written at sync time; otherwise count live.
+  const tagQueryPromise =
+    noTag.where.length === 0
+      ? Promise.resolve(null)
+      : activeDb
+          .prepare(
+            'SELECT ct.tag AS tag, SUM(c.message_count) AS n FROM cards c JOIN card_tags ct ON ct.card_id = c.id' +
+              whereSql(noTag.where) +
+              ' GROUP BY ct.tag'
+          )
+          .bind(...noTag.binds)
+          .all<{ tag: string; n: number }>();
 
   const actorQueryPromise =
     noActor.where.length === 0
@@ -732,7 +750,7 @@ async function executeTimelineQuery(
         .first<{ n: number }>()
     : Promise.resolve(null);
 
-  const [meta, monthRows, trackRows, actorRows, scopeRow] = await Promise.all([
+  const [meta, monthRows, trackRows, actorRows, scopeRow, tagRows] = await Promise.all([
     loadStaticMeta(activeDb),
     activeDb
       .prepare(
@@ -754,7 +772,21 @@ async function executeTimelineQuery(
       .all<{ track: string; cards: number; records: number; exhibits: number }>(),
     actorQueryPromise,
     scopeRowPromise,
+    tagQueryPromise,
   ]);
+
+  const tagCounts: Record<string, number> = {};
+  if (tagRows) {
+    for (const r of tagRows.results) {
+      const key = String(r.tag).toLowerCase();
+      tagCounts[key] = (tagCounts[key] ?? 0) + Number(r.n);
+    }
+  } else {
+    for (const t of meta?.tags ?? []) {
+      if (t.recordCount) tagCounts[t.tag.toLowerCase()] = t.recordCount;
+    }
+  }
+  response.tagCounts = tagCounts;
 
   const { monthDensity, trackMonthDensity } = emptyMonthMaps();
   for (const r of monthRows.results) {
