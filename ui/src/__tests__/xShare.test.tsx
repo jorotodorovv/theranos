@@ -275,7 +275,7 @@ describe('ForensicInspectorDrawer X Sharing UI', () => {
 });
 
 describe('Creator X Profile Attribution', () => {
-  it('renders visible @georgizhtodorov profile links in Navbar for mobile and desktop', () => {
+  it('keeps Navbar free of X profile buttons', () => {
     const html = renderToString(
       <Navbar
         searchQuery=""
@@ -292,14 +292,14 @@ describe('Creator X Profile Attribution', () => {
       />
     );
 
-    const matches = html.match(/https:\/\/x\.com\/georgizhtodorov/g) ?? [];
-    expect(matches.length).toBe(2);
-    expect(html).toContain('@georgizhtodorov');
+    expect(html).not.toContain('https://x.com/georgizhtodorov');
   });
 
-  it('renders @georgizhtodorov attribution when App mounts', () => {
+  it('renders subtle bottom-left floating X profile link when App mounts', () => {
     const html = renderToString(<App />);
-    expect(html).toContain('https://x.com/georgizhtodorov');
-    expect(html).toContain('@georgizhtodorov');
+    const matches = html.match(/https:\/\/x\.com\/georgizhtodorov/g) ?? [];
+    expect(matches.length).toBe(1);
+    expect(html).toContain('bottom-4 left-4');
+    expect(html).toContain('aria-label="Follow @georgizhtodorov on X"');
   });
 });
