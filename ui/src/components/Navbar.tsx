@@ -6,6 +6,7 @@ import { ExhibitTypeFilter } from './ExhibitTypeFilter';
 import { TimelinePathFilter, type TimelineTrack } from './TimelinePathFilter';
 import { TimelineYearFilter } from './TimelineYearFilter';
 import { ThemeToggle } from './ThemeToggle';
+import { XIcon } from './XIcon';
 import { describeCounts, pluralize, type CountSummary } from '../utils/counts';
 
 interface NavbarProps {
@@ -162,6 +163,19 @@ const NavbarImpl: React.FC<NavbarProps> = ({
             )}
           </div>
 
+          {/* Creator X profile link (mobile & tablet) */}
+          <a
+            href="https://x.com/georgizhtodorov"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Follow @georgizhtodorov on X"
+            title="Built by @georgizhtodorov on X"
+            className="xl:hidden shrink-0 h-9 w-9 sm:w-auto sm:px-3 rounded-full glass-card hover:bg-white/90 dark:hover:bg-zinc-800/90 border border-white/80 dark:border-white/10 shadow-sm flex items-center justify-center gap-1.5 text-[11px] mono font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white transition-colors"
+          >
+            <XIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">@georgizhtodorov</span>
+          </a>
+
           {/* Theme toggle (mobile) */}
           <ThemeToggle className="xl:hidden shrink-0" />
 
@@ -226,9 +240,20 @@ const NavbarImpl: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Repository Stats & Desktop Theme Toggle */}
-        <div className="hidden xl:flex items-center gap-3">
+        {/* Repository Stats, Creator X Profile & Desktop Theme Toggle */}
+        <div className="hidden xl:flex items-center gap-2.5 shrink-0">
           {statsPill}
+          <a
+            href="https://x.com/georgizhtodorov"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Follow @georgizhtodorov on X"
+            title="Built by @georgizhtodorov on X"
+            className="inline-flex items-center gap-1.5 h-9 lg:h-10 px-3.5 rounded-full glass-card hover:bg-white/90 dark:hover:bg-zinc-800/90 border border-white/80 dark:border-white/10 shadow-sm text-[11px] mono font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
+          >
+            <XIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>@georgizhtodorov</span>
+          </a>
           <ThemeToggle />
         </div>
       </div>
