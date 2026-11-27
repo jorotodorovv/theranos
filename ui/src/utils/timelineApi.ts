@@ -1,4 +1,5 @@
 import { isExhibitType } from './exhibitTypes';
+import { normalizeTags } from './tags';
 import type { CountSummary } from './counts';
 import type {
   ActorAccountSummary,
@@ -48,6 +49,8 @@ export interface TimelineApiResponse {
   actorAliases?: Record<string, string>;
   eras?: EraInfo[];
   tags?: TagCatalogItem[];
+  /** Records per tag under every active filter except the tag selection. */
+  tagCounts?: Record<string, number>;
   tracks?: TrackCatalogItem[];
   exhibitTypes?: Array<{
     id: string;
@@ -117,7 +120,13 @@ export function parseTimelineQueryParams(
     ? trackParam
     : 'all';
 
-  const selectedTag = getParam('tag') ?? getParam('selectedTag') ?? null;
+  // Tag filtering: repeated `tag` params and/or comma-separated `tags`
+  const selectedTags = normalizeTags(
+    [...getAllParams('tag'), ...getAllParams('selectedTag'), ...(getParam('tags') ?? '').split(',')].flatMap((s) =>
+      s.split(',')
+    )
+  );
+  const selectedTag = selectedTags[0] ?? null;
 
   // Actor filtering (single or multiple)
   const singleActor = getParam('actor') ?? getParam('selectedActor');
@@ -157,6 +166,7 @@ export function parseTimelineQueryParams(
     selectedDateRange,
     selectedTrack,
     selectedTag,
+    selectedTags,
     selectedActor: selectedActors[0] || null,
     selectedActors,
     selectedExhibitTypes,

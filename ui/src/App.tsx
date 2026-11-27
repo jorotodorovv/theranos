@@ -19,7 +19,10 @@ import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
 import { scrollToTop, scrollToElement } from './utils/scroll';
 import { getCardIdFromUrl, updateUrlCardParam } from './utils/xShare';
-import { Loader2, X, Calendar, ArrowRight } from 'lucide-react';
+import { readFiltersFromUrl, writeFiltersToUrl } from './utils/filterUrl';
+import { formatTagLabel } from './utils/formatters';
+import { EXHIBIT_TYPES } from './utils/exhibitTypes';
+import { Loader2, X, Calendar, ArrowRight, Hash, Layers, Link2, Check } from 'lucide-react';
 import { getActorProfile } from './components/ActorAvatar';
 
 const defaultFallbackQueryClient = new QueryClient({
@@ -102,21 +105,26 @@ export function setStoredBrowseAll(value: boolean): void {
 }
 
 function TimelineApp() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  // Filters in the page URL (a shared link) seed the initial state
+  const [initialFilters] = useState(() => readFiltersFromUrl());
+  const [searchQuery, setSearchQuery] = useState(initialFilters.search);
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(initialFilters.search);
   // Immediate UI filter state keeps UI (checkboxes, pills, dropdowns) at 60fps
-  const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(null);
-  const [selectedActors, setSelectedActors] = useState<string[]>([]);
-  const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>([]);
-  const [selectedTrack, setSelectedTrack] = useState<TimelineTrack>('all');
+  const [selectedDateRange, setSelectedDateRange] = useState<[string, string] | null>(initialFilters.dateRange);
+  const [selectedActors, setSelectedActors] = useState<string[]>(initialFilters.actors);
+  const [selectedExhibitTypes, setSelectedExhibitTypes] = useState<string[]>(initialFilters.exhibitTypes);
+  const [selectedTags, setSelectedTags] = useState<string[]>(initialFilters.tags);
+  const [selectedTrack, setSelectedTrack] = useState<TimelineTrack>(initialFilters.track);
 
   // Debounced filter state passed to query engine to batch rapid filter changes into 1 request
   const [debouncedFilters, setDebouncedFilters] = useState({
     dateRange: selectedDateRange,
     actors: selectedActors,
     exhibitTypes: selectedExhibitTypes,
+    tags: selectedTags,
     track: selectedTrack,
   });
+  const [linkCopied, setLinkCopied] = useState(false);
 
   // The front page opens on the curated shortlist; once the user clicks "Browse all", remember it across reloads.
   const [browseAll, setBrowseAllState] = useState<boolean>(getInitialBrowseAll);
@@ -178,6 +186,7 @@ function TimelineApp() {
       !selectedDateRange &&
       selectedActors.length === 0 &&
       selectedExhibitTypes.length === 0 &&
+      selectedTags.length === 0 &&
       selectedTrack === 'all';
 
     if (isCleared) {
@@ -185,6 +194,7 @@ function TimelineApp() {
         dateRange: null,
         actors: [],
         exhibitTypes: [],
+        tags: [],
         track: 'all',
       });
       return;
@@ -195,12 +205,41 @@ function TimelineApp() {
         dateRange: selectedDateRange,
         actors: selectedActors,
         exhibitTypes: selectedExhibitTypes,
+        tags: selectedTags,
         track: selectedTrack,
       });
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [selectedDateRange, selectedActors, selectedExhibitTypes, selectedTrack]);
+  }, [selectedDateRange, selectedActors, selectedExhibitTypes, selectedTags, selectedTrack]);
+
+  // Mirror the applied filters into the address bar so the current view can be shared as a link
+  useEffect(() => {
+    writeFiltersToUrl({
+      search: debouncedSearchQuery,
+      track: debouncedFilters.track,
+      exhibitTypes: debouncedFilters.exhibitTypes,
+      tags: debouncedFilters.tags,
+      actors: debouncedFilters.actors,
+      dateRange: debouncedFilters.dateRange,
+    });
+  }, [debouncedSearchQuery, debouncedFilters]);
+
+  const handleCopyLink = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    // Share the filtered view itself, not whichever record happens to be open
+    const url = new URL(window.location.href);
+    url.searchParams.delete('card');
+    url.searchParams.delete('cardId');
+    url.searchParams.delete('record');
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Clipboard blocked; the address bar still holds the shareable URL
+    }
+  }, []);
 
   // Initialize luxurious smooth scrolling with an amplified, elongated slide glide and viscous drag
   const lenisRef = useSmoothScroll({
@@ -215,6 +254,7 @@ function TimelineApp() {
     !debouncedFilters.dateRange &&
     debouncedFilters.actors.length === 0 &&
     debouncedFilters.exhibitTypes.length === 0 &&
+    debouncedFilters.tags.length === 0 &&
     debouncedFilters.track === 'all';
   const showFeatured = !browseAll && isUnfiltered;
 
@@ -230,6 +270,8 @@ function TimelineApp() {
     trackTotals,
     totalRecords,
     actorScopeRecords,
+    tagCatalog,
+    tagCounts,
     isFeatured,
     hasNextPage,
     isFetchingNextPage,
@@ -239,6 +281,7 @@ function TimelineApp() {
     selectedDateRange: debouncedFilters.dateRange,
     selectedActors: debouncedFilters.actors,
     selectedExhibitTypes: debouncedFilters.exhibitTypes,
+    selectedTags: debouncedFilters.tags,
     selectedTrack: debouncedFilters.track,
     featured: showFeatured,
   });
@@ -271,6 +314,16 @@ function TimelineApp() {
 
   const handleClearExhibitTypes = useCallback(() => {
     setSelectedExhibitTypes([]);
+  }, []);
+
+  const handleToggleTag = useCallback((tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  }, []);
+
+  const handleClearTags = useCallback(() => {
+    setSelectedTags([]);
   }, []);
 
   const handleOpenActorWiki = useCallback((actorName: string) => {
@@ -393,6 +446,22 @@ function TimelineApp() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
+      const urlFilters = readFiltersFromUrl();
+      setSearchQuery(urlFilters.search);
+      setDebouncedSearchQuery(urlFilters.search);
+      setSelectedDateRange(urlFilters.dateRange);
+      setSelectedActors(urlFilters.actors);
+      setSelectedExhibitTypes(urlFilters.exhibitTypes);
+      setSelectedTags(urlFilters.tags);
+      setSelectedTrack(urlFilters.track);
+      setDebouncedFilters({
+        dateRange: urlFilters.dateRange,
+        actors: urlFilters.actors,
+        exhibitTypes: urlFilters.exhibitTypes,
+        tags: urlFilters.tags,
+        track: urlFilters.track,
+      });
+
       const cardIdFromUrl = getCardIdFromUrl();
       setDeepLinkCardId(cardIdFromUrl);
       if (cardIdFromUrl) {
@@ -424,11 +493,13 @@ function TimelineApp() {
     setSelectedDateRange(null);
     setSelectedActors([]);
     setSelectedExhibitTypes([]);
+    setSelectedTags([]);
     setSelectedTrack('all');
     setDebouncedFilters({
       dateRange: null,
       actors: [],
       exhibitTypes: [],
+      tags: [],
       track: 'all',
     });
     scrollToTop();
@@ -451,6 +522,11 @@ function TimelineApp() {
         selectedExhibitTypes={selectedExhibitTypes}
         onToggleExhibitType={handleToggleExhibitType}
         onClearExhibitTypes={handleClearExhibitTypes}
+        selectedTags={selectedTags}
+        onToggleTag={handleToggleTag}
+        onClearTags={handleClearTags}
+        tagCatalog={tagCatalog}
+        tagCounts={tagCounts}
         selectedTrack={selectedTrack}
         setSelectedTrack={setSelectedTrack}
         trackTotals={trackTotals}
@@ -483,8 +559,12 @@ function TimelineApp() {
           </div>
         ) : (
           <>
-            {/* Active Filter Pills (Actors, Timeline Track & Date Range) */}
-            {(selectedActors.length > 0 || selectedTrack !== 'all' || selectedDateRange) && (
+            {/* Active Filter Pills (Date Range, Timeline Track, Exhibit Types, Topics & Actors) */}
+            {(selectedActors.length > 0 ||
+              selectedTrack !== 'all' ||
+              selectedDateRange ||
+              selectedExhibitTypes.length > 0 ||
+              selectedTags.length > 0) && (
               <div className="flex items-center gap-2 mb-4 flex-wrap animate-in fade-in duration-150">
                 <span className="text-xs mono text-slate-500 dark:text-zinc-400 font-semibold mr-1">
                   Filtering by:
@@ -539,6 +619,46 @@ function TimelineApp() {
                     </button>
                   </span>
                 )}
+                {selectedExhibitTypes.map((type) => {
+                  const label = EXHIBIT_TYPES.find((t) => t.id === type)?.label ?? type;
+                  return (
+                    <span
+                      key={`type-${type}`}
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-white/[0.1] text-white dark:text-zinc-100 text-xs font-medium shadow-sm border border-transparent dark:border-white/[0.15]"
+                    >
+                      <Layers className="w-3 h-3 text-slate-300 dark:text-zinc-400" />
+                      <span>{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleExhibitType(type)}
+                        className="hover:text-rose-300 transition-colors cursor-pointer"
+                        title={`Remove ${label}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedTags.map((tag) => {
+                  const label = formatTagLabel(tag);
+                  return (
+                    <span
+                      key={`tag-${tag}`}
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1 rounded-full bg-slate-900 dark:bg-white/[0.1] text-white dark:text-zinc-100 text-xs font-medium shadow-sm border border-transparent dark:border-white/[0.15]"
+                    >
+                      <Hash className="w-3 h-3 text-emerald-400" />
+                      <span>{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTag(tag)}
+                        className="hover:text-rose-300 transition-colors cursor-pointer"
+                        title={`Remove ${label}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
                 {selectedActors.map((actor) => {
                   const prof = getActorProfile(actor);
                   return (
@@ -562,12 +682,27 @@ function TimelineApp() {
                   type="button"
                   onClick={() => {
                     handleClearActors();
+                    handleClearExhibitTypes();
+                    handleClearTags();
                     setSelectedTrack('all');
                     setSelectedDateRange(null);
                   }}
                   className="text-xs text-rose-600 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300 font-medium underline ml-2 cursor-pointer"
                 >
                   Clear all
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  title="Copy a link to this filtered view"
+                  className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-card border border-white/80 dark:border-white/[0.09] text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  {linkCopied ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{linkCopied ? 'Link copied' : 'Copy link'}</span>
                 </button>
               </div>
             )}
@@ -639,6 +774,8 @@ function TimelineApp() {
               onSelectTrack={setSelectedTrack}
               selectedActors={selectedActors}
               onToggleActor={handleToggleActor}
+              selectedTags={selectedTags}
+              onToggleTag={handleToggleTag}
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
               onLoadMore={fetchNextPage}

@@ -131,6 +131,8 @@ function renderColumnLineSegments(
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
+const EMPTY_TAGS: string[] = [];
+
 interface EvidenceDeckProps {
   cards: TimelineCard[];
   searchQuery?: string;
@@ -141,6 +143,8 @@ interface EvidenceDeckProps {
   onSelectTrack?: (track: 'all' | 'private_reality' | 'public_representation' | 'regulatory') => void;
   selectedActors?: string[];
   onToggleActor?: (actor: string) => void;
+  selectedTags?: string[];
+  onToggleTag?: (tag: string) => void;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   onLoadMore?: () => void;
@@ -158,6 +162,8 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
   onSelectTrack,
   selectedActors = [],
   onToggleActor,
+  selectedTags = EMPTY_TAGS,
+  onToggleTag,
   hasNextPage = false,
   isFetchingNextPage = false,
   onLoadMore,
@@ -536,6 +542,8 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
             onSelect={onSelectCard}
             selectedActors={selectedActors}
             onToggleActor={onToggleActor}
+            selectedTags={selectedTags}
+            onToggleTag={onToggleTag}
             searchQuery={searchQuery}
           />
         </div>
@@ -903,6 +911,8 @@ const EvidenceDeckImpl: React.FC<EvidenceDeckProps> = ({
                         onSelect={onSelectCard}
                         selectedActors={selectedActors}
                         onToggleActor={onToggleActor}
+                        selectedTags={selectedTags}
+                        onToggleTag={onToggleTag}
                         searchQuery={searchQuery}
                       />
                     </div>

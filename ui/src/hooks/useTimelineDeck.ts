@@ -1,10 +1,11 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useRef } from 'react';
 import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
 import type {
   RawEvidenceItem,
   TimelineCard,
   DeckFilterOptions,
   ActorAccountSummary,
+  TagCatalogItem,
 } from '../types';
 import { groupTimelineEvents } from '../utils/timelineQueryEngine';
 import type { TimelineApiResponse } from '../utils/timelineApi';
@@ -14,6 +15,7 @@ import { hydrateFormattersFromDb } from '../utils/formatters';
 import { hydrateErasFromDb } from '../utils/eras';
 import { hydrateActorWikiFromDb } from '../utils/actorWikiData';
 import { hydrateExhibitTypesFromDb, hydrateTracksFromDb } from '../utils/exhibitTypes';
+import { selectedTagKeys } from '../utils/tags';
 
 export { groupTimelineEvents };
 
@@ -32,6 +34,10 @@ export interface TimelineDeckResult {
   trackTotals: Record<string, CountSummary> | null;
   totalRecords: number;
   actorScopeRecords: number;
+  /** Tag catalog (labels, visibility) from the server. */
+  tagCatalog: TagCatalogItem[];
+  /** Records per tag under every active filter except the tag selection. */
+  tagCounts: Record<string, number>;
   /** True when `cards` is the curated shortlist rather than a page of the full timeline. */
   isFeatured: boolean;
   hasNextPage: boolean;
@@ -59,6 +65,8 @@ const DEFAULT_MONTH_DENSITY: Record<string, number> = (() => {
 const EMPTY_TRACK_MONTH_DENSITY: Record<string, Record<string, number>> = {};
 const EMPTY_ACTOR_PROFILES: ActorAccountSummary[] = [];
 const EMPTY_ACTORS_LIST: string[] = [];
+const EMPTY_TAG_CATALOG: TagCatalogItem[] = [];
+const EMPTY_TAG_COUNTS: Record<string, number> = {};
 
 async function fetchTimelinePage(
   options: DeckFilterOptions,
@@ -84,8 +92,8 @@ async function fetchTimelinePage(
   if (options.selectedTrack && options.selectedTrack !== 'all') {
     params.set('track', options.selectedTrack);
   }
-  if (options.selectedTag) {
-    params.set('tag', options.selectedTag);
+  for (const t of selectedTagKeys(options)) {
+    params.append('tag', t);
   }
   for (const t of [...(options.selectedExhibitTypes ?? [])].sort()) {
     params.append('type', t);
@@ -147,6 +155,7 @@ export function useTimelineDeck(
     selectedActors = [],
     selectedTrack = 'all',
     selectedTag = null,
+    selectedTags = [],
     selectedExhibitTypes = [],
     featured = false,
     pageSize = 30,
@@ -162,6 +171,11 @@ export function useTimelineDeck(
     return [...list].sort();
   }, [selectedActors, selectedActor]);
 
+  const normalizedTags = useMemo(
+    () => selectedTagKeys({ selectedTags, selectedTag }),
+    [selectedTags, selectedTag]
+  );
+
   const normalizedTypes = useMemo(() => [...selectedExhibitTypes].sort(), [selectedExhibitTypes]);
 
   const queryKey = useMemo(
@@ -176,7 +190,7 @@ export function useTimelineDeck(
             : null,
           actors: normalizedActors,
           selectedTrack: selectedTrack || 'all',
-          selectedTag: selectedTag || null,
+          tags: normalizedTags,
           exhibitTypes: normalizedTypes,
           featured,
           pageSize,
@@ -188,7 +202,7 @@ export function useTimelineDeck(
       selectedDateRange,
       normalizedActors,
       selectedTrack,
-      selectedTag,
+      normalizedTags,
       normalizedTypes,
       featured,
       pageSize,
@@ -224,6 +238,12 @@ export function useTimelineDeck(
   const actorsList = firstPage?.actorsList ?? EMPTY_ACTORS_LIST;
   const totalRecords = firstPage?.totalRecords ?? 0;
   const actorScopeRecords = firstPage?.actorScopeRecords ?? totalRecords;
+  const tagCounts = firstPage?.tagCounts ?? EMPTY_TAG_COUNTS;
+
+  // The catalog is static; keep the last one seen so the Topics list never blanks between filter sets.
+  const tagCatalogRef = useRef<TagCatalogItem[]>(EMPTY_TAG_CATALOG);
+  if (firstPage?.tags && firstPage.tags.length > 0) tagCatalogRef.current = firstPage.tags;
+  const tagCatalog = tagCatalogRef.current;
 
   const prefetchNextPage = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) {
@@ -246,6 +266,8 @@ export function useTimelineDeck(
     trackTotals,
     totalRecords,
     actorScopeRecords,
+    tagCatalog,
+    tagCounts,
     isFeatured: Boolean(firstPage?.isFeatured),
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,

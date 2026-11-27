@@ -1,5 +1,6 @@
 import { queryTimelineDb, createPostgresDb, type DbLike } from '../../src/server/timelineDb';
 import { parseTimelineQueryParams } from '../../src/utils/timelineApi';
+import { selectedTagKeys } from '../../src/utils/tags';
 
 interface Ctx {
   request: Request;
@@ -60,7 +61,9 @@ export function buildCanonicalCacheUrl(requestUrl: string): URL {
   if (params.selectedTrack && params.selectedTrack !== 'all') {
     canonical.searchParams.set('track', params.selectedTrack);
   }
-  if (params.selectedTag) canonical.searchParams.set('tag', params.selectedTag);
+  for (const t of selectedTagKeys(params)) {
+    canonical.searchParams.append('tag', t);
+  }
   for (const t of [...(params.selectedExhibitTypes || [])].sort()) {
     canonical.searchParams.append('type', t);
   }

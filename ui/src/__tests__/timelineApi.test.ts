@@ -236,6 +236,34 @@ describe('timeline database edge API', () => {
     for (const c of tagged) expect(c.tags).toContain(tag);
   });
 
+  it('filters by multiple tags with OR semantics and reports live per-tag counts', async () => {
+    const all = await drain({ limit: 100 });
+    const hasTag = (c: TimelineCard, t: string) => c.tags.includes(t);
+
+    const clia = await drain({ selectedTags: ['clia'], limit: 100 });
+    const qc = await drain({ selectedTags: ['qc'], limit: 100 });
+    const either = await drain({ selectedTags: ['qc', 'CLIA'], limit: 100 });
+    expect(clia.length).toBe(all.filter((c) => hasTag(c, 'clia')).length);
+    expect(either.length).toBe(all.filter((c) => hasTag(c, 'clia') || hasTag(c, 'qc')).length);
+    expect(either.length).toBe(clia.length + qc.length);
+    // The legacy single-tag param still works
+    expect((await drain({ selectedTag: 'clia', limit: 100 })).length).toBe(clia.length);
+
+    // Unfiltered counts come from the sync-time catalog and match the corpus
+    const meta = await queryTimelineDb(db, { limit: 1 });
+    expect(meta.tagCounts!.clia).toBe(rawItems.filter((i) => i.tags?.includes('clia')).length);
+    expect(meta.tagCounts!.qc).toBe(rawItems.filter((i) => i.tags?.includes('qc')).length);
+
+    // Counts follow every other filter but ignore the tag selection itself, so siblings stay pickable
+    const sel = await queryTimelineDb(db, { limit: 1, selectedTags: ['clia'] });
+    expect(sel.totalRecords).toBe(meta.tagCounts!.clia);
+    expect(sel.tagCounts).toEqual(meta.tagCounts);
+    const y2015 = await queryTimelineDb(db, { limit: 1, selectedDateRange: ['2015-01', '2015-12'] });
+    const in2015 = rawItems.filter((i) => i.timestamp_utc.startsWith('2015'));
+    expect(y2015.tagCounts!.clia ?? 0).toBe(in2015.filter((i) => i.tags?.includes('clia')).length);
+    expect(y2015.tagCounts!.qc ?? 0).toBe(in2015.filter((i) => i.tags?.includes('qc')).length);
+  });
+
   it('filters by multi-select exhibit type', async () => {
     const { cardMatchesExhibitType } = await import('../utils/exhibitTypes');
     const all = await drain({ limit: 100 });
@@ -417,6 +445,14 @@ describe('request parsing and Pages Function', () => {
     expect(p.selectedYear).toBe(2015);
     expect(p.selectedTrack).toBe('regulatory');
     expect(p.selectedTag).toBe('clia');
+    expect(p.selectedTags).toEqual(['clia']);
+    expect(parseTimelineQueryParams(new URLSearchParams('tag=QC&tag=clia&tags=siemens,qc')).selectedTags).toEqual([
+      'qc',
+      'clia',
+      'siemens',
+    ]);
+    const many = new URLSearchParams(Array.from({ length: 40 }, (_, i) => `tag=t${i}`).join('&'));
+    expect(parseTimelineQueryParams(many).selectedTags!.length).toBe(12);
     expect(parseTimelineQueryParams(new URLSearchParams('type=email&types=photo,bogus')).selectedExhibitTypes).toEqual(['email', 'photo']);
     expect(p.searchQuery).toBe('inspection');
     expect(p.selectedActors).toEqual(['Sunny Balwani']);
@@ -485,6 +521,11 @@ describe('request parsing and Pages Function', () => {
     const u1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Sunny+Balwani&actor=Elizabeth+Holmes&track=all&limit=30');
     const u2 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?actor=Elizabeth+Holmes&actor=Sunny+Balwani');
     expect(u1.toString()).toBe(u2.toString());
+
+    const t1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?tag=qc&tag=CLIA');
+    const t2 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?tags=clia,qc');
+    expect(t1.toString()).toBe(t2.toString());
+    expect(t1.searchParams.getAll('tag')).toEqual(['clia', 'qc']);
 
     const c1 = buildCanonicalCacheUrl('http://localhost:3000/api/timeline?cardId=card-123&track=regulatory');
     expect(c1.search).toBe('?cardId=card-123');
