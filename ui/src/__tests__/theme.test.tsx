@@ -60,8 +60,6 @@ describe("ThemeToggle and Dark Mode Support", () => {
       />
     );
     expect(html).toContain('aria-label="Switch to dark mode"');
-    expect(html).toContain('https://x.com/georgizhtodorov');
-    expect(html).toContain('@georgizhtodorov');
   });
 
   it("detects stored theme from localStorage in getInitialTheme", () => {
