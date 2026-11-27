@@ -3,6 +3,8 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { ForensicInspectorDrawer } from '../components/ForensicInspectorDrawer';
+import { Navbar } from '../components/Navbar';
+import App from '../App';
 import type { TimelineCard, SelectedInspectorData } from '../types';
 import {
   extractCardShareInfo,
@@ -269,5 +271,35 @@ describe('ForensicInspectorDrawer X Sharing UI', () => {
     // Copy action in drawer as subtle icon button
     expect(html).toContain('aria-label="Copy post text to clipboard"');
     expect(html).toContain('title="Copy post text to clipboard"');
+  });
+});
+
+describe('Creator X Profile Attribution', () => {
+  it('renders visible @georgizhtodorov profile links in Navbar for mobile and desktop', () => {
+    const html = renderToString(
+      <Navbar
+        searchQuery=""
+        setSearchQuery={() => {}}
+        selectedActors={[]}
+        onToggleActor={() => {}}
+        onClearActors={() => {}}
+        selectedExhibitTypes={[]}
+        onToggleExhibitType={() => {}}
+        onClearExhibitTypes={() => {}}
+        actorProfiles={[]}
+        totals={{ records: 4227, cards: 16, exhibits: 16 }}
+        actorScopeRecords={4227}
+      />
+    );
+
+    const matches = html.match(/https:\/\/x\.com\/georgizhtodorov/g) ?? [];
+    expect(matches.length).toBe(2);
+    expect(html).toContain('@georgizhtodorov');
+  });
+
+  it('renders @georgizhtodorov attribution when App mounts', () => {
+    const html = renderToString(<App />);
+    expect(html).toContain('https://x.com/georgizhtodorov');
+    expect(html).toContain('@georgizhtodorov');
   });
 });

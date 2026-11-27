@@ -13,6 +13,7 @@ import { ForensicInspectorDrawer } from './components/ForensicInspectorDrawer';
 import { ActorWikiPage } from './components/ActorWikiPage';
 import { BackToTop } from './components/BackToTop';
 import { ScrollDownIndicator } from './components/ScrollDownIndicator';
+import { XIcon } from './components/XIcon';
 import type { TimelineCard, SelectedInspectorData } from './types';
 import type { TimelineApiResponse } from './utils/timelineApi';
 import type { TimelineTrack } from './components/TimelinePathFilter';
@@ -573,7 +574,19 @@ function TimelineApp() {
                   </p>
                 </div>
 
-                <div className="shrink-0 sm:self-center">
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0 sm:self-center">
+                  <a
+                    href="https://x.com/georgizhtodorov"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Built by @georgizhtodorov on X"
+                    title="Follow @georgizhtodorov on X"
+                    className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/80 hover:bg-slate-100 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white text-xs sm:text-[13px] font-medium transition-colors"
+                  >
+                    <XIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-slate-500 dark:text-zinc-400">by</span>
+                    <span className="mono font-semibold text-slate-900 dark:text-white">@georgizhtodorov</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => {
@@ -619,6 +632,23 @@ function TimelineApp() {
               isFetchingNextPage={isFetchingNextPage}
               onLoadMore={fetchNextPage}
             />
+
+            <footer className="mt-8 pt-6 border-t border-slate-200/70 dark:border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400">
+              <span className="mono text-[11px] tracking-wide">
+                U.S. v. Elizabeth Holmes · Public Trial Exhibit Archive
+              </span>
+              <a
+                href="https://x.com/georgizhtodorov"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow @georgizhtodorov on X"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-card border border-white/80 dark:border-white/10 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white shadow-sm transition-colors"
+              >
+                <XIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>Built by</span>
+                <span className="mono font-semibold text-slate-900 dark:text-white">@georgizhtodorov</span>
+              </a>
+            </footer>
           </>
         )}
       </main>
