@@ -295,7 +295,7 @@ describe('Frontend Blob URL Resolution', () => {
 
   it('rewrites legacy .r2.dev or placeholder domain URLs to /api/blob/...', () => {
     const oldR2Url =
-      'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/audio/Trial%20Exh.%201348-1.wav';
+      'https://pub-0123456789abcdef0123456789abcdef.r2.dev/audio/Trial%20Exh.%201348-1.wav';
     expect(resolveBlobUrl(oldR2Url)).toBe('/api/blob/audio/Trial%20Exh.%201348-1.wav');
 
     const placeholderUrl = 'https://blob.yourdomain.com/exhibits/Trial%20Exh.%205387A.pdf';
@@ -317,7 +317,7 @@ describe('Frontend Blob URL Resolution', () => {
       exhibit: 'Trial Exh. 1348-1',
       page: 1,
       baseUrl: '/api/blob/',
-      audioUrl: 'https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/audio/Trial%20Exh.%201348-1.wav',
+      audioUrl: 'https://pub-0123456789abcdef0123456789abcdef.r2.dev/audio/Trial%20Exh.%201348-1.wav',
     });
     expect(urls.blobAudioUrl).toBe('/api/blob/audio/Trial%20Exh.%201348-1.wav');
   });
@@ -327,7 +327,7 @@ describe('Frontend Blob URL Resolution', () => {
     expect(resolveBlobUrl('/api/blob/avatars/elizabeth_holmes.jpg')).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
     expect(resolveBlobUrl('/api/blob/api/blob/avatars/elizabeth_holmes.jpg')).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
     expect(
-      resolveBlobUrl('https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/avatars/elizabeth_holmes.jpg')
+      resolveBlobUrl('https://pub-0123456789abcdef0123456789abcdef.r2.dev/avatars/elizabeth_holmes.jpg')
     ).toBe('/api/blob/avatars/elizabeth_holmes.jpg');
     expect(
       resolveBlobUrl('http://localhost:3000/api/blob/avatars/elizabeth_holmes.jpg')

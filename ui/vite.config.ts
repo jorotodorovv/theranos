@@ -71,7 +71,7 @@ function edgeApiPlugin(envVars: Record<string, string | undefined>): Plugin {
           envVars.R2_PUBLIC_URL ||
           (envVars.VITE_BLOB_BASE_URL && !envVars.VITE_BLOB_BASE_URL.startsWith('/api/')
             ? envVars.VITE_BLOB_BASE_URL
-            : "https://pub-8e9e0b2236b14f7d89bd3d3f3bf82873.r2.dev/");
+            : undefined);
 
         const response = await handleBlobRequest({
           request,
